@@ -87,6 +87,7 @@
   import { isCopysetState } from '#lib/core/api/copyset-ui-types.js';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
   import { ApiError } from '#lib/core/api/errors.js';
+  import VmDiskPanel from '#lib/components/vmdisk/VmDiskPanel.svelte';
   import ExclusiveGrantsPanel from '#lib/components/shared/ExclusiveGrantsPanel.svelte';
   import type { ExclusiveGrantsResponse } from '#lib/core/api/types.js';
   import VolumeSizeHistoryChart from '#lib/components/shared/VolumeSizeHistoryChart.svelte';
@@ -771,17 +772,18 @@
   const createForkAsOfMin = $derived(forkAsOfMin(volume, forks, createForkParent, tz.value))
   const createForkAsOfMax = $derived(forkAsOfMax(tz.value, Date.now(), volume))
 
-  type VolumeTabId = 'overview' | 'browse' | 'forks' | 'sessions' | 'apikeys'
+  type VolumeTabId = 'overview' | 'browse' | 'vmdisk' | 'forks' | 'sessions' | 'apikeys'
   const ALL_TABS: ReadonlyArray<{ id: VolumeTabId; label: string; shortLabel: string }> = [
     { id: 'overview', label: 'Overview', shortLabel: 'Overview' },
     { id: 'browse', label: 'Browse', shortLabel: 'Browse' },
+    { id: 'vmdisk', label: 'VM Disks', shortLabel: 'Disks' },
     { id: 'forks', label: 'Forks', shortLabel: 'Forks' },
     { id: 'sessions', label: 'Active Sessions', shortLabel: 'Sessions' },
     { id: 'apikeys', label: 'API Keys', shortLabel: 'Keys' },
   ]
-  // A VM disk volume has no inodes, so it has no file tree to browse.
+  // A VM disk volume has no file tree to browse and has a disks tab instead.
   const isVmDisk = $derived(isVmDiskVolume(volume?.volumeType))
-  const visibleTabs = $derived(isVmDisk ? ALL_TABS.filter((t) => t.id !== 'browse') : ALL_TABS)
+  const visibleTabs = $derived(ALL_TABS.filter((t) => (isVmDisk ? t.id !== 'browse' : t.id !== 'vmdisk')))
   const TAB_IDS = $derived(visibleTabs.map((t) => t.id))
   const activeTab = $derived.by<VolumeTabId>(() => {
     const v = page.url.searchParams.get('tab') ?? '';
@@ -1094,6 +1096,10 @@
       {:then { default: TreeTab }}
         <TreeTab volumeId={id} volume={volume} forks={forks} />
       {/await}
+    </div>
+  {:else if volume && activeTab === 'vmdisk'}
+    <div role="tabpanel" id="volume-tabpanel-vmdisk" aria-labelledby="volume-tab-vmdisk" tabindex={-1}>
+      <VmDiskPanel volumeId={id} forkOptions={forkParentOptions} canWrite={!!volume.isActive} canOperate={!auth.isUserRole} />
     </div>
   {:else if volume && activeTab === 'overview'}
     <div role="tabpanel" id="volume-tabpanel-overview" aria-labelledby="volume-tab-overview" tabindex={-1} class="space-y-6">
