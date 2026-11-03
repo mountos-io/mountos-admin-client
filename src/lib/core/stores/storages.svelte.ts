@@ -97,7 +97,7 @@ async function moveVolumes(id: number, req: MoveStorageVolumesRequest) {
 }
 
 async function listCopysets(id: number, signal?: AbortSignal) {
-  return api.storages.listCopysets(id, undefined, undefined, signal)
+  return api.storages.listCopysets(id, undefined, undefined, undefined, undefined, signal)
 }
 
 async function getCopysetStatus(id: number, copysetId: string, signal?: AbortSignal) {
