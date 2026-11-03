@@ -271,7 +271,7 @@
             {/if}
           </div>
           <div class="space-y-2">
-            <FieldLabel for="volumeType" tooltip={"**General:** POSIX filesystem volume.\n**Iceberg:** lake catalog for query engines.\n**Lance:** Lance datasets for vector and ML workloads."}>
+            <FieldLabel for="volumeType" tooltip={"**General:** POSIX filesystem volume.\n**Iceberg:** lake catalog for query engines.\n**Lance:** Lance datasets for vector and ML workloads.\n**VM disk:** block disks for sandboxes, served by the vm_disk agent. Not mounted."}>
               Volume Kind
             </FieldLabel>
             <Select id="volumeType" bind:value={volumeType} placeholder="Select kind..."

@@ -93,7 +93,7 @@
   import VolumeCopysetCountControl from '#lib/components/shared/VolumeCopysetCountControl.svelte';
   import { handleApiError, showErrorToast, showSuccessToast } from '#lib/core/utils/toast.js';
   import { copyText } from '#lib/core/utils/clipboard.js';
-  import { volumeTypeVariant } from '#lib/core/utils/volume-type.js';
+  import { isVmDiskVolume, volumeTypeLabel, volumeTypeVariant } from '#lib/core/utils/volume-type.js';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import InfoTip from '#lib/components/shared/InfoTip.svelte';
   import FieldLabel from '#lib/components/shared/FieldLabel.svelte';
@@ -567,7 +567,7 @@
       // it through even if it somehow were, same defense-in-depth the
       // server itself applies (a non-admin edit has "server" cleared and
       // falls back to whatever is persisted, it isn't rejected outright).
-      const compaction = editCompaction === 'server' && !isAdmin ? undefined : editCompaction || undefined;
+      const compaction = isVmDisk || (editCompaction === 'server' && !isAdmin) ? undefined : editCompaction || undefined;
       await store.editVolume(id, {
         description: editDesc.trim() || undefined,
         retention: {
@@ -772,7 +772,17 @@
   const createForkAsOfMax = $derived(forkAsOfMax(tz.value, Date.now(), volume))
 
   type VolumeTabId = 'overview' | 'browse' | 'forks' | 'sessions' | 'apikeys'
-  const TAB_IDS: ReadonlyArray<VolumeTabId> = ['overview', 'browse', 'forks', 'sessions', 'apikeys']
+  const ALL_TABS: ReadonlyArray<{ id: VolumeTabId; label: string; shortLabel: string }> = [
+    { id: 'overview', label: 'Overview', shortLabel: 'Overview' },
+    { id: 'browse', label: 'Browse', shortLabel: 'Browse' },
+    { id: 'forks', label: 'Forks', shortLabel: 'Forks' },
+    { id: 'sessions', label: 'Active Sessions', shortLabel: 'Sessions' },
+    { id: 'apikeys', label: 'API Keys', shortLabel: 'Keys' },
+  ]
+  // A VM disk volume has no inodes, so it has no file tree to browse.
+  const isVmDisk = $derived(isVmDiskVolume(volume?.volumeType))
+  const visibleTabs = $derived(isVmDisk ? ALL_TABS.filter((t) => t.id !== 'browse') : ALL_TABS)
+  const TAB_IDS = $derived(visibleTabs.map((t) => t.id))
   const activeTab = $derived.by<VolumeTabId>(() => {
     const v = page.url.searchParams.get('tab') ?? '';
     return (TAB_IDS as ReadonlyArray<string>).includes(v) ? v as VolumeTabId : 'overview';
@@ -1029,7 +1039,7 @@
     <h1 class="text-2xl font-bold tracking-tight min-w-0 truncate">{volume?.name ?? 'Volume'}</h1>
     {#if volume}
       <Badge variant="outline" style="border-color: var(--pastel-volume); color: var(--pastel-volume-text)">Volume</Badge>
-      <Badge variant={volumeTypeVariant(volume.volumeType)} class="capitalize" aria-label="Volume type {volume.volumeType}">{volume.volumeType}</Badge>
+      <Badge variant={volumeTypeVariant(volume.volumeType)} aria-label="Volume type {volumeTypeLabel(volume.volumeType)}">{volumeTypeLabel(volume.volumeType)}</Badge>
     {/if}
   </div>
   {#if volume}
@@ -1037,13 +1047,7 @@
       <div role="tablist" aria-label="Volume sections" class="relative border border-border/30 rounded-sm px-2 py-1 max-w-full overflow-x-auto">
         <div class="tech-grid absolute inset-0 pointer-events-none"></div>
         <div class="relative flex items-center gap-1 whitespace-nowrap">
-          {#each [
-            ['overview', 'Overview', 'Overview'],
-            ['browse', 'Browse', 'Browse'],
-            ['forks', 'Forks', 'Forks'],
-            ['sessions', 'Active Sessions', 'Sessions'],
-            ['apikeys', 'API Keys', 'Keys'],
-          ] as [id, label, shortLabel]}
+          {#each visibleTabs as { id, label, shortLabel }}
             <Button variant={activeTab === id ? 'primary' : 'ghost'} size="sm"
               class="h-7 min-h-[44px] sm:min-h-7 px-3 text-xs font-mono justify-center"
               id="volume-tab-{id}" role="tab"
@@ -1159,8 +1163,10 @@
                 <div class="mt-1">
                   <Badge
                     variant={volumeTypeVariant(volume.volumeType)}
-                    class="capitalize"
-                  >{volume.volumeType}</Badge>
+                  >{volumeTypeLabel(volume.volumeType)}</Badge>
+                  {#if isVmDisk}
+                    <p class="mt-1 text-sm text-muted-foreground">Served by the vm_disk agent, not mounted.</p>
+                  {/if}
                 </div>
               </div>
 
@@ -1255,6 +1261,7 @@
                     }))}
                   />
                 </div>
+                {#if !isVmDisk}
                 <div class="space-y-1.5">
                 <FieldLabel id="edit-compaction-label" tooltip={compactionTooltip} class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">
                   Compaction
@@ -1263,6 +1270,7 @@
                     placeholder="Select mode..."
                   options={compactionOptions} />
                 </div>
+                {/if}
               </div>
             {:else}
               <div class="flex flex-wrap gap-x-6 gap-y-2">
@@ -1301,6 +1309,7 @@
                   </span>
                   <p class="text-sm">{formatContentWindow(volume.versioning?.contentWindowSeconds ?? 60)}</p>
                 </div>
+                {#if !isVmDisk}
                 <div>
                 <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground inline-flex items-center gap-1">
                   Compaction
@@ -1308,6 +1317,7 @@
                 </span>
                   <p class="text-sm">{compactionLabel(volume.compaction)}</p>
                 </div>
+                {/if}
                 <div>
                 <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground inline-flex items-center gap-1">
                     Retention up to 
