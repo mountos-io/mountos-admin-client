@@ -34,8 +34,14 @@
   async function run() {
     if (!target) return
     const t = target
-    if (action === 'detach') await api.detachSession(t.id)
-    else await api.discardSession(t.id)
+    try {
+      if (action === 'detach') await api.detachSession(t.id, t.epoch)
+      else await api.discardSession(t.id, t.epoch)
+    } catch (e) {
+      // A stale epoch or a changed state shows as a refusal. Reload so the table shows the live session.
+      onChanged()
+      throw e
+    }
     showSuccessToast(action === 'detach' ? `Session ${t.id} detached` : `Session ${t.id} discarded`)
     onChanged()
   }

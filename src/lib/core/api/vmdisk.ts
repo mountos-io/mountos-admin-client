@@ -83,8 +83,9 @@ export function createVmDiskApi(request: RequestFn, volumeId: number | string, f
       post<Record<string, never>>('/refs/delete', { name, expectVersionId }),
     listSessions: (q: SessionQuery = {}, signal?: AbortSignal) =>
       get<VmDiskPage<VmDiskSession>>(`/sessions${query({ ...q })}`, signal),
-    detachSession: (sessionId: string) => post<VmDiskSession>(`/sessions/${seg(sessionId)}/detach`, {}),
-    discardSession: (sessionId: string) => post<VmDiskSession>(`/sessions/${seg(sessionId)}/discard`, {}),
+    // epoch is the session epoch the operator saw. The server refuses with 409 when the session moved on.
+    detachSession: (sessionId: string, epoch: string) => post<VmDiskSession>(`/sessions/${seg(sessionId)}/detach`, { epoch }),
+    discardSession: (sessionId: string, epoch: string) => post<VmDiskSession>(`/sessions/${seg(sessionId)}/discard`, { epoch }),
   }
 }
 

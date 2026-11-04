@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/svelte'
+import { render, screen, fireEvent, waitFor } from '@testing-library/svelte'
 import VmDiskSessions from './VmDiskSessions.svelte'
 import type { VmDiskApi, VmDiskSession } from '#lib/core/api/vmdisk.js'
 
@@ -40,5 +40,27 @@ describe('VmDiskSessions', () => {
   it('shows the empty state', () => {
     render(VmDiskSessions, props({ sessions: [] }))
     expect(screen.getByText('[ no sessions ]')).toBeInTheDocument()
+  })
+
+  it('sends the epoch of the row to detach and to discard', async () => {
+    const api = { detachSession: vi.fn().mockResolvedValue({}), discardSession: vi.fn().mockResolvedValue({}) }
+    const onChanged = vi.fn()
+    render(VmDiskSessions, props({ api, onChanged }))
+    await fireEvent.click(screen.getByRole('button', { name: 'Detach session 11' }))
+    await fireEvent.click(await screen.findByRole('button', { name: 'Detach' }))
+    await waitFor(() => expect(api.detachSession).toHaveBeenCalledWith('11', '3'))
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1))
+    await fireEvent.click(screen.getByRole('button', { name: 'Discard session 11' }))
+    await fireEvent.click(await screen.findByRole('button', { name: 'Discard' }))
+    await waitFor(() => expect(api.discardSession).toHaveBeenCalledWith('11', '3'))
+  })
+
+  it('reloads the list when the server refuses the epoch', async () => {
+    const api = { detachSession: vi.fn().mockRejectedValue(new Error('stale epoch')), discardSession: vi.fn() }
+    const onChanged = vi.fn()
+    render(VmDiskSessions, props({ api, onChanged }))
+    await fireEvent.click(screen.getByRole('button', { name: 'Detach session 11' }))
+    await fireEvent.click(await screen.findByRole('button', { name: 'Detach' }))
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1))
   })
 })

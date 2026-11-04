@@ -37,16 +37,16 @@ describe('vmdisk api', () => {
     await api.createRef('base', '9', true)
     await api.moveRef('base', '9', '10')
     await api.deleteRef('base', '10')
-    await api.detachSession('4')
-    await api.discardSession('4')
+    await api.detachSession('4', '7')
+    await api.discardSession('4', '8')
     const b = '/api/v1/volumes/7/forks/main/vmdisk'
     expect(fn.mock.calls).toEqual([
       ['POST', `${b}/versions/9/clone`, { count: 2 }],
       ['POST', `${b}/refs`, { name: 'base', versionId: '9', fixed: true }],
       ['POST', `${b}/refs/move`, { name: 'base', expectVersionId: '9', newVersionId: '10' }],
       ['POST', `${b}/refs/delete`, { name: 'base', expectVersionId: '10' }],
-      ['POST', `${b}/sessions/4/detach`, {}],
-      ['POST', `${b}/sessions/4/discard`, {}],
+      ['POST', `${b}/sessions/4/detach`, { epoch: '7' }],
+      ['POST', `${b}/sessions/4/discard`, { epoch: '8' }],
     ])
   })
 
