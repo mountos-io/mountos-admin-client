@@ -5,6 +5,7 @@ import VmDiskPanel from './VmDiskPanel.svelte'
 // sessions lets a test answer the session list itself. Unset, the shared answers below apply.
 const hooks = vi.hoisted(() => ({
   sessions: null as null | ((path: string) => unknown),
+  attached: null as null | ((path: string) => unknown),
 }))
 
 // The panel reads through the shared request function. The answers hold the
@@ -15,6 +16,7 @@ vi.mock('#lib/core/stores/client.svelte.js', () => ({
       return { items: [{ id: '5', generation: '2', size: '1073741824', headVersion: '9', kind: 'root' }], next: '0' }
     }
     if (path.includes('/sessions')) {
+      if (path.includes('state=attached')) return hooks.attached ? hooks.attached(path) : { items: [{ id: '11', disk: '5', base: '1', host: '3', epoch: '4', mode: 'durable', state: 'attached', readOnly: false, createdAt: 1, updatedAt: 1 }], next: '0' }
       if (hooks.sessions) return hooks.sessions(path)
       return { items: [{ id: '11', disk: '5', base: '1', host: '3', epoch: '4', mode: 'durable', state: 'attached', readOnly: false, createdAt: 1, updatedAt: 1 }], next: '0' }
     }
@@ -35,6 +37,24 @@ describe('VmDiskPanel wire shape', () => {
     expect(await screen.findByText('1 GB')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Load more disks/ })).toBeNull()
     expect(screen.getByText('Disks (1)')).toBeInTheDocument()
+  })
+})
+
+describe('VmDiskPanel live column', () => {
+  it('reads attached sessions past the first page of the session table', async () => {
+    hooks.sessions = () => ({ items: [{ ...session('30'), state: 'discarded' }], next: '0' })
+    hooks.attached = (path: string) => {
+      if (path.includes('after=a2')) return { items: [{ ...session('40'), host: '9' }], next: '0' }
+      return { items: [], next: 'a2' }
+    }
+    try {
+      render(VmDiskPanel, { volumeId: 7, forkOptions: [{ value: 'main', label: 'main' }], canWrite: false, canOperate: false })
+      expect(await screen.findByText('epoch 4')).toBeInTheDocument()
+      expect(screen.queryByText('None')).toBeNull()
+    } finally {
+      hooks.sessions = null
+      hooks.attached = null
+    }
   })
 })
 

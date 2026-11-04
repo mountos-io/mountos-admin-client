@@ -44,7 +44,26 @@
   let ctrl: AbortController | null = null
   let summaryReload = $state(0)
 
-  const live = $derived(liveSessionByDisk(sessions))
+  // The attached sessions are read in full, so the live column does not depend on
+  // how many session rows the table has loaded.
+  let attached = $state<VmDiskSession[]>([])
+  const live = $derived(liveSessionByDisk(attached))
+
+  // Reads every attached session of the fork, one page after another. A repeated
+  // cursor ends the walk.
+  async function listAttached(a: typeof api, signal?: AbortSignal): Promise<VmDiskSession[]> {
+    const out: VmDiskSession[] = []
+    const seen = new Set<string>()
+    let after: string | undefined
+    do {
+      const p = await a.listSessions({ state: 'attached', limit: PAGE, after }, signal)
+      out.push(...(p.items ?? []))
+      after = nextCursor(p)
+      if (after && seen.has(after)) break
+      if (after) seen.add(after)
+    } while (after)
+    return out
+  }
 
   async function load(a: typeof api) {
     ctrl?.abort()
@@ -53,19 +72,22 @@
     error = null
     selectedDisk = null
     try {
-      const [d, s] = await Promise.all([
+      const [d, s, att] = await Promise.all([
         a.listDisks({ limit: PAGE }, c.signal),
         a.listSessions({ limit: PAGE }, c.signal),
+        listAttached(a, c.signal),
       ])
       if (ctrl !== c) return
       disks = d.items ?? []
       disksNext = nextCursor(d)
       sessions = s.items ?? []
       sessionsNext = nextCursor(s)
+      attached = att
     } catch (e: unknown) {
       if ((e as Error).name === 'AbortError' || ctrl !== c) return
       disks = []
       sessions = []
+      attached = []
       error = e instanceof Error ? e.message : 'Failed to load VM disks'
     } finally {
       if (ctrl === c) loading = false
@@ -77,10 +99,11 @@
   async function refreshSessions() {
     const a = api
     try {
-      const s = await a.listSessions({ limit: PAGE })
+      const [s, att] = await Promise.all([a.listSessions({ limit: PAGE }), listAttached(a)])
       if (a !== api) return
       sessions = s.items ?? []
       sessionsNext = nextCursor(s)
+      attached = att
     } catch { /* The table keeps its last rows. The next reload shows the error. */ }
   }
 
