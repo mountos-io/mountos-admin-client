@@ -74,6 +74,12 @@ export function canDiscard(s: VmDiskSession): boolean {
   return s.state === 'attached' || s.state === 'detached'
 }
 
+// The cursor of the next page of a list answer. The server sends "0" on the
+// last page, and "0" is a truthy string, so it needs this check.
+export function nextCursor(page: { next?: string }): string | undefined {
+  return page.next && page.next !== '0' ? page.next : undefined
+}
+
 // Unix microseconds to a Date. A zero or missing time gives null.
 export function microsToDate(us: number | undefined): Date | null {
   return us ? new Date(Math.floor(us / 1000)) : null

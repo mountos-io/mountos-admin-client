@@ -2,15 +2,15 @@ import { describe, it, expect } from 'vitest'
 import type { VmDiskSession, VmDiskSummary, VmDiskVersion } from '../api/vmdisk'
 import {
   buildVersionRows, bytesOf, canDetach, canDiscard, cloneSummary, liveSessionByDisk,
-  countOf, formatRatio, formatShare, microsToDate, sessionStateVariant, summaryIsEmpty, totalCount, versionStateVariant,
+  countOf, formatRatio, formatShare, microsToDate, nextCursor, sessionStateVariant, summaryIsEmpty, totalCount, versionStateVariant,
 } from './vmdisk'
 
 const ver = (id: string, parent: string, over: Partial<VmDiskVersion> = {}): VmDiskVersion => ({
-  id, parent, disk: '1', size: 1, logicalBytes: 1, physicalBytes: 1, createdAt: Number(id), pins: 0,
+  id, parent, disk: '1', size: '1', logicalBytes: '1', physicalBytes: '1', createdAt: Number(id), pins: 0,
   state: 'live', flattened: false, delta: false, ...over,
 })
 const sess = (id: string, disk: string, state: string): VmDiskSession => ({
-  id, disk, base: '1', host: 'h', epoch: 1, mode: 'durable', state, readOnly: false, createdAt: 1, updatedAt: 1,
+  id, disk, base: '1', host: 'h', epoch: '1', mode: 'durable', state, readOnly: false, createdAt: 1, updatedAt: 1,
 })
 
 describe('buildVersionRows', () => {
@@ -50,6 +50,19 @@ describe('session helpers', () => {
     expect(versionStateVariant('new-state')).toBe('outline')
     expect(sessionStateVariant('attached')).toBe('success')
     expect(sessionStateVariant('x')).toBe('outline')
+  })
+})
+
+describe('nextCursor', () => {
+  it('ends the list at the "0" of the last page and at an absent or empty cursor', () => {
+    expect(nextCursor({ next: '0' })).toBeUndefined()
+    expect(nextCursor({ next: '' })).toBeUndefined()
+    expect(nextCursor({})).toBeUndefined()
+  })
+
+  it('keeps a cursor that names a row', () => {
+    expect(nextCursor({ next: '42' })).toBe('42')
+    expect(nextCursor({ next: '10' })).toBe('10')
   })
 })
 

@@ -9,7 +9,7 @@
   import EmptyState from '#lib/components/shared/EmptyState.svelte'
   import TableSkeleton from '#lib/components/shared/TableSkeleton.svelte'
   import type { VmDiskApi, VmDiskVersion } from '#lib/core/api/vmdisk.js'
-  import { buildVersionRows, cloneSummary, microsToDate, versionStateVariant } from '#lib/core/utils/vmdisk.js'
+  import { buildVersionRows, bytesOf, cloneSummary, microsToDate, nextCursor, versionStateVariant } from '#lib/core/utils/vmdisk.js'
   import { formatBytes, formatDate, formatRelative } from '#lib/core/utils/format.js'
   import { handleApiError, showErrorToast, showSuccessToast } from '#lib/core/utils/toast.js'
 
@@ -41,7 +41,7 @@
     try {
       const p = await api.listVersions({ disk: diskId, limit: 200 })
       versions = p.items ?? []
-      next = p.next || undefined
+      next = nextCursor(p)
     } catch (e: unknown) {
       versions = []
       error = e instanceof Error ? e.message : 'Failed to load versions'
@@ -56,7 +56,7 @@
     try {
       const p = await api.listVersions({ disk: diskId, limit: 200, after: next })
       versions = [...versions, ...(p.items ?? [])]
-      next = p.next || undefined
+      next = nextCursor(p)
     } catch (e: unknown) {
       handleApiError(e, 'Failed to load more versions')
     } finally {
@@ -126,11 +126,11 @@
                 {#if depth > 0}<span class="text-muted-foreground" aria-hidden="true">└ </span>{/if}{v.id}
               </TableCell>
               <TableCell class="text-sm font-mono text-muted-foreground hidden sm:table-cell">{v.parent && v.parent !== '0' ? v.parent : '·'}</TableCell>
-              <TableCell class="text-sm tabular-nums whitespace-nowrap">{formatBytes(v.size)}</TableCell>
+              <TableCell class="text-sm tabular-nums whitespace-nowrap">{formatBytes(bytesOf(v.size))}</TableCell>
               <TableCell><Badge variant={versionStateVariant(v.state)}>{v.state}</Badge></TableCell>
               <TableCell class="text-sm tabular-nums">{v.pins}</TableCell>
-              <TableCell class="text-sm tabular-nums whitespace-nowrap hidden md:table-cell">{formatBytes(v.logicalBytes)}</TableCell>
-              <TableCell class="text-sm tabular-nums whitespace-nowrap hidden md:table-cell">{formatBytes(v.physicalBytes)}</TableCell>
+              <TableCell class="text-sm tabular-nums whitespace-nowrap hidden md:table-cell">{formatBytes(bytesOf(v.logicalBytes))}</TableCell>
+              <TableCell class="text-sm tabular-nums whitespace-nowrap hidden md:table-cell">{formatBytes(bytesOf(v.physicalBytes))}</TableCell>
               <TableCell class="text-sm text-muted-foreground whitespace-nowrap hidden lg:table-cell" title={created ? formatDate(created) : undefined}>{created ? formatRelative(created) : '·'}</TableCell>
               {#if canWrite}
                 <TableCell class="text-right">

@@ -4,7 +4,7 @@ import VmDiskSessions from './VmDiskSessions.svelte'
 import type { VmDiskApi, VmDiskSession } from '#lib/core/api/vmdisk.js'
 
 const session = (over: Partial<VmDiskSession> = {}): VmDiskSession => ({
-  id: '11', disk: '5', base: '1', host: 'host-a', epoch: 3, mode: 'durable', state: 'attached',
+  id: '11', disk: '5', base: '1', host: 'host-a', epoch: '3', mode: 'durable', state: 'attached',
   readOnly: false, createdAt: 1_000_000, updatedAt: 2_000_000, ...over,
 })
 

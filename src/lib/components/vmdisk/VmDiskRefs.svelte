@@ -11,7 +11,7 @@
   import TableSkeleton from '#lib/components/shared/TableSkeleton.svelte'
   import ConfirmDialog from '#lib/components/shared/ConfirmDialog.svelte'
   import type { VmDiskApi, VmDiskRef } from '#lib/core/api/vmdisk.js'
-  import { microsToDate } from '#lib/core/utils/vmdisk.js'
+  import { microsToDate, nextCursor } from '#lib/core/utils/vmdisk.js'
   import { formatDate, formatRelative } from '#lib/core/utils/format.js'
   import { handleApiError, showSuccessToast } from '#lib/core/utils/toast.js'
 
@@ -41,7 +41,7 @@
     try {
       const p = await api.listRefs({ limit: 200 })
       refs = p.items ?? []
-      next = p.next || undefined
+      next = nextCursor(p)
     } catch (e: unknown) {
       refs = []
       error = e instanceof Error ? e.message : 'Failed to load refs'
@@ -56,7 +56,7 @@
     try {
       const p = await api.listRefs({ limit: 200, after: next })
       refs = [...refs, ...(p.items ?? [])]
-      next = p.next || undefined
+      next = nextCursor(p)
     } catch (e: unknown) {
       handleApiError(e, 'Failed to load more refs')
     } finally {

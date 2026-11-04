@@ -1,114 +1,33 @@
-import type { RequestFn } from '@mountos-io/admin-sdk'
+import type {
+  RequestFn,
+  VmDisk,
+  VmDiskClone,
+  VmDiskCount,
+  VmDiskHost,
+  VmDiskHostKey,
+  VmDiskRef,
+  VmDiskSession,
+  VmDiskSessionCount,
+  VmDiskSummary,
+  VmDiskVersion,
+} from '@mountos-io/admin-sdk'
 
-// The vm_disk admin routes are not part of the typed SDK yet, so this module
-// keeps their wire types and calls them through the shared request pipeline.
-// Ids are decimal strings. Times are unix microseconds. Sizes are bytes.
+// The wire types come from the SDK. Ids and byte counters are decimal strings,
+// so a size goes through bytesOf before formatBytes. Times of a disk row are
+// unix microseconds. A host belongs to the volume, not to a fork, and its
+// secret shows in the enrol answer only.
+export type { VmDisk, VmDiskCount, VmDiskHost, VmDiskRef, VmDiskSession, VmDiskSessionCount, VmDiskSummary, VmDiskVersion }
+export type VmDiskCloneItem = VmDiskClone
+export type VmDiskHostCredentials = VmDiskHostKey
 
 export type VmDiskKind = 'root' | 'data' | 'memory'
 export type VmDiskVersionState = 'live' | 'deleting' | 'dead' | 'pending'
 export type VmDiskSessionState = 'attached' | 'detached' | 'discarded'
 
+// A list answer. next is "0" on the last page, see nextCursor.
 export interface VmDiskPage<T> {
   items: T[]
   next?: string
-}
-
-export interface VmDisk {
-  id: string
-  generation: number
-  size: number
-  headVersion: string
-  kind: VmDiskKind | string
-}
-
-export interface VmDiskVersion {
-  id: string
-  parent: string
-  disk: string
-  size: number
-  logicalBytes: number
-  physicalBytes: number
-  createdAt: number
-  pins: number
-  state: VmDiskVersionState | string
-  flattened: boolean
-  delta: boolean
-}
-
-export interface VmDiskRef {
-  name: string
-  id: string
-  version: string
-  fixed: boolean
-  createdAt: number
-  creatorFork: string
-}
-
-export interface VmDiskSession {
-  id: string
-  disk: string
-  base: string
-  host: string
-  epoch: number
-  mode: string
-  state: VmDiskSessionState | string
-  readOnly: boolean
-  createdAt: number
-  updatedAt: number
-}
-
-export interface VmDiskCloneItem {
-  disk?: VmDisk
-  session?: VmDiskSession
-  error?: string
-}
-
-// A host belongs to the volume, not to a fork. apiKey is the key id. The
-// secret shows in the enrol answer only. Times are RFC 3339. revokedAt is
-// absent for a live host.
-export interface VmDiskHost {
-  hostId: string
-  name: string
-  apiKey: string
-  createdAt: string
-  revokedAt?: string
-}
-
-export interface VmDiskHostCredentials {
-  hostId: string
-  apiKey: string
-  apiSecret: string
-}
-
-// A count of rows in one state (or of one disk kind). A list holds only the
-// names with a count above 0.
-export interface VmDiskCount {
-  name: string
-  count: number
-}
-
-export interface VmDiskSessionCount {
-  state: string
-  mode: string
-  count: number
-}
-
-// The size of the whole volume over every fork. Byte values are decimal
-// strings of stored counters. deadShare is 0 to 1. dedupRatio is the logical
-// bytes of the live versions over the live bytes of the packs, 0 for no data.
-export interface VmDiskSummary {
-  disks: VmDiskCount[]
-  versions: VmDiskCount[]
-  sessions: VmDiskSessionCount[]
-  chunks: VmDiskCount[]
-  packs: VmDiskCount[]
-  liveLogicalBytes: string
-  livePhysicalBytes: string
-  packBytes: string
-  packLiveBytes: string
-  deadBytes: string
-  deadShare: number
-  dedupRatio: number
 }
 
 export interface PageQuery {

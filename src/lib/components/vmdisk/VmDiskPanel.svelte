@@ -9,7 +9,7 @@
   import { Badge } from '#lib/components/ui/badge/index.js'
   import { request } from '#lib/core/stores/client.svelte.js'
   import { createVmDiskApi, createVmDiskHostApi, type VmDisk, type VmDiskSession } from '#lib/core/api/vmdisk.js'
-  import { liveSessionByDisk } from '#lib/core/utils/vmdisk.js'
+  import { bytesOf, liveSessionByDisk, nextCursor } from '#lib/core/utils/vmdisk.js'
   import { formatBytes } from '#lib/core/utils/format.js'
   import VmDiskVersions from './VmDiskVersions.svelte'
   import VmDiskRefs from './VmDiskRefs.svelte'
@@ -59,9 +59,9 @@
       ])
       if (ctrl !== c) return
       disks = d.items ?? []
-      disksNext = d.next || undefined
+      disksNext = nextCursor(d)
       sessions = s.items ?? []
-      sessionsNext = s.next || undefined
+      sessionsNext = nextCursor(s)
     } catch (e: unknown) {
       if ((e as Error).name === 'AbortError' || ctrl !== c) return
       disks = []
@@ -76,7 +76,7 @@
     try {
       const s = await api.listSessions({ limit: PAGE })
       sessions = s.items ?? []
-      sessionsNext = s.next || undefined
+      sessionsNext = nextCursor(s)
     } catch { /* The table keeps its last rows. The next reload shows the error. */ }
   }
 
@@ -86,7 +86,7 @@
     try {
       const d = await api.listDisks({ limit: PAGE, after: disksNext })
       disks = [...disks, ...(d.items ?? [])]
-      disksNext = d.next || undefined
+      disksNext = nextCursor(d)
     } catch (e: unknown) {
       error = e instanceof Error ? e.message : 'Failed to load more disks'
     } finally {
@@ -99,7 +99,7 @@
     try {
       const s = await api.listSessions({ limit: PAGE, after: sessionsNext })
       sessions = [...sessions, ...(s.items ?? [])]
-      sessionsNext = s.next || undefined
+      sessionsNext = nextCursor(s)
     } catch (e: unknown) {
       error = e instanceof Error ? e.message : 'Failed to load more sessions'
     }
@@ -162,7 +162,7 @@
               <TableRow data-state={selectedDisk === d.id ? 'selected' : undefined}>
                 <TableCell class="text-sm font-mono">{d.id}</TableCell>
                 <TableCell><Badge variant="secondary">{d.kind}</Badge></TableCell>
-                <TableCell class="text-sm tabular-nums whitespace-nowrap">{formatBytes(d.size)}</TableCell>
+                <TableCell class="text-sm tabular-nums whitespace-nowrap">{formatBytes(bytesOf(d.size))}</TableCell>
                 <TableCell class="text-sm font-mono text-muted-foreground hidden md:table-cell">{d.headVersion || '·'}</TableCell>
                 <TableCell class="text-sm">
                   {#if s}
