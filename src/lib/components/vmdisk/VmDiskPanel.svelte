@@ -8,15 +8,17 @@
   import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '#lib/components/ui/table/index.js'
   import { Badge } from '#lib/components/ui/badge/index.js'
   import { request } from '#lib/core/stores/client.svelte.js'
-  import { createVmDiskApi, type VmDisk, type VmDiskSession } from '#lib/core/api/vmdisk.js'
+  import { createVmDiskApi, createVmDiskHostApi, type VmDisk, type VmDiskSession } from '#lib/core/api/vmdisk.js'
   import { liveSessionByDisk } from '#lib/core/utils/vmdisk.js'
   import { formatBytes } from '#lib/core/utils/format.js'
   import VmDiskVersions from './VmDiskVersions.svelte'
   import VmDiskRefs from './VmDiskRefs.svelte'
   import VmDiskSessions from './VmDiskSessions.svelte'
+  import VmDiskHosts from './VmDiskHosts.svelte'
 
   // canWrite: the volume is active and the caller may change it.
-  // canOperate: the caller may detach or discard a session (system admin only).
+  // canOperate: the caller may detach or discard a session, and enrol or revoke
+  // a host (system admin only).
   let { volumeId, forkOptions, canWrite, canOperate }: {
     volumeId: number
     forkOptions: { value: string; label: string }[]
@@ -28,6 +30,7 @@
 
   let fork = $state('main')
   const api = $derived(createVmDiskApi(request, volumeId, fork))
+  const hostApi = $derived(createVmDiskHostApi(request, volumeId))
 
   let disks = $state<VmDisk[]>([])
   let disksNext = $state<string | undefined>()
@@ -193,4 +196,6 @@
 
   <VmDiskSessions {api} {sessions} {loading} hasMore={!!sessionsNext} {canOperate}
     onMore={moreSessions} onChanged={refreshSessions} />
+
+  <VmDiskHosts api={hostApi} canOperate={canOperate && canWrite} />
 </div>

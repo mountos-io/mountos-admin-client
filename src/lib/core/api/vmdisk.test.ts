@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { RequestFn } from '@mountos-io/admin-sdk'
-import { createVmDiskApi, query, vmDiskBase } from './vmdisk'
+import { createVmDiskApi, createVmDiskHostApi, query, vmDiskBase } from './vmdisk'
 
 const fake = () => {
   const fn = vi.fn(async () => ({ items: [] }))
@@ -40,6 +40,22 @@ describe('vmdisk api', () => {
       ['POST', `${b}/refs/delete`, { name: 'base', expectVersionId: '10' }],
       ['POST', `${b}/sessions/4/detach`, {}],
       ['POST', `${b}/sessions/4/discard`, {}],
+    ])
+  })
+
+  it('calls the volume level host routes', async () => {
+    const { fn, req } = fake()
+    const api = createVmDiskHostApi(req, 7)
+    await api.listHosts()
+    await api.enrolHost('node-a')
+    await api.enrolHost()
+    await api.revokeHost('3')
+    const b = '/api/v1/volumes/7/vmdisk/hosts'
+    expect(fn.mock.calls).toEqual([
+      ['GET', b, undefined, undefined],
+      ['POST', b, { name: 'node-a' }],
+      ['POST', b, {}],
+      ['POST', `${b}/3/revoke`, {}],
     ])
   })
 })

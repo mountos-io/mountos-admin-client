@@ -63,6 +63,23 @@ export interface VmDiskCloneItem {
   error?: string
 }
 
+// A host belongs to the volume, not to a fork. apiKey is the key id. The
+// secret shows in the enrol answer only. Times are RFC 3339. revokedAt is
+// absent for a live host.
+export interface VmDiskHost {
+  hostId: string
+  name: string
+  apiKey: string
+  createdAt: string
+  revokedAt?: string
+}
+
+export interface VmDiskHostCredentials {
+  hostId: string
+  apiKey: string
+  apiSecret: string
+}
+
 export interface PageQuery {
   after?: string
   limit?: number
@@ -120,4 +137,18 @@ export function createVmDiskApi(request: RequestFn, volumeId: number | string, f
   }
 }
 
+export function vmDiskHostsBase(volumeId: number | string): string {
+  return `/api/v1/volumes/${volumeId}/vmdisk/hosts`
+}
+
+export function createVmDiskHostApi(request: RequestFn, volumeId: number | string) {
+  const base = vmDiskHostsBase(volumeId)
+  return {
+    listHosts: (signal?: AbortSignal) => request<{ hosts: VmDiskHost[] }>('GET', base, undefined, signal),
+    enrolHost: (name?: string) => request<VmDiskHostCredentials>('POST', base, name ? { name } : {}),
+    revokeHost: (hostId: string) => request<Record<string, never>>('POST', `${base}/${encodeURIComponent(hostId)}/revoke`, {}),
+  }
+}
+
 export type VmDiskApi = ReturnType<typeof createVmDiskApi>
+export type VmDiskHostApi = ReturnType<typeof createVmDiskHostApi>
