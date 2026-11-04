@@ -222,6 +222,7 @@
           {/each}
         </div>
       {/if}
+      <span class="sr-only" role="status" aria-live="polite">{copiedField ? 'Copied' : ''}</span>
       <div class="pt-2 flex justify-end">
         <Button variant="primary" class="cyberpunk-skewed-sm" onclick={closeCredentials}>Done</Button>
       </div>

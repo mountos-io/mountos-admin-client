@@ -52,6 +52,7 @@ describe('VmDiskHosts', () => {
     expect(screen.getByText(/not shown again/)).toBeInTheDocument()
     await fireEvent.click(screen.getByRole('button', { name: 'Copy api secret' }))
     expect(copyText).toHaveBeenCalledWith('SECRET3')
+    expect(await screen.findByText('Copied')).toBeInTheDocument()
     await fireEvent.click(screen.getByRole('button', { name: 'Done' }))
     await waitFor(() => expect(screen.queryByText('SECRET3')).toBeNull())
   })

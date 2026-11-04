@@ -1,6 +1,11 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/svelte'
+import { render, screen, fireEvent } from '@testing-library/svelte'
 import VmDiskPanel from './VmDiskPanel.svelte'
+
+// sessions lets a test answer the session list itself. Unset, the shared answers below apply.
+const hooks = vi.hoisted(() => ({
+  sessions: null as null | ((path: string) => unknown),
+}))
 
 // The panel reads through the shared request function. The answers hold the
 // wire shape: ids and sizes are strings and the last page has next "0".
@@ -10,6 +15,7 @@ vi.mock('#lib/core/stores/client.svelte.js', () => ({
       return { items: [{ id: '5', generation: '2', size: '1073741824', headVersion: '9', kind: 'root' }], next: '0' }
     }
     if (path.includes('/sessions')) {
+      if (hooks.sessions) return hooks.sessions(path)
       return { items: [{ id: '11', disk: '5', base: '1', host: '3', epoch: '4', mode: 'durable', state: 'attached', readOnly: false, createdAt: 1, updatedAt: 1 }], next: '0' }
     }
     if (path.includes('/refs')) return { items: [], next: '0' }
@@ -21,11 +27,37 @@ vi.mock('#lib/core/stores/client.svelte.js', () => ({
   }),
 }))
 
+const session = (id: string) => ({ id, disk: '5', base: '1', host: '3', epoch: '4', mode: 'durable', state: 'attached', readOnly: false, createdAt: 1, updatedAt: 1 })
+
 describe('VmDiskPanel wire shape', () => {
   it('shows the size of a disk and no load more on the last page', async () => {
     render(VmDiskPanel, { volumeId: 7, forkOptions: [{ value: 'main', label: 'main' }], canWrite: false, canOperate: false })
     expect(await screen.findByText('1 GB')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Load more disks/ })).toBeNull()
     expect(screen.getByText('Disks (1)')).toBeInTheDocument()
+  })
+})
+
+describe('VmDiskPanel fork switch', () => {
+  it('drops a next page of the fork that was left', async () => {
+    let resolveOld: (v: unknown) => void = () => {}
+    hooks.sessions = (path: string) => {
+      if (path.includes('/forks/dev/')) return { items: [session('21')], next: '0' }
+      if (path.includes('after=c2')) return new Promise((r) => { resolveOld = r })
+      return { items: [session('11')], next: 'c2' }
+    }
+    try {
+      render(VmDiskPanel, { volumeId: 7, forkOptions: [{ value: 'main', label: 'main' }, { value: 'dev', label: 'dev' }], canWrite: true, canOperate: true })
+      await fireEvent.click(await screen.findByRole('button', { name: 'Load more sessions' }))
+      await fireEvent.click(screen.getByRole('button', { name: /main/ }))
+      await fireEvent.click(await screen.findByRole('option', { name: 'dev' }))
+      expect(await screen.findByRole('button', { name: 'Detach session 21' })).toBeInTheDocument()
+      resolveOld({ items: [session('12')], next: '0' })
+      await new Promise((r) => setTimeout(r, 0))
+      expect(screen.queryByRole('button', { name: 'Detach session 12' })).toBeNull()
+      expect(screen.getByRole('button', { name: 'Detach session 21' })).toBeInTheDocument()
+    } finally {
+      hooks.sessions = null
+    }
   })
 })

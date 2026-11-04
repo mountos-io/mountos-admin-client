@@ -72,9 +72,13 @@
     }
   }
 
+  // A reply for a fork that is no longer selected is dropped, so rows of one fork
+  // never reach the table of another.
   async function refreshSessions() {
+    const a = api
     try {
-      const s = await api.listSessions({ limit: PAGE })
+      const s = await a.listSessions({ limit: PAGE })
+      if (a !== api) return
       sessions = s.items ?? []
       sessionsNext = nextCursor(s)
     } catch { /* The table keeps its last rows. The next reload shows the error. */ }
@@ -82,12 +86,15 @@
 
   async function moreDisks() {
     if (!disksNext) return
+    const a = api
     loadingMore = true
     try {
-      const d = await api.listDisks({ limit: PAGE, after: disksNext })
+      const d = await a.listDisks({ limit: PAGE, after: disksNext })
+      if (a !== api) return
       disks = [...disks, ...(d.items ?? [])]
       disksNext = nextCursor(d)
     } catch (e: unknown) {
+      if (a !== api) return
       error = e instanceof Error ? e.message : 'Failed to load more disks'
     } finally {
       loadingMore = false
@@ -96,11 +103,14 @@
 
   async function moreSessions() {
     if (!sessionsNext) return
+    const a = api
     try {
-      const s = await api.listSessions({ limit: PAGE, after: sessionsNext })
+      const s = await a.listSessions({ limit: PAGE, after: sessionsNext })
+      if (a !== api) return
       sessions = [...sessions, ...(s.items ?? [])]
       sessionsNext = nextCursor(s)
     } catch (e: unknown) {
+      if (a !== api) return
       error = e instanceof Error ? e.message : 'Failed to load more sessions'
     }
   }
