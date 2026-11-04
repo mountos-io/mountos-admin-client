@@ -95,12 +95,15 @@
   }
 
   // A reply for a fork that is no longer selected is dropped, so rows of one fork
-  // never reach the table of another.
+  // never reach the table of another. A reply of a refresh that a newer one
+  // overtook is dropped too, so an older answer never replaces a newer one.
+  let refreshSeq = 0
   async function refreshSessions() {
     const a = api
+    const seq = ++refreshSeq
     try {
       const [s, att] = await Promise.all([a.listSessions({ limit: PAGE }), listAttached(a)])
-      if (a !== api) return
+      if (a !== api || seq !== refreshSeq) return
       sessions = s.items ?? []
       sessionsNext = nextCursor(s)
       attached = att

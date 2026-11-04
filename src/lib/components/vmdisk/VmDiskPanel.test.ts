@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/svelte'
+import { render, screen, fireEvent, waitFor } from '@testing-library/svelte'
 import VmDiskPanel from './VmDiskPanel.svelte'
 
 // sessions lets a test answer the session list itself. Unset, the shared answers below apply.
@@ -76,6 +76,35 @@ describe('VmDiskPanel fork switch', () => {
       await new Promise((r) => setTimeout(r, 0))
       expect(screen.queryByRole('button', { name: 'Detach session 12' })).toBeNull()
       expect(screen.getByRole('button', { name: 'Detach session 21' })).toBeInTheDocument()
+    } finally {
+      hooks.sessions = null
+    }
+  })
+})
+
+describe('VmDiskPanel overlapping refreshes', () => {
+  it('keeps the answer of the newer refresh when an older one ends last', async () => {
+    let resolveOld: (v: unknown) => void = () => {}
+    let lists = 0
+    hooks.sessions = (path: string) => {
+      if (path.includes('/detach') || path.includes('/discard')) return {}
+      const n = ++lists
+      if (n === 1) return { items: [session('11'), session('13')], next: '0' }
+      if (n === 2) return new Promise((r) => { resolveOld = r })
+      return { items: [], next: '0' }
+    }
+    try {
+      render(VmDiskPanel, { volumeId: 7, forkOptions: [{ value: 'main', label: 'main' }], canWrite: true, canOperate: true })
+      await fireEvent.click(await screen.findByRole('button', { name: 'Detach session 11' }))
+      await fireEvent.click(await screen.findByRole('button', { name: 'Detach' }))
+      await waitFor(() => expect(lists).toBe(2))
+      await fireEvent.click(screen.getByRole('button', { name: 'Discard session 13' }))
+      await fireEvent.click(await screen.findByRole('button', { name: 'Discard' }))
+      await waitFor(() => expect(lists).toBe(3))
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Detach session 13' })).toBeNull())
+      resolveOld({ items: [session('11')], next: '0' })
+      await new Promise((r) => setTimeout(r, 0))
+      expect(screen.queryByRole('button', { name: 'Detach session 11' })).toBeNull()
     } finally {
       hooks.sessions = null
     }

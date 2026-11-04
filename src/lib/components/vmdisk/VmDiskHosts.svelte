@@ -232,5 +232,5 @@
 
 <ConfirmDialog bind:open={revokeOpen} variant="destructive" confirmLabel="Revoke"
   title="Revoke host"
-  description={`Revoke host ${revokeTarget?.hostId ?? ''}${revokeTarget?.name ? ` (${revokeTarget.name})` : ''}? Its key stops working at once and its connections lose access. The host id is never reused.`}
+  description={`Revoke host ${revokeTarget?.hostId ?? ''}${revokeTarget?.name ? ` (${revokeTarget.name})` : ''}? Its key stops working at once, its connections close, and its reads of volume data end within five minutes. The host id is never reused.`}
   onConfirm={revoke} />
