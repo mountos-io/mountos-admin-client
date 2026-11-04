@@ -1,4 +1,4 @@
-import type { VmDiskSession, VmDiskVersion } from '../api/vmdisk.js'
+import type { VmDiskCount, VmDiskSession, VmDiskSummary, VmDiskVersion } from '../api/vmdisk.js'
 import type { BadgeVariant } from '#lib/components/ui/badge/index.js'
 
 export interface VersionRow {
@@ -88,4 +88,35 @@ export function cloneSummary(items: { disk?: unknown; error?: string }[]): { ok:
     if (i.error) { failed++; firstError ??= i.error } else ok++
   }
   return { ok, failed, firstError }
+}
+
+export function countOf(list: VmDiskCount[] | undefined, name: string): number {
+  return list?.find((c) => c.name === name)?.count ?? 0
+}
+
+export function totalCount(list: VmDiskCount[] | undefined): number {
+  return (list ?? []).reduce((n, c) => n + c.count, 0)
+}
+
+// A byte counter arrives as a decimal string. Precision above 2^53 is lost,
+// which is fine for a display value. A bad value gives 0.
+export function bytesOf(s: string | undefined): number {
+  const n = Number(s)
+  return Number.isFinite(n) && n > 0 ? n : 0
+}
+
+// A share from 0 to 1 as a percent. A value outside the range is clamped.
+export function formatShare(x: number | undefined): string {
+  const v = Math.min(Math.max(Number.isFinite(x) ? (x as number) : 0, 0), 1)
+  return `${(v * 100).toFixed(1)}%`
+}
+
+// The dedup ratio as "2.50x". 0 means no stored data, shown as a dot.
+export function formatRatio(x: number | undefined): string {
+  return x && Number.isFinite(x) && x > 0 ? `${x.toFixed(2)}x` : '·'
+}
+
+// True when the volume holds no row of any table.
+export function summaryIsEmpty(s: VmDiskSummary): boolean {
+  return totalCount(s.disks) + totalCount(s.versions) + totalCount(s.chunks) + totalCount(s.packs) + s.sessions.reduce((n, c) => n + c.count, 0) === 0
 }

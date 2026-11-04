@@ -15,6 +15,7 @@
   import VmDiskRefs from './VmDiskRefs.svelte'
   import VmDiskSessions from './VmDiskSessions.svelte'
   import VmDiskHosts from './VmDiskHosts.svelte'
+  import VmDiskSummary from './VmDiskSummary.svelte'
 
   // canWrite: the volume is active and the caller may change it.
   // canOperate: the caller may detach or discard a session, and enrol or revoke
@@ -41,6 +42,7 @@
   let error = $state<string | null>(null)
   let selectedDisk = $state<string | null>(null)
   let ctrl: AbortController | null = null
+  let summaryReload = $state(0)
 
   const live = $derived(liveSessionByDisk(sessions))
 
@@ -116,7 +118,7 @@
       <span class="text-sm font-semibold">Fork</span>
       <ForkPicker options={forkOptions} value={fork} placeholder="Select fork" onchange={(v) => (fork = v ?? 'main')} />
     </div>
-    <Button variant="outline" size="sm" onclick={() => load(api)} disabled={loading}>Refresh</Button>
+    <Button variant="outline" size="sm" onclick={() => { summaryReload++; void load(api) }} disabled={loading}>Refresh</Button>
   </div>
 
   {#if error}
@@ -125,6 +127,8 @@
       <Button variant="outline" size="sm" onclick={() => load(api)}>Retry</Button>
     </div>
   {/if}
+
+  <VmDiskSummary {api} reload={summaryReload} />
 
   <Card>
     <CardHeader><CardTitle>Disks ({disks.length}{disksNext ? '+' : ''})</CardTitle></CardHeader>

@@ -23,6 +23,13 @@ describe('vmdisk api', () => {
     expect(fn).toHaveBeenCalledWith('GET', '/api/v1/volumes/7/forks/main/vmdisk/versions?disk=5&after=c1&limit=50', undefined, undefined)
   })
 
+  it('reads the summary from the fork route and passes the abort signal', async () => {
+    const { fn, req } = fake()
+    const ctrl = new AbortController()
+    await createVmDiskApi(req, 7, 'dev/x').getSummary(ctrl.signal)
+    expect(fn).toHaveBeenCalledWith('GET', '/api/v1/volumes/7/forks/dev%2Fx/vmdisk/summary', undefined, ctrl.signal)
+  })
+
   it('posts clone, ref and session calls to the documented routes', async () => {
     const { fn, req } = fake()
     const api = createVmDiskApi(req, 7, 'main')

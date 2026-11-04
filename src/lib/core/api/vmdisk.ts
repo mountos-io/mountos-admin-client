@@ -80,6 +80,37 @@ export interface VmDiskHostCredentials {
   apiSecret: string
 }
 
+// A count of rows in one state (or of one disk kind). A list holds only the
+// names with a count above 0.
+export interface VmDiskCount {
+  name: string
+  count: number
+}
+
+export interface VmDiskSessionCount {
+  state: string
+  mode: string
+  count: number
+}
+
+// The size of the whole volume over every fork. Byte values are decimal
+// strings of stored counters. deadShare is 0 to 1. dedupRatio is the logical
+// bytes of the live versions over the live bytes of the packs, 0 for no data.
+export interface VmDiskSummary {
+  disks: VmDiskCount[]
+  versions: VmDiskCount[]
+  sessions: VmDiskSessionCount[]
+  chunks: VmDiskCount[]
+  packs: VmDiskCount[]
+  liveLogicalBytes: string
+  livePhysicalBytes: string
+  packBytes: string
+  packLiveBytes: string
+  deadBytes: string
+  deadShare: number
+  dedupRatio: number
+}
+
 export interface PageQuery {
   after?: string
   limit?: number
@@ -116,6 +147,7 @@ export function createVmDiskApi(request: RequestFn, volumeId: number | string, f
   const post = <T>(path: string, body: unknown) => request<T>('POST', `${base}${path}`, body)
   const seg = encodeURIComponent
   return {
+    getSummary: (signal?: AbortSignal) => get<VmDiskSummary>('/summary', signal),
     listDisks: (q: PageQuery & { kind?: string } = {}, signal?: AbortSignal) =>
       get<VmDiskPage<VmDisk>>(`/disks${query({ ...q })}`, signal),
     listVersions: (q: VersionQuery = {}, signal?: AbortSignal) =>

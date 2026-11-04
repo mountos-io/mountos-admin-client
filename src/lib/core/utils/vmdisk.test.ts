@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import type { VmDiskSession, VmDiskVersion } from '../api/vmdisk'
+import type { VmDiskSession, VmDiskSummary, VmDiskVersion } from '../api/vmdisk'
 import {
-  buildVersionRows, canDetach, canDiscard, cloneSummary, liveSessionByDisk,
-  microsToDate, sessionStateVariant, versionStateVariant,
+  buildVersionRows, bytesOf, canDetach, canDiscard, cloneSummary, liveSessionByDisk,
+  countOf, formatRatio, formatShare, microsToDate, sessionStateVariant, summaryIsEmpty, totalCount, versionStateVariant,
 } from './vmdisk'
 
 const ver = (id: string, parent: string, over: Partial<VmDiskVersion> = {}): VmDiskVersion => ({
@@ -64,5 +64,37 @@ describe('microsToDate', () => {
 describe('cloneSummary', () => {
   it('counts clones and keeps the first error', () => {
     expect(cloneSummary([{ disk: {} }, { error: 'quota' }, { error: 'busy' }])).toEqual({ ok: 1, failed: 2, firstError: 'quota' })
+  })
+})
+
+const emptySummary = (): VmDiskSummary => ({
+  disks: [], versions: [], sessions: [], chunks: [], packs: [], liveLogicalBytes: '0', livePhysicalBytes: '0',
+  packBytes: '0', packLiveBytes: '0', deadBytes: '0', deadShare: 0, dedupRatio: 0,
+})
+
+describe('summary helpers', () => {
+  it('counts a name and a total, and reads an absent list as zero', () => {
+    const list = [{ name: 'live', count: 3 }, { name: 'dead', count: 2 }]
+    expect([countOf(list, 'live'), countOf(list, 'pending'), countOf(undefined, 'live')]).toEqual([3, 0, 0])
+    expect([totalCount(list), totalCount([]), totalCount(undefined)]).toEqual([5, 0, 0])
+  })
+
+  it('parses a byte counter and gives 0 for a bad or negative value', () => {
+    expect([bytesOf('2048'), bytesOf(''), bytesOf('x'), bytesOf('-5'), bytesOf(undefined)]).toEqual([2048, 0, 0, 0, 0])
+  })
+
+  it('formats a share as a clamped percent', () => {
+    expect([formatShare(0.756), formatShare(0), formatShare(2), formatShare(-1), formatShare(NaN), formatShare(undefined)])
+      .toEqual(['75.6%', '0.0%', '100.0%', '0.0%', '0.0%', '0.0%'])
+  })
+
+  it('formats a ratio and shows a dot for no data', () => {
+    expect([formatRatio(2.5), formatRatio(0), formatRatio(undefined), formatRatio(Infinity)]).toEqual(['2.50x', '·', '·', '·'])
+  })
+
+  it('knows an empty summary from one with any row', () => {
+    expect(summaryIsEmpty(emptySummary())).toBe(true)
+    expect(summaryIsEmpty({ ...emptySummary(), packs: [{ name: 'dead', count: 1 }] })).toBe(false)
+    expect(summaryIsEmpty({ ...emptySummary(), sessions: [{ state: 'attached', mode: 'streamed', count: 1 }] })).toBe(false)
   })
 })
