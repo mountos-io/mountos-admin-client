@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { VmDiskSession, VmDiskSummary, VmDiskVersion } from '../api/vmdisk'
 import {
-  buildVersionRows, bytesOf, canDetach, canDiscard, cloneSummary, liveSessionByDisk,
+  buildVersionRows, bytesOf, canDetach, canDiscard, cloneSummary, indentRem, liveSessionByDisk, MAX_INDENT_DEPTH,
   countOf, formatRatio, formatShare, microsToDate, nextCursor, sessionStateVariant, summaryIsEmpty, totalCount, versionStateVariant,
 } from './vmdisk'
 
@@ -31,6 +31,15 @@ describe('buildVersionRows', () => {
 
   it('returns no rows for no versions', () => {
     expect(buildVersionRows([])).toEqual([])
+  })
+})
+
+describe('indentRem', () => {
+  it('indents each level and stops at the cap', () => {
+    expect(indentRem(0)).toBe(0.75)
+    expect(indentRem(1)).toBe(2)
+    expect(indentRem(MAX_INDENT_DEPTH)).toBe(0.75 + MAX_INDENT_DEPTH * 1.25)
+    expect(indentRem(MAX_INDENT_DEPTH + 50)).toBe(indentRem(MAX_INDENT_DEPTH))
   })
 })
 

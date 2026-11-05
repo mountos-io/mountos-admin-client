@@ -9,7 +9,7 @@
   import EmptyState from '#lib/components/shared/EmptyState.svelte'
   import TableSkeleton from '#lib/components/shared/TableSkeleton.svelte'
   import type { VmDiskApi, VmDiskVersion } from '#lib/core/api/vmdisk.js'
-  import { buildVersionRows, bytesOf, cloneSummary, microsToDate, nextCursor, versionStateVariant } from '#lib/core/utils/vmdisk.js'
+  import { buildVersionRows, bytesOf, cloneSummary, indentRem, microsToDate, nextCursor, versionStateVariant } from '#lib/core/utils/vmdisk.js'
   import { formatBytes, formatDate, formatRelative } from '#lib/core/utils/format.js'
   import { handleApiError, showErrorToast, showSuccessToast } from '#lib/core/utils/toast.js'
 
@@ -122,7 +122,7 @@
           {#each rows as { version: v, depth } (v.id)}
             {@const created = microsToDate(v.createdAt)}
             <TableRow>
-              <TableCell class="text-sm font-mono whitespace-nowrap" style="padding-left: {0.75 + depth * 1.25}rem">
+              <TableCell class="text-sm font-mono whitespace-nowrap" style="padding-left: {indentRem(depth)}rem">
                 {#if depth > 0}<span class="text-muted-foreground" aria-hidden="true">└ </span>{/if}{v.id}
               </TableCell>
               <TableCell class="text-sm font-mono text-muted-foreground hidden sm:table-cell">{v.parent && v.parent !== '0' ? v.parent : '·'}</TableCell>

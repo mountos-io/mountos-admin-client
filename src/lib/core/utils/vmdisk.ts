@@ -6,6 +6,13 @@ export interface VersionRow {
   depth: number
 }
 
+// Deeper rows keep the cap indent, so a long version chain stays inside the table.
+export const MAX_INDENT_DEPTH = 6
+
+export function indentRem(depth: number): number {
+  return 0.75 + Math.min(Math.max(depth, 0), MAX_INDENT_DEPTH) * 1.25
+}
+
 // Orders versions as a tree, parents before children, siblings by creation
 // time then id. A version whose parent is absent from the list, or that
 // names itself, is a root. A parent cycle never loops: each version shows once.
