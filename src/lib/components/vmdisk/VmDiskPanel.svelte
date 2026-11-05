@@ -2,6 +2,9 @@
   import { untrack } from 'svelte'
   import { Card, CardHeader, CardTitle, CardContent } from '#lib/components/ui/card/index.js'
   import { Button } from '#lib/components/ui/button/index.js'
+  import { Input } from '#lib/components/ui/input/index.js'
+  import { Label } from '#lib/components/ui/label/index.js'
+  import * as Dialog from '#lib/components/ui/dialog/index.js'
   import EmptyState from '#lib/components/shared/EmptyState.svelte'
   import ForkPicker from '#lib/components/volume-tree/ForkPicker.svelte'
   import TableSkeleton from '#lib/components/shared/TableSkeleton.svelte'
@@ -11,6 +14,7 @@
   import { createVmDiskApi, createVmDiskHostApi, type VmDisk, type VmDiskSession } from '#lib/core/api/vmdisk.js'
   import { bytesOf, liveSessionByDisk, nextCursor } from '#lib/core/utils/vmdisk.js'
   import { formatBytes } from '#lib/core/utils/format.js'
+  import { handleApiError, showSuccessToast } from '#lib/core/utils/toast.js'
   import VmDiskVersions from './VmDiskVersions.svelte'
   import VmDiskRefs from './VmDiskRefs.svelte'
   import VmDiskSessions from './VmDiskSessions.svelte'
@@ -32,6 +36,85 @@
   let fork = $state('main')
   const api = $derived(createVmDiskApi(request, volumeId, fork))
   const hostApi = $derived(createVmDiskHostApi(request, volumeId))
+
+  // Sizes are whole GiB in the form and bytes on the wire. The server bounds the maximum.
+  const GIB = 1073741824
+  let createDiskOpen = $state(false)
+  let diskSizeGiB = $state('128')
+  let diskKind = $state<'root' | 'data'>('data')
+  let diskName = $state('')
+  let savingDisk = $state(false)
+  const diskSizeValid = $derived(/^[1-9]\d{0,5}$/.test(diskSizeGiB))
+  const diskNameValid = $derived(diskName.trim().length > 0 && new TextEncoder().encode(diskName.trim()).length <= 64)
+
+  // generatedDiskName returns a random name that the user may edit.
+  function generatedDiskName(): string {
+    const b = crypto.getRandomValues(new Uint8Array(6))
+    return `disk-${Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('')}`
+  }
+
+  function openCreateDisk() {
+    diskSizeGiB = '128'
+    diskKind = 'data'
+    diskName = generatedDiskName()
+    createDiskOpen = true
+  }
+
+  async function createDisk() {
+    savingDisk = true
+    try {
+      const bytes = (BigInt(diskSizeGiB) * BigInt(GIB)).toString()
+      await api.createDisk(bytes, diskKind, diskName.trim())
+      showSuccessToast('Disk added')
+      createDiskOpen = false
+      await load(api)
+    } catch (e: unknown) {
+      handleApiError(e, 'Failed to add disk')
+    } finally {
+      savingDisk = false
+    }
+  }
+
+  function submitDisk(e: SubmitEvent) {
+    e.preventDefault()
+    if (diskSizeValid && diskNameValid && !savingDisk) void createDisk()
+  }
+
+  let deleteTarget = $state<VmDisk | null>(null)
+  let deleteForce = $state(false)
+  let deletingDisk = $state(false)
+
+  function openDeleteDisk(d: VmDisk) {
+    deleteForce = false
+    deleteTarget = d
+  }
+
+  async function deleteDisk() {
+    if (!deleteTarget) return
+    deletingDisk = true
+    try {
+      const id = deleteTarget.id
+      await api.deleteDisk(id, deleteForce)
+      showSuccessToast('Disk deleted')
+      deleteTarget = null
+      if (selectedDisk === id) selectedDisk = null
+      await load(api)
+    } catch (e: unknown) {
+      handleApiError(e, 'Failed to delete disk')
+    } finally {
+      deletingDisk = false
+    }
+  }
+
+  async function setDiskLock(d: VmDisk, lock: boolean) {
+    try {
+      if (lock) await api.lockDisk(d.id)
+      else await api.unlockDisk(d.id)
+      showSuccessToast(lock ? 'Disk locked' : 'Disk unlocked')
+    } catch (e: unknown) {
+      handleApiError(e, lock ? 'Failed to lock disk' : 'Failed to unlock disk')
+    }
+  }
 
   let disks = $state<VmDisk[]>([])
   let disksNext = $state<string | undefined>()
@@ -167,7 +250,63 @@
   <VmDiskSummary {api} reload={summaryReload} />
 
   <Card>
-    <CardHeader><CardTitle>Disks ({disks.length}{disksNext ? '+' : ''})</CardTitle></CardHeader>
+    <CardHeader class="flex flex-row items-center justify-between space-y-0">
+      <CardTitle>Disks ({disks.length}{disksNext ? '+' : ''})</CardTitle>
+      {#if canWrite}
+        <Button size="sm" variant="outline" onclick={openCreateDisk}>Add disk</Button>
+      {/if}
+    </CardHeader>
+    <Dialog.Root bind:open={createDiskOpen}>
+      <Dialog.Content class="sm:max-w-md">
+        <form class="contents" onsubmit={submitDisk}>
+          <Dialog.Header>
+            <Dialog.Title>Add disk</Dialog.Title>
+            <Dialog.Description class="mt-2">Make an empty disk in this fork. The size is the logical size of the disk. Quota counts the data you write.</Dialog.Description>
+          </Dialog.Header>
+          <div class="space-y-4 py-2">
+            <div class="space-y-1.5">
+              <Label for="vmdisk-disk-name" class="text-sm font-semibold">Name</Label>
+              <Input id="vmdisk-disk-name" bind:value={diskName} maxlength={64} aria-invalid={!diskNameValid}
+                aria-describedby="vmdisk-disk-name-hint" />
+              <p id="vmdisk-disk-name-hint" class="text-xs {diskNameValid ? 'text-muted-foreground' : 'text-destructive'}">A name from 1 to 64 bytes, unique in this volume.</p>
+            </div>
+            <div class="space-y-1.5">
+              <Label for="vmdisk-disk-size" class="text-sm font-semibold">Size (GiB)</Label>
+              <Input id="vmdisk-disk-size" bind:value={diskSizeGiB} inputmode="numeric" placeholder="128"
+                aria-invalid={!diskSizeValid} aria-describedby="vmdisk-disk-size-hint" />
+              <p id="vmdisk-disk-size-hint" class="text-xs {diskSizeValid ? 'text-muted-foreground' : 'text-destructive'}">Enter a whole number of GiB, from 1 to 999999.</p>
+            </div>
+            <div class="space-y-1.5">
+              <span id="vmdisk-disk-kind" class="text-sm font-semibold">Kind</span>
+              <div class="flex gap-2" role="group" aria-labelledby="vmdisk-disk-kind">
+                <Button type="button" size="sm" variant={diskKind === 'data' ? 'default' : 'outline'} aria-pressed={diskKind === 'data'} onclick={() => (diskKind = 'data')}>Data</Button>
+                <Button type="button" size="sm" variant={diskKind === 'root' ? 'default' : 'outline'} aria-pressed={diskKind === 'root'} onclick={() => (diskKind = 'root')}>Root</Button>
+              </div>
+            </div>
+          </div>
+          <Dialog.Footer>
+            <Button type="button" variant="outline" onclick={() => (createDiskOpen = false)}>Cancel</Button>
+            <Button type="submit" variant="default" disabled={savingDisk || !diskSizeValid || !diskNameValid}>{savingDisk ? 'Adding…' : 'Add disk'}</Button>
+          </Dialog.Footer>
+        </form>
+      </Dialog.Content>
+    </Dialog.Root>
+    <Dialog.Root open={deleteTarget !== null} onOpenChange={(o) => { if (!o) deleteTarget = null }}>
+      <Dialog.Content class="sm:max-w-md">
+        <Dialog.Header>
+          <Dialog.Title>Delete disk {deleteTarget?.id}</Dialog.Title>
+          <Dialog.Description class="mt-2">A locked disk cannot be deleted. A disk used in the last 7 days needs force.</Dialog.Description>
+        </Dialog.Header>
+        <label class="flex items-center gap-2 text-sm py-2">
+          <input type="checkbox" bind:checked={deleteForce} class="size-4" />
+          Force, skip the recent-use check
+        </label>
+        <Dialog.Footer>
+          <Button type="button" variant="outline" onclick={() => (deleteTarget = null)}>Cancel</Button>
+          <Button type="button" variant="destructive-solid" disabled={deletingDisk} onclick={() => void deleteDisk()}>{deletingDisk ? 'Deleting…' : 'Delete disk'}</Button>
+        </Dialog.Footer>
+      </Dialog.Content>
+    </Dialog.Root>
     <CardContent class="space-y-3">
       {#if loading}
         <TableSkeleton caption="Loading disks" rows={3} cells={[{ width: 'w-16' }, { width: 'w-16' }, { width: 'w-20' }, { width: 'w-16' }, { width: 'w-32' }, { width: 'w-16' }]}>
@@ -208,10 +347,19 @@
                   {/if}
                 </TableCell>
                 <TableCell class="text-right">
-                  <Button variant={selectedDisk === d.id ? 'primary' : 'outline'} size="sm"
-                    aria-pressed={selectedDisk === d.id}
-                    aria-label="Versions of disk {d.id}"
-                    onclick={() => (selectedDisk = selectedDisk === d.id ? null : d.id)}>Versions</Button>
+                  <div class="flex justify-end gap-2">
+                    <Button variant={selectedDisk === d.id ? 'primary' : 'outline'} size="sm"
+                      aria-pressed={selectedDisk === d.id}
+                      aria-label="Versions of disk {d.id}"
+                      onclick={() => (selectedDisk = selectedDisk === d.id ? null : d.id)}>Versions</Button>
+                    {#if canWrite}
+                      <Button variant="outline" size="sm" aria-label="Lock disk {d.id}" onclick={() => void setDiskLock(d, true)}>Lock</Button>
+                      <Button variant="outline" size="sm" aria-label="Unlock disk {d.id}" onclick={() => void setDiskLock(d, false)}>Unlock</Button>
+                    {/if}
+                    {#if canOperate && d.kind === 'memory'}
+                      <Button variant="outline" size="sm" aria-label="Delete disk {d.id}" onclick={() => openDeleteDisk(d)}>Delete</Button>
+                    {/if}
+                  </div>
                 </TableCell>
               </TableRow>
             {/each}

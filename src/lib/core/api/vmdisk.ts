@@ -75,6 +75,14 @@ export function createVmDiskApi(request: RequestFn, volumeId: number | string, f
       post<VmDiskPage<VmDiskCloneItem>>(`/versions/${seg(versionId)}/clone`, { count }),
     listRefs: (q: PageQuery & { prefix?: string; version?: string } = {}, signal?: AbortSignal) =>
       get<VmDiskPage<VmDiskRef>>(`/refs${query({ ...q })}`, signal),
+    // size is the logical size in bytes as a decimal string. kind is root or data.
+    // name is 1 to 64 bytes and unique in the volume. The server generates one when it is omitted.
+    createDisk: (size: string, kind: 'root' | 'data', name?: string) =>
+      post<VmDisk>('/disks', name ? { size, kind, name } : { size, kind }),
+    // force skips the recent-use check. A locked disk is refused either way.
+    deleteDisk: (id: string, force: boolean) => post<unknown>(`/disks/${seg(id)}/delete`, force ? { force } : {}),
+    lockDisk: (id: string) => post<unknown>(`/disks/${seg(id)}/lock`, {}),
+    unlockDisk: (id: string) => post<unknown>(`/disks/${seg(id)}/unlock`, {}),
     createRef: (name: string, versionId: string, fixed: boolean) =>
       post<VmDiskRef>('/refs', { name, versionId, fixed }),
     moveRef: (name: string, expectVersionId: string, newVersionId: string) =>
