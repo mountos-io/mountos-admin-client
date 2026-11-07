@@ -20,6 +20,12 @@ export type { VmDisk, VmDiskCount, VmDiskHost, VmDiskRef, VmDiskSession, VmDiskS
 export type VmDiskCloneItem = VmDiskClone
 export type VmDiskHostCredentials = VmDiskHostKey
 
+// The answer of a grow: the disk id and its new size in bytes.
+export interface VmDiskGrown {
+  diskId: string
+  size: string
+}
+
 export type VmDiskKind = 'root' | 'data' | 'memory'
 export type VmDiskVersionState = 'live' | 'deleting' | 'dead' | 'pending'
 export type VmDiskSessionState = 'attached' | 'detached' | 'discarded'
@@ -83,6 +89,9 @@ export function createVmDiskApi(request: RequestFn, volumeId: number | string, f
     deleteDisk: (id: string, force: boolean) => post<unknown>(`/disks/${seg(id)}/delete`, force ? { force } : {}),
     lockDisk: (id: string) => post<unknown>(`/disks/${seg(id)}/lock`, {}),
     unlockDisk: (id: string) => post<unknown>(`/disks/${seg(id)}/unlock`, {}),
+    // newSize is the new logical size in bytes as a decimal string. It must exceed the current size.
+    // The server refuses with 409 while a session is attached to the disk.
+    growDisk: (id: string, newSize: string) => post<VmDiskGrown>(`/disks/${seg(id)}/grow`, { newSize }),
     createRef: (name: string, versionId: string, fixed: boolean) =>
       post<VmDiskRef>('/refs', { name, versionId, fixed }),
     moveRef: (name: string, expectVersionId: string, newVersionId: string) =>

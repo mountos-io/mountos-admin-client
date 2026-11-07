@@ -51,7 +51,7 @@
     : `Discard session ${target?.id ?? ''} on host ${target?.host ?? ''}? Its unsaved writes are dropped and cannot be recovered.`)
 </script>
 
-<Card>
+<Card id="vmdisk-sessions">
   <CardHeader><CardTitle>Sessions ({sessions.length}{hasMore ? '+' : ''})</CardTitle></CardHeader>
   <CardContent class="space-y-3">
     {#if !loading && sessions.length === 0}

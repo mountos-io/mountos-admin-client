@@ -10,6 +10,7 @@
   import TableSkeleton from '#lib/components/shared/TableSkeleton.svelte'
   import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '#lib/components/ui/table/index.js'
   import { Badge } from '#lib/components/ui/badge/index.js'
+  import { ApiError } from '#lib/core/api/errors.js'
   import { request } from '#lib/core/stores/client.svelte.js'
   import { createVmDiskApi, createVmDiskHostApi, type VmDisk, type VmDiskSession } from '#lib/core/api/vmdisk.js'
   import { bytesOf, liveSessionByDisk, nextCursor } from '#lib/core/utils/vmdisk.js'
@@ -80,6 +81,50 @@
     if (diskSizeValid && diskNameValid && !savingDisk) void createDisk()
   }
 
+  // A grow needs a size above the current one. The server refuses with 409 while a
+  // session is attached. The dialog then shows the refusal and the attached sessions.
+  let growTarget = $state<VmDisk | null>(null)
+  let growSizeGiB = $state('')
+  let growing = $state(false)
+  let growRefusal = $state<string | null>(null)
+  const growSizeValid = $derived(
+    /^[1-9]\d{0,5}$/.test(growSizeGiB) && growTarget !== null &&
+      BigInt(growSizeGiB) * BigInt(GIB) > BigInt(growTarget.size || '0'),
+  )
+
+  function openGrowDisk(d: VmDisk) {
+    growSizeGiB = ''
+    growRefusal = null
+    growTarget = d
+  }
+
+  async function growDisk() {
+    if (!growTarget) return
+    growing = true
+    growRefusal = null
+    try {
+      const bytes = (BigInt(growSizeGiB) * BigInt(GIB)).toString()
+      await api.growDisk(growTarget.id, bytes)
+      showSuccessToast('Disk grown')
+      growTarget = null
+      await load(api)
+    } catch (e: unknown) {
+      if (e instanceof ApiError && e.status === 409) {
+        growRefusal = e.message
+        void refreshSessions()
+      } else {
+        handleApiError(e, 'Failed to grow disk')
+      }
+    } finally {
+      growing = false
+    }
+  }
+
+  function submitGrow(e: SubmitEvent) {
+    e.preventDefault()
+    if (growSizeValid && !growing) void growDisk()
+  }
+
   let deleteTarget = $state<VmDisk | null>(null)
   let deleteForce = $state(false)
   let deletingDisk = $state(false)
@@ -131,6 +176,13 @@
   // how many session rows the table has loaded.
   let attached = $state<VmDiskSession[]>([])
   const live = $derived(liveSessionByDisk(attached))
+  // The reason a typed size is refused. It is empty for a blank or a valid size.
+  const growError = $derived.by(() => {
+    if (growSizeGiB === '' || growSizeValid) return ''
+    if (!/^[1-9]\d{0,5}$/.test(growSizeGiB)) return 'Enter a whole number of GiB, from 1 to 999999.'
+    return `The new size must be larger than the current size, ${formatBytes(bytesOf(growTarget?.size))}.`
+  })
+  const growAttached = $derived(growTarget ? attached.filter((x) => x.disk === growTarget!.id) : [])
 
   // Reads every attached session of the fork, one page after another. A repeated
   // cursor ends the walk.
@@ -291,6 +343,46 @@
         </form>
       </Dialog.Content>
     </Dialog.Root>
+    <Dialog.Root open={growTarget !== null} onOpenChange={(o) => { if (!o) growTarget = null }}>
+      <Dialog.Content class="sm:max-w-md">
+        <form class="contents" onsubmit={submitGrow}>
+          <Dialog.Header>
+            <Dialog.Title>Grow disk {growTarget?.id}</Dialog.Title>
+            <Dialog.Description class="mt-2 text-secondary-foreground">Make the disk larger. The disk must not be attached to a session. The size cannot be made smaller.</Dialog.Description>
+          </Dialog.Header>
+          <div class="space-y-4 py-2">
+            <div class="space-y-1.5">
+              <Label for="vmdisk-grow-size" class="text-sm font-semibold">New size (GiB)</Label>
+              <Input id="vmdisk-grow-size" bind:value={growSizeGiB} inputmode="numeric" placeholder="256" class="pointer-coarse:h-11"
+                aria-invalid={growError !== ''} aria-describedby={growError ? 'vmdisk-grow-size-hint vmdisk-grow-size-error' : 'vmdisk-grow-size-hint'} />
+              <p id="vmdisk-grow-size-hint" class="text-xs text-secondary-foreground">
+                Current size {formatBytes(bytesOf(growTarget?.size))}. Enter a whole number of GiB, from 1 to 999999, larger than the current size.
+              </p>
+              {#if growError}
+                <p id="vmdisk-grow-size-error" role="alert" class="text-xs text-destructive">{growError}</p>
+              {/if}
+            </div>
+            {#if growRefusal}
+              <div role="alert" class="space-y-2 rounded-sm border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-foreground">
+                <p>{growRefusal}</p>
+                {#if growAttached.length > 0}
+                  <ul class="list-disc pl-5">
+                    {#each growAttached as x (x.id)}
+                      <li>Session <span class="font-mono">{x.id}</span> on host <span class="font-mono">{x.host}</span></li>
+                    {/each}
+                  </ul>
+                {/if}
+                <a href="#vmdisk-sessions" class="inline-flex min-h-6 items-center underline pointer-coarse:min-h-11" onclick={() => (growTarget = null)}>Go to sessions</a>
+              </div>
+            {/if}
+          </div>
+          <Dialog.Footer>
+            <Button type="button" variant="outline" class="pointer-coarse:min-h-11" onclick={() => (growTarget = null)}>Cancel</Button>
+            <Button type="submit" variant="default" class="pointer-coarse:min-h-11" disabled={growing || !growSizeValid}>{growing ? 'Growing…' : 'Grow disk'}</Button>
+          </Dialog.Footer>
+        </form>
+      </Dialog.Content>
+    </Dialog.Root>
     <Dialog.Root open={deleteTarget !== null} onOpenChange={(o) => { if (!o) deleteTarget = null }}>
       <Dialog.Content class="sm:max-w-md">
         <Dialog.Header>
@@ -347,17 +439,18 @@
                   {/if}
                 </TableCell>
                 <TableCell class="text-right">
-                  <div class="flex justify-end gap-2">
-                    <Button variant={selectedDisk === d.id ? 'primary' : 'outline'} size="sm"
+                  <div class="flex flex-wrap justify-end gap-2">
+                    <Button class="pointer-coarse:min-h-11" variant={selectedDisk === d.id ? 'primary' : 'outline'} size="sm"
                       aria-pressed={selectedDisk === d.id}
                       aria-label="Versions of disk {d.id}"
                       onclick={() => (selectedDisk = selectedDisk === d.id ? null : d.id)}>Versions</Button>
                     {#if canWrite}
-                      <Button variant="outline" size="sm" aria-label="Lock disk {d.id}" onclick={() => void setDiskLock(d, true)}>Lock</Button>
-                      <Button variant="outline" size="sm" aria-label="Unlock disk {d.id}" onclick={() => void setDiskLock(d, false)}>Unlock</Button>
+                      <Button class="pointer-coarse:min-h-11" variant="outline" size="sm" aria-label="Lock disk {d.id}" onclick={() => void setDiskLock(d, true)}>Lock</Button>
+                      <Button class="pointer-coarse:min-h-11" variant="outline" size="sm" aria-label="Unlock disk {d.id}" onclick={() => void setDiskLock(d, false)}>Unlock</Button>
+                      <Button class="pointer-coarse:min-h-11" variant="outline" size="sm" aria-label="Grow disk {d.id}" onclick={() => openGrowDisk(d)}>Grow</Button>
                     {/if}
                     {#if canOperate && d.kind === 'memory'}
-                      <Button variant="outline" size="sm" aria-label="Delete disk {d.id}" onclick={() => openDeleteDisk(d)}>Delete</Button>
+                      <Button class="pointer-coarse:min-h-11" variant="outline" size="sm" aria-label="Delete disk {d.id}" onclick={() => openDeleteDisk(d)}>Delete</Button>
                     {/if}
                   </div>
                 </TableCell>
