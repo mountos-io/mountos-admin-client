@@ -24,3 +24,6 @@ export const BLOCK_SIZES: { value: string; label: string }[] = [
   { value: '4194304', label: '4 MiB' },
   { value: '8388608', label: '8 MiB' },
 ]
+
+// A VM disk volume works on any block size. Below this size it writes many small objects.
+export const VM_DISK_RECOMMENDED_BLOCK_SIZE = 1 << 20

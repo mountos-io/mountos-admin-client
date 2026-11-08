@@ -31,7 +31,8 @@
   import { copyText } from '#lib/core/utils/clipboard.js';
   import { HUB_REGION_NAME } from '#lib/core/constants.js';
   import { gbToBytes } from '#lib/core/utils/format.js';
-  import { VOLUME_TYPE_OPTIONS } from '#lib/core/utils/volume-type.js';
+  import { VOLUME_TYPE_OPTIONS, isVmDiskVolume } from '#lib/core/utils/volume-type.js';
+  import { BLOCK_SIZES, VM_DISK_RECOMMENDED_BLOCK_SIZE } from '#lib/core/utils/options.js';
   import Copy from '@lucide/svelte/icons/copy';
 
   const volumeStore = useVolumes();
@@ -156,6 +157,14 @@
     if (encryption && encryptionKeyRef) encryptionKeyRef.focus()
   })
 
+  // A hint only. A VM disk volume works on any storage block size.
+  const vmDiskBlockSizeHint = $derived.by(() => {
+    if (!isVmDiskVolume(volumeType)) return ''
+    const size = storageStore.storages.find((s) => String(s.id) === storageId)?.blockSize
+    if (!size || size >= VM_DISK_RECOMMENDED_BLOCK_SIZE) return ''
+    const label = BLOCK_SIZES.find((b) => Number(b.value) === size)?.label ?? `${size} bytes`
+    return `This storage has a small block size (${label}). VM disks write many small objects on it, so 1 MiB or more is recommended.`
+  })
   const canSubmit = $derived(name.trim() && storageId && volumeType)
 
   async function handleSubmit(e: Event) {
@@ -259,7 +268,11 @@
             {:else if storagesLoading}
               <p class="text-sm text-muted-foreground">Loading storages…</p>
             {:else}
-              <Combobox options={storageOptions} bind:value={storageId} placeholder="Select storage..." emptyText="No storages found." aria-labelledby="storage-label" />            {/if}
+              <Combobox options={storageOptions} bind:value={storageId} placeholder="Select storage..." emptyText="No storages found." aria-labelledby="storage-label" />
+              {#if vmDiskBlockSizeHint}
+                <p class="text-xs text-warning" role="status">{vmDiskBlockSizeHint}</p>
+              {/if}
+            {/if}
           </div>
           <div class="space-y-2">
             <FieldLabel id="cluster-label" tooltip="The availability/placement cluster that hosts this volume's metadata. Defaults to the region's default cluster.">
