@@ -11,7 +11,8 @@
   import { SecretInput } from '#lib/components/ui/input/index.js';
   import Label from '#lib/components/ui/label/label.svelte';
   import { Select } from '#lib/components/ui/select/index.js';
-  import { BLOCK_SIZES } from '#lib/core/utils/options.js';
+  import { BLOCK_SIZES, DEDUP_HELP } from '#lib/core/utils/options.js';
+  import { Checkbox } from '#lib/components/ui/checkbox/index.js';
   import { Separator } from '#lib/components/ui/separator/index.js';
   import Combobox from '#lib/components/shared/Combobox.svelte';
   import EmptyState from '#lib/components/shared/EmptyState.svelte';
@@ -68,6 +69,7 @@
   let bucket = $state('');
   let base = $state('');
   let blockSize = $state('4194304');
+  let vmdiskDedup = $state(false);
   let accessKey = $state('');
   let secretKey = $state('');
   let submitting = $state(false);
@@ -147,6 +149,7 @@
         bucket: bucket.trim() || undefined,
         base: base.trim() || undefined,
         blockSize: Number(blockSize),
+        vmdiskDedup,
         accessKey: accessKey.trim() || undefined,
         secretKey: secretKey.trim() || undefined,
       })
@@ -204,6 +207,11 @@
               <Label id="blockSize-label" for="blockSize">Block Size</Label>
               <Select id="blockSize" ariaLabelledby="blockSize-label" bind:value={blockSize} options={BLOCK_SIZES} />
               <p class="text-xs text-muted-foreground">Chunk size for segmenting data written to the backing object store.</p>
+            </div>
+
+            <div class="space-y-2">
+              <Checkbox bind:checked={vmdiskDedup} label="Deduplicate VM disk chunks" aria-describedby="dedup-help" />
+              <p id="dedup-help" class="text-xs text-muted-foreground">{DEDUP_HELP}</p>
             </div>
 
             {#if isBlock}

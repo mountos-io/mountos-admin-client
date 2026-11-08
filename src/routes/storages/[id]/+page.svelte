@@ -34,7 +34,8 @@
   import type { Storage, EditStorageRequest } from '#lib/core/api/types.js';
   import { Select } from '#lib/components/ui/select/index.js';
   import { api } from '#lib/core/stores/client.svelte.js';
-  import { BLOCK_SIZES } from '#lib/core/utils/options.js';
+  import { BLOCK_SIZES, DEDUP_HELP } from '#lib/core/utils/options.js';
+  import { Checkbox } from '#lib/components/ui/checkbox/index.js';
   import { getProvider } from '#lib/core/utils/object-storage-providers.js';
 
   const store = useStorages();
@@ -55,6 +56,7 @@
   let editing = $state(false);
   let editName = $state('');
   let editBlockSize = $state('');
+  let editDedup = $state(false);
   // A storage with volumes keeps its block size. The field stays locked until the check says it has none.
   let volumeCheck = $state<'checking' | 'has-volumes' | 'none' | 'failed'>('checking');
   const blockSizeLocked = $derived(volumeCheck !== 'none');
@@ -142,6 +144,7 @@
     if (!storage) return
     editName = storage.name
     editBlockSize = String(storage.blockSize ?? '')
+    editDedup = storage.vmdiskDedup ?? false
     volumeCheck = 'checking'
     const checked = storage.id
     api.volumes.list({ accountId: storage.account.id, storageId: checked, page: 1, limit: 1 })
@@ -167,6 +170,7 @@
     try {
       const req: EditStorageRequest = { name: editName.trim() }
       if (!blockSizeLocked && editBlockSize && Number(editBlockSize) !== storage.blockSize) req.blockSize = Number(editBlockSize)
+      if (editDedup !== (storage.vmdiskDedup ?? false)) req.vmdiskDedup = editDedup
       if (editAccessKey.trim()) req.accessKey = editAccessKey.trim()
       if (editSecretKey.trim()) req.secretKey = editSecretKey.trim()
       await store.editStorage(id, req)
@@ -255,6 +259,11 @@
               <p id="edit-blockSize-help" class="text-xs text-muted-foreground" aria-live="polite">{blockSizeHelp}</p>
             </div>
 
+            <div class="space-y-2">
+              <Checkbox bind:checked={editDedup} label="Deduplicate VM disk chunks" aria-describedby="edit-dedup-help" />
+              <p id="edit-dedup-help" class="text-xs text-muted-foreground">{DEDUP_HELP}</p>
+            </div>
+
             <Separator />
 
             <p class="text-sm font-medium">Update Credentials</p>
@@ -331,22 +340,24 @@
             </div>
           {/if}
 
-          {#if storage.description || storage.blockSize}
-            <div class="grid gap-4 md:grid-cols-2">
-              {#if storage.description}
-                <div>
-                  <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">Description</span>
-                  <p class="mt-1 text-sm">{storage.description}</p>
-                </div>
-              {/if}
-              {#if storage.blockSize}
-                <div>
-                  <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">Block Size</span>
-                  <p class="mt-1 text-sm font-mono">{formatBytes(storage.blockSize)}</p>
-                </div>
-              {/if}
+          <div class="grid gap-4 md:grid-cols-2">
+            {#if storage.description}
+              <div>
+                <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">Description</span>
+                <p class="mt-1 text-sm">{storage.description}</p>
+              </div>
+            {/if}
+            {#if storage.blockSize}
+              <div>
+                <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">Block Size</span>
+                <p class="mt-1 text-sm font-mono">{formatBytes(storage.blockSize)}</p>
+              </div>
+            {/if}
+            <div>
+              <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">VM Disk Dedup</span>
+              <p class="mt-1 text-sm">{storage.vmdiskDedup ? 'On' : 'Off'}</p>
             </div>
-          {/if}
+          </div>
 
           <div class="grid gap-4 md:grid-cols-2">
             <div>

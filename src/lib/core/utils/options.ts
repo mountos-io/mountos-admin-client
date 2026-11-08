@@ -25,5 +25,8 @@ export const BLOCK_SIZES: { value: string; label: string }[] = [
   { value: '8388608', label: '8 MiB' },
 ]
 
+export const DEDUP_HELP =
+  'Off by default. When on, a VM disk flatten asks dataserv which chunks already exist and stores each chunk once. This adds one lookup call per flatten batch. A host picks up a change when it next attaches.'
+
 // A VM disk volume works on any block size. Below this size it writes many small objects.
 export const VM_DISK_RECOMMENDED_BLOCK_SIZE = 1 << 20
