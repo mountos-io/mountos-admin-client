@@ -55,8 +55,17 @@
   let editing = $state(false);
   let editName = $state('');
   let editBlockSize = $state('');
-  // A storage with volumes keeps its block size. Unknown until the check finishes, so the field stays locked.
-  let hasVolumes = $state(true);
+  // A storage with volumes keeps its block size. The field stays locked until the check says it has none.
+  let volumeCheck = $state<'checking' | 'has-volumes' | 'none' | 'failed'>('checking');
+  const blockSizeLocked = $derived(volumeCheck !== 'none');
+  const blockSizeHelp = $derived.by(() => {
+    switch (volumeCheck) {
+      case 'checking': return 'Checking whether this storage has volumes…'
+      case 'has-volumes': return 'Locked: this storage has volumes. Create a new storage to use another block size.'
+      case 'failed': return 'Locked: the volume check failed. Close the editor and try again.'
+      default: return 'Chunk size for segmenting data written to the backing store. It can change only until the first volume exists.'
+    }
+  });
   let editAccessKey = $state('');
   let editSecretKey = $state('');
   const editAccessKeyLabel = $derived(getProvider(storage?.providerType ?? '')?.accessKeyLabel ?? 'Access Key');
@@ -133,10 +142,14 @@
     if (!storage) return
     editName = storage.name
     editBlockSize = String(storage.blockSize ?? '')
-    hasVolumes = true
-    api.volumes.list({ accountId: storage.account.id, storageId: storage.id, page: 1, limit: 1 })
-      .then((res) => { hasVolumes = (res.pagination?.total ?? res.items.length) > 0 })
-      .catch(() => { hasVolumes = true })
+    volumeCheck = 'checking'
+    const checked = storage.id
+    api.volumes.list({ accountId: storage.account.id, storageId: checked, page: 1, limit: 1 })
+      .then((res) => {
+        if (!editing || storage?.id !== checked) return
+        volumeCheck = (res.pagination?.total ?? res.items.length) > 0 ? 'has-volumes' : 'none'
+      })
+      .catch(() => { if (editing && storage?.id === checked) volumeCheck = 'failed' })
     editAccessKey = ''
     editSecretKey = ''
     credTestPassed = false
@@ -153,7 +166,7 @@
     editSubmitting = true
     try {
       const req: EditStorageRequest = { name: editName.trim() }
-      if (!hasVolumes && editBlockSize && Number(editBlockSize) !== storage.blockSize) req.blockSize = Number(editBlockSize)
+      if (!blockSizeLocked && editBlockSize && Number(editBlockSize) !== storage.blockSize) req.blockSize = Number(editBlockSize)
       if (editAccessKey.trim()) req.accessKey = editAccessKey.trim()
       if (editSecretKey.trim()) req.secretKey = editSecretKey.trim()
       await store.editStorage(id, req)
@@ -236,12 +249,10 @@
               <Input id="edit-name" bind:value={editName} placeholder="Storage name" required aria-required="true" />
             </div>
 
-            <div class="space-y-2" title={hasVolumes ? 'Block size cannot change while the storage has volumes' : undefined}>
+            <div class="space-y-2">
               <Label id="edit-blockSize-label" for="edit-blockSize">Block Size</Label>
-              <Select id="edit-blockSize" ariaLabelledby="edit-blockSize-label" bind:value={editBlockSize} options={BLOCK_SIZES} disabled={hasVolumes} />
-              <p class="text-xs text-muted-foreground">
-                {hasVolumes ? 'Locked: this storage has volumes.' : 'Chunk size for segmenting data written to the backing object store.'}
-              </p>
+              <Select id="edit-blockSize" ariaLabelledby="edit-blockSize-label" ariaDescribedby="edit-blockSize-help" bind:value={editBlockSize} options={BLOCK_SIZES} disabled={blockSizeLocked} />
+              <p id="edit-blockSize-help" class="text-xs text-muted-foreground" aria-live="polite">{blockSizeHelp}</p>
             </div>
 
             <Separator />

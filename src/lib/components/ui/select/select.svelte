@@ -10,6 +10,7 @@
     placeholder?: string
     id?: string
     ariaLabelledby?: string
+    ariaDescribedby?: string
     disabled?: boolean
     class?: string
     onchange?: (value: string) => void
@@ -17,7 +18,7 @@
 
   let {
     options, value = $bindable(''), placeholder,
-    id, ariaLabelledby, disabled = false, class: className, onchange,
+    id, ariaLabelledby, ariaDescribedby, disabled = false, class: className, onchange,
   }: Props = $props()
 
   let open = $state(false)
@@ -62,6 +63,7 @@
     {#snippet child({ props })}
       <button {...props} {id} type="button"
         aria-labelledby={ariaLabelledby}
+        aria-describedby={ariaDescribedby}
         aria-label={ariaLabelledby ? undefined : (placeholder || 'Select option')}
         aria-haspopup="listbox" aria-expanded={open}
         aria-controls={open ? listboxId : undefined}

@@ -31,7 +31,8 @@
   import { copyText } from '#lib/core/utils/clipboard.js';
   import { HUB_REGION_NAME } from '#lib/core/constants.js';
   import { gbToBytes } from '#lib/core/utils/format.js';
-  import { VOLUME_TYPE_OPTIONS } from '#lib/core/utils/volume-type.js';
+  import { VOLUME_TYPE_OPTIONS, isVmDiskVolume } from '#lib/core/utils/volume-type.js';
+  import { BLOCK_SIZES, VM_DISK_BLOCK_SIZE_MIN, VM_DISK_BLOCK_SIZE_MAX } from '#lib/core/utils/options.js';
   import Copy from '@lucide/svelte/icons/copy';
 
   const volumeStore = useVolumes();
@@ -156,7 +157,16 @@
     if (encryption && encryptionKeyRef) encryptionKeyRef.focus()
   })
 
-  const canSubmit = $derived(name.trim() && storageId && volumeType)
+  // A VM disk volume needs a storage block size of 1 MiB to 8 MiB. The server refuses
+  // other sizes, so the form says so before submit.
+  const vmDiskBlockSizeError = $derived.by(() => {
+    if (!isVmDiskVolume(volumeType)) return ''
+    const size = storageStore.storages.find((s) => String(s.id) === storageId)?.blockSize
+    if (size === undefined || (size >= VM_DISK_BLOCK_SIZE_MIN && size <= VM_DISK_BLOCK_SIZE_MAX)) return ''
+    const label = BLOCK_SIZES.find((b) => Number(b.value) === size)?.label ?? `${size} bytes`
+    return `This storage uses a ${label} block size. A VM disk needs 1 MiB to 8 MiB. Pick another storage, or create one with a larger block size.`
+  })
+  const canSubmit = $derived(name.trim() && storageId && volumeType && !vmDiskBlockSizeError)
 
   async function handleSubmit(e: Event) {
     e.preventDefault()
@@ -260,6 +270,9 @@
               <p class="text-sm text-muted-foreground">Loading storages…</p>
             {:else}
               <Combobox options={storageOptions} bind:value={storageId} placeholder="Select storage..." emptyText="No storages found." aria-labelledby="storage-label" />
+              {#if vmDiskBlockSizeError}
+                <p class="text-sm text-destructive" role="alert">{vmDiskBlockSizeError}</p>
+              {/if}
             {/if}
           </div>
           <div class="space-y-2">
