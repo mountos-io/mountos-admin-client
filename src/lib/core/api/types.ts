@@ -34,6 +34,8 @@ export type {
   MetadataClusterListOptions,
   CreateStorageRequest,
   EditStorageRequest,
+  VMDiskTuning,
+  VMDiskTuningInput,
   TestStorageNewBucketRequest,
   CompatibleStorage,
   CompatibleVolume,

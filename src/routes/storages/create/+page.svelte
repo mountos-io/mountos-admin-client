@@ -12,7 +12,9 @@
   import Label from '#lib/components/ui/label/label.svelte';
   import { Select } from '#lib/components/ui/select/index.js';
   import { BLOCK_SIZES, DEDUP_HELP } from '#lib/core/utils/options.js';
+  import { tuningInput, type TuningValues } from '#lib/core/utils/vmdisk-tuning.js';
   import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+  import TuningFields from '#lib/components/vmdisk/tuning-fields.svelte';
   import { Separator } from '#lib/components/ui/separator/index.js';
   import Combobox from '#lib/components/shared/Combobox.svelte';
   import EmptyState from '#lib/components/shared/EmptyState.svelte';
@@ -70,6 +72,7 @@
   let base = $state('');
   let blockSize = $state('4194304');
   let vmdiskDedup = $state(false);
+  let tuning = $state<TuningValues>({ ioTimeoutS: null, probeWidth: null, readAheadBlocks: null, readAheadMib: null });
   let accessKey = $state('');
   let secretKey = $state('');
   let submitting = $state(false);
@@ -150,6 +153,7 @@
         base: base.trim() || undefined,
         blockSize: Number(blockSize),
         vmdiskDedup,
+        ...(tuningInput(tuning) ? { vmdiskTuning: tuningInput(tuning) } : {}),
         accessKey: accessKey.trim() || undefined,
         secretKey: secretKey.trim() || undefined,
       })
@@ -213,6 +217,8 @@
               <Checkbox bind:checked={vmdiskDedup} label="Deduplicate VM disk chunks" aria-describedby="dedup-help" />
               <p id="dedup-help" class="text-xs text-muted-foreground">{DEDUP_HELP}</p>
             </div>
+
+            <TuningFields bind:values={tuning} idPrefix="tuning" />
 
             {#if isBlock}
               <div class="flex items-start gap-2 rounded-md bg-muted/50 p-3 text-xs text-muted-foreground">

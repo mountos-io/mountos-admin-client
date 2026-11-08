@@ -35,7 +35,9 @@
   import { Select } from '#lib/components/ui/select/index.js';
   import { api } from '#lib/core/stores/client.svelte.js';
   import { BLOCK_SIZES, DEDUP_HELP } from '#lib/core/utils/options.js';
+  import { tuningInput, tuningOf, tuningSummary, type TuningValues } from '#lib/core/utils/vmdisk-tuning.js';
   import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+  import TuningFields from '#lib/components/vmdisk/tuning-fields.svelte';
   import { getProvider } from '#lib/core/utils/object-storage-providers.js';
 
   const store = useStorages();
@@ -57,6 +59,7 @@
   let editName = $state('');
   let editBlockSize = $state('');
   let editDedup = $state(false);
+  let editTuning = $state<TuningValues>({ ioTimeoutS: null, probeWidth: null, readAheadBlocks: null, readAheadMib: null });
   // A storage with volumes keeps its block size. The field stays locked until the check says it has none.
   let volumeCheck = $state<'checking' | 'has-volumes' | 'none' | 'failed'>('checking');
   const blockSizeLocked = $derived(volumeCheck !== 'none');
@@ -145,6 +148,7 @@
     editName = storage.name
     editBlockSize = String(storage.blockSize ?? '')
     editDedup = storage.vmdiskDedup ?? false
+    editTuning = tuningOf(storage.vmdiskTuning)
     volumeCheck = 'checking'
     const checked = storage.id
     api.volumes.list({ accountId: storage.account.id, storageId: checked, page: 1, limit: 1 })
@@ -171,6 +175,8 @@
       const req: EditStorageRequest = { name: editName.trim() }
       if (!blockSizeLocked && editBlockSize && Number(editBlockSize) !== storage.blockSize) req.blockSize = Number(editBlockSize)
       if (editDedup !== (storage.vmdiskDedup ?? false)) req.vmdiskDedup = editDedup
+      const tuned = tuningInput(editTuning, storage.vmdiskTuning)
+      if (tuned) req.vmdiskTuning = tuned
       if (editAccessKey.trim()) req.accessKey = editAccessKey.trim()
       if (editSecretKey.trim()) req.secretKey = editSecretKey.trim()
       await store.editStorage(id, req)
@@ -264,6 +270,8 @@
               <p id="edit-dedup-help" class="text-xs text-muted-foreground">{DEDUP_HELP}</p>
             </div>
 
+            <TuningFields bind:values={editTuning} idPrefix="edit-tuning" />
+
             <Separator />
 
             <p class="text-sm font-medium">Update Credentials</p>
@@ -356,6 +364,10 @@
             <div>
               <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">VM Disk Dedup</span>
               <p class="mt-1 text-sm">{storage.vmdiskDedup ? 'On' : 'Off'}</p>
+            </div>
+            <div>
+              <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">Slow Link Tuning</span>
+              <p class="mt-1 text-sm font-mono">{tuningSummary(storage.vmdiskTuning)}</p>
             </div>
           </div>
 
