@@ -269,9 +269,7 @@
               <p class="text-sm text-muted-foreground">Loading storages…</p>
             {:else}
               <Combobox options={storageOptions} bind:value={storageId} placeholder="Select storage..." emptyText="No storages found." aria-labelledby="storage-label" />
-              {#if vmDiskBlockSizeHint}
-                <p class="text-xs text-warning" role="status">{vmDiskBlockSizeHint}</p>
-              {/if}
+              <p class="text-xs text-warning" role="status">{vmDiskBlockSizeHint}</p>
             {/if}
           </div>
           <div class="space-y-2">

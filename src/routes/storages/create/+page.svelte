@@ -153,7 +153,7 @@
         base: base.trim() || undefined,
         blockSize: Number(blockSize),
         vmdiskDedup,
-        ...(tuningInput(tuning) ? { vmdiskTuning: tuningInput(tuning) } : {}),
+        vmdiskTuning: tuningInput(tuning),
         accessKey: accessKey.trim() || undefined,
         secretKey: secretKey.trim() || undefined,
       })
@@ -209,8 +209,8 @@
 
             <div class="space-y-2">
               <Label id="blockSize-label" for="blockSize">Block Size</Label>
-              <Select id="blockSize" ariaLabelledby="blockSize-label" bind:value={blockSize} options={BLOCK_SIZES} />
-              <p class="text-xs text-muted-foreground">Chunk size for segmenting data written to the backing object store.</p>
+              <Select id="blockSize" ariaLabelledby="blockSize-label" ariaDescribedby="blockSize-help" bind:value={blockSize} options={BLOCK_SIZES} />
+              <p id="blockSize-help" class="text-xs text-muted-foreground">Chunk size for segmenting data written to the backing object store.</p>
             </div>
 
             <div class="space-y-2">

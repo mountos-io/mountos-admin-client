@@ -60,17 +60,32 @@
   let editBlockSize = $state('');
   let editDedup = $state(false);
   let editTuning = $state<TuningValues>({ ioTimeoutS: null, probeWidth: null, readAheadBlocks: null, readAheadMib: null });
-  // A storage with volumes keeps its block size. The field stays locked until the check says it has none.
-  let volumeCheck = $state<'checking' | 'has-volumes' | 'none' | 'failed'>('checking');
-  const blockSizeLocked = $derived(volumeCheck !== 'none');
+  // The block size stays fixed while the storage has active volumes (the server rule). The dedup
+  // option stays fixed while the storage has any volume, deactivated ones included. Each field
+  // stays locked until its check says there is none.
+  type VolumeCheck = 'checking' | 'has-volumes' | 'none' | 'failed'
+  let blockCheck = $state<VolumeCheck>('checking');
+  let dedupCheck = $state<VolumeCheck>('checking');
+  const blockSizeLocked = $derived(blockCheck !== 'none');
+  const dedupLocked = $derived(dedupCheck !== 'none');
   const blockSizeHelp = $derived.by(() => {
-    switch (volumeCheck) {
+    switch (blockCheck) {
       case 'checking': return 'Checking whether this storage has volumes…'
       case 'has-volumes': return 'Locked: this storage has volumes. Create a new storage to use another block size.'
       case 'failed': return 'Locked: the volume check failed. Close the editor and try again.'
       default: return 'Chunk size for segmenting data written to the backing store. It can change only until the first volume exists.'
     }
   });
+  const dedupHelp = $derived.by(() => {
+    switch (dedupCheck) {
+      case 'checking': return `${DEDUP_HELP} Checking whether this storage has volumes…`
+      case 'has-volumes': return `${DEDUP_HELP} Locked: this storage has volumes, deactivated ones included. Create a new storage to change this option.`
+      case 'failed': return `${DEDUP_HELP} Locked: the volume check failed. Close the editor and try again.`
+      default: return `${DEDUP_HELP} It cannot change after the first volume exists.`
+    }
+  });
+  // Each edit session gets a number. A volume check result from an older session is dropped.
+  let editSession = 0;
   let editAccessKey = $state('');
   let editSecretKey = $state('');
   const editAccessKeyLabel = $derived(getProvider(storage?.providerType ?? '')?.accessKeyLabel ?? 'Access Key');
@@ -116,6 +131,9 @@
     const ctrl = fetchCtrl;
 
     loading = true;
+    // The form holds the values of the storage that was open. Close it when the route changes.
+    editing = false;
+    editSession++;
 
     store.getStorage(id, ctrl.signal).then((s) => {
       if (!ctrl.signal.aborted) storage = s;
@@ -147,16 +165,19 @@
     if (!storage) return
     editName = storage.name
     editBlockSize = String(storage.blockSize ?? '')
-    editDedup = storage.vmdiskDedup ?? false
+    editDedup = storage.vmdiskDedup
     editTuning = tuningOf(storage.vmdiskTuning)
-    volumeCheck = 'checking'
-    const checked = storage.id
-    api.volumes.list({ accountId: storage.account.id, storageId: checked, page: 1, limit: 1 })
-      .then((res) => {
-        if (!editing || storage?.id !== checked) return
-        volumeCheck = (res.pagination?.total ?? res.items.length) > 0 ? 'has-volumes' : 'none'
-      })
-      .catch(() => { if (editing && storage?.id === checked) volumeCheck = 'failed' })
+    blockCheck = 'checking'
+    dedupCheck = 'checking'
+    const session = ++editSession
+    const base = { accountId: storage.account.id, storageId: storage.id, page: 1, limit: 1 }
+    const check = (isActive: boolean | undefined, apply: (v: VolumeCheck) => void) =>
+      api.volumes.list(isActive === undefined ? base : { ...base, isActive })
+        .then((res) => (res.pagination?.total ?? res.items.length) > 0 ? 'has-volumes' as const : 'none' as const)
+        .catch(() => 'failed' as const)
+        .then((v) => { if (session === editSession) apply(v) })
+    check(true, (v) => { blockCheck = v })
+    check(undefined, (v) => { dedupCheck = v })
     editAccessKey = ''
     editSecretKey = ''
     credTestPassed = false
@@ -172,19 +193,27 @@
     if (!canSave || !storage) return
     editSubmitting = true
     try {
-      const req: EditStorageRequest = { name: editName.trim() }
+      // The edit endpoint clears a description that the request leaves out, so send it back.
+      const req: EditStorageRequest = { name: editName.trim(), description: storage.description ?? '' }
       if (!blockSizeLocked && editBlockSize && Number(editBlockSize) !== storage.blockSize) req.blockSize = Number(editBlockSize)
-      if (editDedup !== (storage.vmdiskDedup ?? false)) req.vmdiskDedup = editDedup
+      if (!dedupLocked && editDedup !== storage.vmdiskDedup) req.vmdiskDedup = editDedup
       const tuned = tuningInput(editTuning, storage.vmdiskTuning)
       if (tuned) req.vmdiskTuning = tuned
       if (editAccessKey.trim()) req.accessKey = editAccessKey.trim()
       if (editSecretKey.trim()) req.secretKey = editSecretKey.trim()
       await store.editStorage(id, req)
-      storage = await store.getStorage(id)
-      editing = false
-      showSuccessToast('Storage updated')
     } catch (err: unknown) {
+      // The message is the server text, for example a refused change on a storage with volumes.
       handleApiError(err, 'Failed to update storage')
+      editSubmitting = false
+      return
+    }
+    editing = false
+    showSuccessToast('Storage updated')
+    try {
+      await reload()
+    } catch {
+      showErrorToast('Storage updated, but the reload failed. Refresh the page.')
     } finally {
       editSubmitting = false
     }
@@ -260,14 +289,14 @@
             </div>
 
             <div class="space-y-2">
-              <Label id="edit-blockSize-label" for="edit-blockSize">Block Size</Label>
+              <Label id="edit-blockSize-label" for="edit-blockSize">Block Size{blockSizeLocked ? ' (locked)' : ''}</Label>
               <Select id="edit-blockSize" ariaLabelledby="edit-blockSize-label" ariaDescribedby="edit-blockSize-help" bind:value={editBlockSize} options={BLOCK_SIZES} disabled={blockSizeLocked} />
               <p id="edit-blockSize-help" class="text-xs text-muted-foreground" aria-live="polite">{blockSizeHelp}</p>
             </div>
 
             <div class="space-y-2">
-              <Checkbox bind:checked={editDedup} label="Deduplicate VM disk chunks" aria-describedby="edit-dedup-help" />
-              <p id="edit-dedup-help" class="text-xs text-muted-foreground">{DEDUP_HELP}</p>
+              <Checkbox bind:checked={editDedup} disabled={dedupLocked} label={dedupLocked ? 'Deduplicate VM disk chunks (locked)' : 'Deduplicate VM disk chunks'} aria-describedby="edit-dedup-help" />
+              <p id="edit-dedup-help" class="text-xs text-muted-foreground" aria-live="polite">{dedupHelp}</p>
             </div>
 
             <TuningFields bind:values={editTuning} idPrefix="edit-tuning" />
@@ -366,7 +395,7 @@
               <p class="mt-1 text-sm">{storage.vmdiskDedup ? 'On' : 'Off'}</p>
             </div>
             <div>
-              <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">Slow Link Tuning</span>
+              <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">VM Disk Slow Link Tuning</span>
               <p class="mt-1 text-sm font-mono">{tuningSummary(storage.vmdiskTuning)}</p>
             </div>
           </div>
