@@ -11,6 +11,7 @@
   import { SecretInput } from '#lib/components/ui/input/index.js';
   import Label from '#lib/components/ui/label/label.svelte';
   import { Select } from '#lib/components/ui/select/index.js';
+  import { BLOCK_SIZES } from '#lib/core/utils/options.js';
   import { Separator } from '#lib/components/ui/separator/index.js';
   import Combobox from '#lib/components/shared/Combobox.svelte';
   import EmptyState from '#lib/components/shared/EmptyState.svelte';
@@ -56,17 +57,6 @@
   })
 
   const regionOptions = $derived(regionStore.regions.filter((r) => r.name !== HUB_REGION_NAME).map((r) => ({ value: String(r.id), label: r.name })));
-
-  const BLOCK_SIZES = [
-    { value: '65536', label: '64 KiB' },
-    { value: '131072', label: '128 KiB' },
-    { value: '262144', label: '256 KiB' },
-    { value: '524288', label: '512 KiB' },
-    { value: '1048576', label: '1 MiB' },
-    { value: '2097152', label: '2 MiB' },
-    { value: '4194304', label: '4 MiB' },
-    { value: '8388608', label: '8 MiB' },
-  ]
 
   let name = $state('');
   let description = $state('');

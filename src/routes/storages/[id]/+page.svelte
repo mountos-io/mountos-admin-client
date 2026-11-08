@@ -32,6 +32,9 @@
   import Wrench from '@lucide/svelte/icons/wrench';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import type { Storage, EditStorageRequest } from '#lib/core/api/types.js';
+  import { Select } from '#lib/components/ui/select/index.js';
+  import { api } from '#lib/core/stores/client.svelte.js';
+  import { BLOCK_SIZES } from '#lib/core/utils/options.js';
   import { getProvider } from '#lib/core/utils/object-storage-providers.js';
 
   const store = useStorages();
@@ -51,6 +54,9 @@
   const dialog = useConfirmDialog(() => reload());
   let editing = $state(false);
   let editName = $state('');
+  let editBlockSize = $state('');
+  // A storage with volumes keeps its block size. Unknown until the check finishes, so the field stays locked.
+  let hasVolumes = $state(true);
   let editAccessKey = $state('');
   let editSecretKey = $state('');
   const editAccessKeyLabel = $derived(getProvider(storage?.providerType ?? '')?.accessKeyLabel ?? 'Access Key');
@@ -126,6 +132,11 @@
   function startEdit() {
     if (!storage) return
     editName = storage.name
+    editBlockSize = String(storage.blockSize ?? '')
+    hasVolumes = true
+    api.volumes.list({ accountId: storage.account.id, storageId: storage.id, page: 1, limit: 1 })
+      .then((res) => { hasVolumes = (res.pagination?.total ?? res.items.length) > 0 })
+      .catch(() => { hasVolumes = true })
     editAccessKey = ''
     editSecretKey = ''
     credTestPassed = false
@@ -142,6 +153,7 @@
     editSubmitting = true
     try {
       const req: EditStorageRequest = { name: editName.trim() }
+      if (!hasVolumes && editBlockSize && Number(editBlockSize) !== storage.blockSize) req.blockSize = Number(editBlockSize)
       if (editAccessKey.trim()) req.accessKey = editAccessKey.trim()
       if (editSecretKey.trim()) req.secretKey = editSecretKey.trim()
       await store.editStorage(id, req)
@@ -222,6 +234,14 @@
             <div class="space-y-2">
               <Label for="edit-name">Name</Label>
               <Input id="edit-name" bind:value={editName} placeholder="Storage name" required aria-required="true" />
+            </div>
+
+            <div class="space-y-2" title={hasVolumes ? 'Block size cannot change while the storage has volumes' : undefined}>
+              <Label id="edit-blockSize-label" for="edit-blockSize">Block Size</Label>
+              <Select id="edit-blockSize" ariaLabelledby="edit-blockSize-label" bind:value={editBlockSize} options={BLOCK_SIZES} disabled={hasVolumes} />
+              <p class="text-xs text-muted-foreground">
+                {hasVolumes ? 'Locked: this storage has volumes.' : 'Chunk size for segmenting data written to the backing object store.'}
+              </p>
             </div>
 
             <Separator />

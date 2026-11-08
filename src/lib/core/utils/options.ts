@@ -13,3 +13,14 @@ export const SESSION_POLL_OPTIONS = [
   { value: '120', label: '2m' },
   { value: '300', label: '5m' },
 ] as const
+
+export const BLOCK_SIZES = [
+  { value: '65536', label: '64 KiB' },
+  { value: '131072', label: '128 KiB' },
+  { value: '262144', label: '256 KiB' },
+  { value: '524288', label: '512 KiB' },
+  { value: '1048576', label: '1 MiB' },
+  { value: '2097152', label: '2 MiB' },
+  { value: '4194304', label: '4 MiB' },
+  { value: '8388608', label: '8 MiB' },
+]

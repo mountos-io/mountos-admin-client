@@ -31,7 +31,7 @@
   import { copyText } from '#lib/core/utils/clipboard.js';
   import { HUB_REGION_NAME } from '#lib/core/constants.js';
   import { gbToBytes } from '#lib/core/utils/format.js';
-  import { VOLUME_TYPE_OPTIONS, isVmDiskVolume } from '#lib/core/utils/volume-type.js';
+  import { VOLUME_TYPE_OPTIONS } from '#lib/core/utils/volume-type.js';
   import Copy from '@lucide/svelte/icons/copy';
 
   const volumeStore = useVolumes();
@@ -110,10 +110,9 @@
   })
 
   // A volume can only attach to an active storage (the API rejects inactive ones).
-  // A VM disk volume attaches only to block storage. Object storage is hidden for it.
   const storageOptions = $derived(
     storageStore.storages
-      .filter((s) => s.isActive && (!isVmDiskVolume(volumeType) || s.storageType === 'block'))
+      .filter((s) => s.isActive)
       .map((s) => ({ value: String(s.id), label: s.name })),
   );
   $effect(() => {
@@ -279,7 +278,7 @@
             {/if}
           </div>
           <div class="space-y-2">
-            <FieldLabel for="volumeType" tooltip={"**General:** POSIX filesystem volume.\n**Iceberg:** lake catalog for query engines.\n**Lance:** Lance datasets for vector and ML workloads.\n**VM disk:** block disks for sandboxes, served by the vm_disk agent. Not mounted."}>
+            <FieldLabel for="volumeType" tooltip={"**General:** POSIX filesystem volume.\n**Iceberg:** lake catalog for query engines.\n**Lance:** Lance datasets for vector and ML workloads.\n**VM disk:** disks for sandboxes, served by the vm_disk agent. Not mounted."}>
               Volume Kind
             </FieldLabel>
             <Select id="volumeType" bind:value={volumeType} placeholder="Select kind..."
