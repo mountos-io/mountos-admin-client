@@ -24,7 +24,3 @@ export const BLOCK_SIZES: { value: string; label: string }[] = [
   { value: '4194304', label: '4 MiB' },
   { value: '8388608', label: '8 MiB' },
 ]
-
-// The block sizes a VM disk volume accepts, in bytes. The server enforces the same range.
-export const VM_DISK_BLOCK_SIZE_MIN = 1 << 20
-export const VM_DISK_BLOCK_SIZE_MAX = 8 << 20
