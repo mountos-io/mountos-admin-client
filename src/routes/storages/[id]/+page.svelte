@@ -33,12 +33,14 @@
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import type { Storage, EditStorageRequest } from '#lib/core/api/types.js';
   import { Select } from '#lib/components/ui/select/index.js';
-  import { api } from '#lib/core/stores/client.svelte.js';
-  import { BLOCK_SIZES, DEDUP_HELP } from '#lib/core/utils/options.js';
-  import { tuningInput, tuningOf, tuningSummary, type TuningValues } from '#lib/core/utils/vmdisk-tuning.js';
   import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+  import { BLOCK_SIZES, DEDUP_HELP } from '#lib/core/utils/options.js';
+  import { api } from '#lib/core/stores/client.svelte.js';
+  import { tuningInput, tuningOf, tuningSummary, type TuningValues } from '#lib/core/utils/vmdisk-tuning.js';
   import TuningFields from '#lib/components/vmdisk/tuning-fields.svelte';
   import { getProvider } from '#lib/core/utils/object-storage-providers.js';
+
+  const LAYOUT_LOCK_HINT = 'Set while the storage has no volume. To change it, create a new storage and attach new volumes to it. The new storage can use the same bucket or container.'
 
   const store = useStorages();
   const auth = useAuth();
@@ -57,31 +59,22 @@
   const dialog = useConfirmDialog(() => reload());
   let editing = $state(false);
   let editName = $state('');
+  let editEndpoint = $state('');
   let editBlockSize = $state('');
   let editDedup = $state(false);
   let editTuning = $state<TuningValues>({ ioTimeoutS: null, probeWidth: null, readAheadBlocks: null, readAheadMib: null });
-  // The block size stays fixed while the storage has active volumes (the server rule). The dedup
-  // option stays fixed while the storage has any volume, deactivated ones included. Each field
-  // stays locked until its check says there is none.
+  // Block size, dedup and endpoint change only while the storage has no volume of any state.
+  // They stay locked until the check says there is none. Bucket, bucket region and base path are
+  // shown read-only because the edit request cannot carry them.
   type VolumeCheck = 'checking' | 'has-volumes' | 'none' | 'failed'
-  let blockCheck = $state<VolumeCheck>('checking');
-  let dedupCheck = $state<VolumeCheck>('checking');
-  const blockSizeLocked = $derived(blockCheck !== 'none');
-  const dedupLocked = $derived(dedupCheck !== 'none');
-  const blockSizeHelp = $derived.by(() => {
-    switch (blockCheck) {
+  let volumeCheck = $state<VolumeCheck>('checking');
+  const locationLocked = $derived(volumeCheck !== 'none');
+  const locationHelp = $derived.by(() => {
+    switch (volumeCheck) {
       case 'checking': return 'Checking whether this storage has volumes…'
-      case 'has-volumes': return 'Locked: this storage has volumes. Create a new storage to use another block size.'
+      case 'has-volumes': return LAYOUT_LOCK_HINT
       case 'failed': return 'Locked: the volume check failed. Close the editor and try again.'
-      default: return 'Chunk size for segmenting data written to the backing store. It can change only until the first volume exists.'
-    }
-  });
-  const dedupHelp = $derived.by(() => {
-    switch (dedupCheck) {
-      case 'checking': return `${DEDUP_HELP} Checking whether this storage has volumes…`
-      case 'has-volumes': return `${DEDUP_HELP} Locked: this storage has volumes, deactivated ones included. Create a new storage to change this option.`
-      case 'failed': return `${DEDUP_HELP} Locked: the volume check failed. Close the editor and try again.`
-      default: return `${DEDUP_HELP} It cannot change after the first volume exists.`
+      default: return 'These can change only while this storage has no volumes. The server refuses a change after the first volume exists.'
     }
   });
   // Each edit session gets a number. A volume check result from an older session is dropped.
@@ -164,20 +157,16 @@
   function startEdit() {
     if (!storage) return
     editName = storage.name
+    editEndpoint = storage.endpoint
     editBlockSize = String(storage.blockSize ?? '')
     editDedup = storage.vmdiskDedup
     editTuning = tuningOf(storage.vmdiskTuning)
-    blockCheck = 'checking'
-    dedupCheck = 'checking'
+    volumeCheck = 'checking'
     const session = ++editSession
-    const base = { accountId: storage.account.id, storageId: storage.id, page: 1, limit: 1 }
-    const check = (isActive: boolean | undefined, apply: (v: VolumeCheck) => void) =>
-      api.volumes.list(isActive === undefined ? base : { ...base, isActive })
-        .then((res) => (res.pagination?.total ?? res.items.length) > 0 ? 'has-volumes' as const : 'none' as const)
-        .catch(() => 'failed' as const)
-        .then((v) => { if (session === editSession) apply(v) })
-    check(true, (v) => { blockCheck = v })
-    check(undefined, (v) => { dedupCheck = v })
+    api.volumes.list({ accountId: storage.account.id, storageId: storage.id, page: 1, limit: 1 })
+      .then((res) => (res.pagination?.total ?? res.items.length) > 0 ? 'has-volumes' as const : 'none' as const)
+      .catch(() => 'failed' as const)
+      .then((v) => { if (session === editSession) volumeCheck = v })
     editAccessKey = ''
     editSecretKey = ''
     credTestPassed = false
@@ -195,8 +184,12 @@
     try {
       // The edit endpoint clears a description that the request leaves out, so send it back.
       const req: EditStorageRequest = { name: editName.trim(), description: storage.description ?? '' }
-      if (!blockSizeLocked && editBlockSize && Number(editBlockSize) !== storage.blockSize) req.blockSize = Number(editBlockSize)
-      if (!dedupLocked && editDedup !== storage.vmdiskDedup) req.vmdiskDedup = editDedup
+      const endpoint = editEndpoint.trim()
+      if (!locationLocked) {
+        if (endpoint && endpoint !== storage.endpoint) req.endpoint = endpoint
+        if (editBlockSize && Number(editBlockSize) !== storage.blockSize) req.blockSize = Number(editBlockSize)
+        if (editDedup !== storage.vmdiskDedup) req.vmdiskDedup = editDedup
+      }
       const tuned = tuningInput(editTuning, storage.vmdiskTuning)
       if (tuned) req.vmdiskTuning = tuned
       if (editAccessKey.trim()) req.accessKey = editAccessKey.trim()
@@ -288,16 +281,57 @@
               <Input id="edit-name" bind:value={editName} placeholder="Storage name" required aria-required="true" />
             </div>
 
-            <div class="space-y-2">
-              <Label id="edit-blockSize-label" for="edit-blockSize">Block Size{blockSizeLocked ? ' (locked)' : ''}</Label>
-              <Select id="edit-blockSize" ariaLabelledby="edit-blockSize-label" ariaDescribedby="edit-blockSize-help" bind:value={editBlockSize} options={BLOCK_SIZES} disabled={blockSizeLocked} />
-              <p id="edit-blockSize-help" class="text-xs text-muted-foreground" aria-live="polite">{blockSizeHelp}</p>
-            </div>
+            {#if locationLocked}
+              <div class="grid gap-4 md:grid-cols-2">
+                <div>
+                  <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">Block Size</span>
+                  <p class="mt-1 text-sm font-mono">{storage.blockSize ? formatBytes(storage.blockSize) : 'Default'}</p>
+                </div>
+                <div>
+                  <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">VM Disk Dedup</span>
+                  <p class="mt-1 text-sm">{storage.vmdiskDedup ? 'On' : 'Off'}</p>
+                </div>
+              </div>
+            {:else}
+              <div class="space-y-2">
+                <Label id="edit-blockSize-label" for="edit-blockSize">Block Size</Label>
+                <Select id="edit-blockSize" ariaLabelledby="edit-blockSize-label" bind:value={editBlockSize} options={BLOCK_SIZES} />
+                <p class="text-xs text-muted-foreground">Chunk size for segmenting data written to the backing store.</p>
+              </div>
+              <div class="space-y-2">
+                <Checkbox bind:checked={editDedup} label="Deduplicate VM disk chunks" aria-describedby="edit-dedup-help" />
+                <p id="edit-dedup-help" class="text-xs text-muted-foreground">{DEDUP_HELP}</p>
+              </div>
+            {/if}
 
             <div class="space-y-2">
-              <Checkbox bind:checked={editDedup} disabled={dedupLocked} label={dedupLocked ? 'Deduplicate VM disk chunks (locked)' : 'Deduplicate VM disk chunks'} aria-describedby="edit-dedup-help" />
-              <p id="edit-dedup-help" class="text-xs text-muted-foreground" aria-live="polite">{dedupHelp}</p>
+              <Label for="edit-endpoint">Endpoint{locationLocked ? ' (locked)' : ''}</Label>
+              <Input id="edit-endpoint" bind:value={editEndpoint} disabled={locationLocked} aria-describedby="edit-endpoint-help" />
+              <p id="edit-endpoint-help" class="text-xs text-muted-foreground" aria-live="polite">{locationHelp}</p>
             </div>
+            {#if storage.bucket || storage.region || storage.base}
+              <div class="grid gap-4 md:grid-cols-2">
+                {#if storage.bucket}
+                  <div>
+                    <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">{editBucketLabel}</span>
+                    <p class="mt-1 text-sm font-mono">{storage.bucket}</p>
+                  </div>
+                {/if}
+                {#if storage.region}
+                  <div>
+                    <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">{providerRegionLabel}</span>
+                    <p class="mt-1 text-sm font-mono">{storage.region}</p>
+                  </div>
+                {/if}
+                {#if storage.base}
+                  <div>
+                    <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">Base Path</span>
+                    <p class="mt-1 text-sm font-mono">{storage.base}</p>
+                  </div>
+                {/if}
+              </div>
+              <p class="text-xs text-muted-foreground">{LAYOUT_LOCK_HINT}</p>
+            {/if}
 
             <TuningFields bind:values={editTuning} idPrefix="edit-tuning" />
 
