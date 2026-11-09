@@ -17,7 +17,8 @@
   import TableSkeleton from '#lib/components/shared/TableSkeleton.svelte'
   import { formatBytes, formatQuota } from '#lib/core/utils/format.js'
   import { showErrorToast } from '#lib/core/utils/toast.js'
-  import { VOLUME_TYPE_OPTIONS, volumeTypeLabel, volumeTypeVariant } from '#lib/core/utils/volume-type.js'
+  import VolumeTypeBadge from '#lib/components/shared/VolumeTypeBadge.svelte'
+  import { VOLUME_TYPE_OPTIONS } from '#lib/core/utils/volume-type.js'
   import { HUB_REGION_NAME } from '#lib/core/constants.js'
   import PageHeader from '#lib/components/shared/PageHeader.svelte'
   import FilterPanel from '#lib/components/shared/FilterPanel.svelte'
@@ -274,7 +275,7 @@
                 <a href="/volumes/{volume.id}" class="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring" aria-label="Volume {volume.name}{volume.isActive ? '' : ', deactivated'}">{volume.name}</a>
               </TableCell>
               <TableCell>
-                <Badge variant={volumeTypeVariant(volume.volumeType)}>{volumeTypeLabel(volume.volumeType)}</Badge>
+                <VolumeTypeBadge type={volume.volumeType} />
               </TableCell>
               <TableCell class="hidden sm:table-cell">
                 {#if volume.storageType}<Badge variant="outline" class="capitalize">{volume.storageType}</Badge>{/if}

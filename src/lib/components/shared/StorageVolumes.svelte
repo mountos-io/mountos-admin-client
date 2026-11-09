@@ -6,7 +6,7 @@
   import Pagination from '#lib/components/shared/Pagination.svelte'
   import TableSkeleton from '#lib/components/shared/TableSkeleton.svelte'
   import { formatBytes } from '#lib/core/utils/format.js'
-  import { volumeTypeLabel, volumeTypeVariant } from '#lib/core/utils/volume-type.js'
+  import VolumeTypeBadge from '#lib/components/shared/VolumeTypeBadge.svelte'
   import { api } from '#lib/core/stores/client.svelte.js'
   import type { Volume } from '#lib/core/api/types.js'
   import DatabaseIcon from '@lucide/svelte/icons/database'
@@ -99,7 +99,7 @@
                 {#if volume.locked}<Lock class="ml-1 inline size-3.5 align-text-bottom text-warning" aria-label="Locked" />{/if}
               </TableCell>
               <TableCell>
-                <Badge variant={volumeTypeVariant(volume.volumeType)}>{volumeTypeLabel(volume.volumeType)}</Badge>
+                <VolumeTypeBadge type={volume.volumeType} />
               </TableCell>
               <TableCell class="text-sm text-muted-foreground hidden md:table-cell">{volume.region.name}</TableCell>
               <TableCell class="text-sm text-muted-foreground hidden lg:table-cell">{volume.metadataCluster?.name || '(not set)'}</TableCell>

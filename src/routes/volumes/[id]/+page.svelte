@@ -94,7 +94,8 @@
   import VolumeCopysetCountControl from '#lib/components/shared/VolumeCopysetCountControl.svelte';
   import { handleApiError, showErrorToast, showSuccessToast } from '#lib/core/utils/toast.js';
   import { copyText } from '#lib/core/utils/clipboard.js';
-  import { isVmDiskVolume, volumeTypeLabel, volumeTypeVariant } from '#lib/core/utils/volume-type.js';
+  import VolumeTypeBadge from '#lib/components/shared/VolumeTypeBadge.svelte';
+  import { isVmDiskVolume, volumeTypeLabel } from '#lib/core/utils/volume-type.js';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import InfoTip from '#lib/components/shared/InfoTip.svelte';
   import FieldLabel from '#lib/components/shared/FieldLabel.svelte';
@@ -1041,7 +1042,7 @@
     <h1 class="text-2xl font-bold tracking-tight min-w-0 truncate">{volume?.name ?? 'Volume'}</h1>
     {#if volume}
       <Badge variant="outline" style="border-color: var(--pastel-volume); color: var(--pastel-volume-text)">Volume</Badge>
-      <Badge variant={volumeTypeVariant(volume.volumeType)} aria-label="Volume type {volumeTypeLabel(volume.volumeType)}">{volumeTypeLabel(volume.volumeType)}</Badge>
+      <VolumeTypeBadge type={volume.volumeType} aria-label="Volume type {volumeTypeLabel(volume.volumeType)}" />
     {/if}
   </div>
   {#if volume}
@@ -1167,9 +1168,7 @@
                 >Kind</span>
 
                 <div class="mt-1">
-                  <Badge
-                    variant={volumeTypeVariant(volume.volumeType)}
-                  >{volumeTypeLabel(volume.volumeType)}</Badge>
+                  <VolumeTypeBadge type={volume.volumeType} />
                   {#if isVmDisk}
                     <p class="mt-1 text-sm text-muted-foreground">Served by the vm_disk agent, not mounted.</p>
                   {/if}
