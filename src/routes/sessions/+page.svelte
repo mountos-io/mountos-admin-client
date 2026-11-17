@@ -541,7 +541,7 @@
                         {/if}
                       </div>
                       {#if m.metricsEnabled === false}
-                        <p class="text-sm text-muted-foreground" data-testid="metrics-disabled">Metrics disabled (<code class="font-mono font-medium">--no-metrics</code>)</p>
+                        <p class="text-sm text-muted-foreground" data-testid="metrics-disabled">Metrics off. Mount with <code class="font-mono font-medium">--metrics</code></p>
                       {:else if m.reads !== undefined}
                         <div class="border-t border-border pt-3">
                         <div class="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-2">

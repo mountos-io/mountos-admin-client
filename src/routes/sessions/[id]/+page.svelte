@@ -1131,7 +1131,7 @@
         <div class="relative p-5">
           <h2 class="text-lg font-semibold mb-2">Metrics</h2>
           <p class="text-sm text-muted-foreground" data-testid="metrics-disabled">
-            Metrics disabled. This mount was started with <code class="font-mono font-medium">--no-metrics</code>, so operation, latency and cache counters are not collected for this session.
+            Metrics off. This mount runs without <code class="font-mono font-medium">--metrics</code>, so operation, latency and cache counters are not collected for this session. Start the mount with <code class="font-mono font-medium">--metrics</code> to collect them.
           </p>
         </div>
       </div>
