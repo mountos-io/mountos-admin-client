@@ -1125,7 +1125,17 @@
     {/if}
 
     <!-- Metrics -->
-    {#if m.reads !== undefined}
+    {#if m.metricsEnabled === false}
+      <div class="corner-brackets relative border border-border/30 rounded-sm">
+        <div class="tech-grid absolute inset-0 pointer-events-none"></div>
+        <div class="relative p-5">
+          <h2 class="text-lg font-semibold mb-2">Metrics</h2>
+          <p class="text-sm text-muted-foreground" data-testid="metrics-disabled">
+            Metrics disabled. This mount was started with <code class="font-mono font-medium">--no-metrics</code>, so operation, latency and cache counters are not collected for this session.
+          </p>
+        </div>
+      </div>
+    {:else if m.reads !== undefined}
       {@const drv = getDriverMetrics(m)}
       {@const driverSites = Object.entries(drv?.notAnswering ? {} : drv?.invariantSites ?? {}).sort(([a], [b]) => a.localeCompare(b))}
       {@const poolHealth = getPoolHealth(m)}
