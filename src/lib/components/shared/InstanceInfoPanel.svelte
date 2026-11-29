@@ -92,6 +92,21 @@
   const securityGroups = $derived(Array.isArray(info.securityGroups) ? [...new Set(info.securityGroups.map(String))] : [])
   const capturedAt = $derived(typeof info.capturedAt === 'number' ? info.capturedAt : null)
 
+  // Label and value pairs of the settings that differ from their default.
+  function settingsOf(m: unknown): Entry[] {
+    const list = (m as { additionalSettings?: unknown } | null | undefined)?.additionalSettings
+    if (!Array.isArray(list)) return []
+    return list
+      .filter((s): s is { label: string; value?: unknown } => !!s && typeof s.label === 'string')
+      .map((s) => ({ key: `additional.${s.label}`, label: s.label, text: String(s.value ?? ''), mono: true }))
+  }
+
+  const mountosInfo = $derived.by(() => {
+    if (!info.mountos || typeof info.mountos !== 'object') return {}
+    const { additionalSettings: _omit, ...rest } = info.mountos as Record<string, unknown>
+    return rest
+  })
+
   const groups = $derived.by<Group[]>(() => {
     const rest = Object.keys(info)
       .filter((k) => !GROUPED_KEYS.has(k))
@@ -105,7 +120,8 @@
         entries: [...pick(['hostname', 'publicIp', 'privateIps']), ...entriesOf(info.network, 'network')],
       },
       { title: 'Account', entries: pick(['accountId']) },
-      { title: 'mountOS', entries: entriesOf(info.mountos, 'mountos') },
+      { title: 'mountOS', entries: entriesOf(mountosInfo, 'mountos') },
+      { title: 'Additional Settings', entries: settingsOf(info.mountos) },
       { title: 'Marketplace', entries: entriesOf(info.marketplace, 'marketplace') },
       { title: 'Details', entries: [...entriesOf(info.extra, 'extra'), ...rest] },
     ]

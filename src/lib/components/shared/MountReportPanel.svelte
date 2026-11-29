@@ -166,6 +166,28 @@
         </div>
       {/if}
 
+      {#if mount.additionalSettings?.length}
+        <div class="space-y-1">
+          <p class="detail-label mb-0">Additional Settings ({mount.additionalSettings.length})</p>
+          <Table containerLabel="Additional settings">
+            <TableHeader>
+              <TableRow>
+                <TableHead class="th-cyber">Setting</TableHead>
+                <TableHead class="th-cyber">Value</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {#each mount.additionalSettings as s (s.label)}
+                <TableRow>
+                  <TableCell class="text-sm align-top [overflow-wrap:anywhere]">{s.label}</TableCell>
+                  <TableCell class="text-sm font-mono align-top [overflow-wrap:anywhere]">{s.value}</TableCell>
+                </TableRow>
+              {/each}
+            </TableBody>
+          </Table>
+        </div>
+      {/if}
+
       {#if mount.truncated}
         <p class="text-sm text-warning" role="note">The report was cut short. Some flags or arguments are missing.</p>
       {/if}
