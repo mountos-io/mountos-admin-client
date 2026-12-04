@@ -6,7 +6,7 @@ if (!raw) {
   process.exit(1)
 }
 
-// "mldsa44:<base64 seed>" mints an ML-DSA-44 token. Untagged text is the deprecated Ed25519 key.
+// "mldsa44:<base64 seed>" mints an ML-DSA-44 token. Any other key text is refused.
 const key = await parseSigningKey('PROVIDER2DASHBOARD_SIGNING_KEY', raw)
 
 // make generate-test-token TOKEN_SUB="user_1" TOKEN_NAME="Jadon Richard" TOKEN_EMAIL=jadon@mountos.app TOKEN_ROLE=user TOKEN_USERNAME=jadon2024 TOKEN_ACCOUNT=2

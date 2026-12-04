@@ -3,7 +3,7 @@ import Redis from 'ioredis'
 import { createServerClient, MountOSError, type AdminClient } from '@mountos-io/admin-sdk'
 import { ROLE, type AdminUser, type Capabilities, type DashboardAuthConfig } from './types'
 import { providerAuthConfig } from '../src/provider/server/config'
-import { assertSdkSigningKeySupported, parseSigningKey, parseVerifyKey, signJwt, verifyJwt, type SigningKey, type VerifyKey } from '../src/lib/core/auth/jwt-keys'
+import { checkSigningKeyText, parseSigningKey, parseVerifyKey, signJwt, verifyJwt, type SigningKey, type VerifyKey } from '../src/lib/core/auth/jwt-keys'
 
 const AUD_DASHBOARD = 'mountos/dashboard'
 const AUD_SESSION = 'mountos/dashboard/session'
@@ -86,7 +86,7 @@ class DashboardAuth {
     this.redis = new Redis(requireEnv('REDIS_URL'))
     await this.redis.ping()
     const sdkKey = requireEnv('MOUNTOS_SDK_SIGNING_KEY')
-    assertSdkSigningKeySupported('MOUNTOS_SDK_SIGNING_KEY', sdkKey)
+    checkSigningKeyText('MOUNTOS_SDK_SIGNING_KEY', sdkKey)
     this.sdk = createServerClient({
       baseUrl: requireEnv('MOUNTOS_APPSERV_URL'),
       privateKey: sdkKey,

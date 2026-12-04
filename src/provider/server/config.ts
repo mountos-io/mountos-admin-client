@@ -1,7 +1,7 @@
 import type { ContentSecurityPolicy, CsrfConfig, DashboardAuthConfig, RateLimitRule, StepUpRule, ThrottleConfig, WebAuthnConfig } from '../../../server/types'
 
 // Session/refresh token lifetimes. Defaults: session=24h, refresh=7d.
-// Tokens use the signing key's algorithm (ML-DSA-44, or deprecated Ed25519); cookies are httpOnly + SameSite=Strict + Secure (non-dev).
+// Tokens use the signing key's algorithm (ML-DSA-44); cookies are httpOnly + SameSite=Strict + Secure (non-dev).
 // Refresh tokens are single-use (jti tracked in Redis); replayed tokens are rejected.
 // Override `roles` to add provider-specific roles or change capability mappings.
 // e.g. roles: { provider_ops: { accounts: 14, users: 4, regions: 4, ... } }

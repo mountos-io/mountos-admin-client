@@ -4,13 +4,12 @@ import { TokenSigner, requestTarget, signDashboardUser } from '@mountos-io/admin
 import type { DashboardUser } from '@mountos-io/admin-sdk'
 import type { AdminUser } from './types'
 import { ROLE } from './types'
-import { assertSdkSigningKeySupported, checkSigningKeyText } from '../src/lib/core/auth/jwt-keys'
+import { checkSigningKeyText } from '../src/lib/core/auth/jwt-keys'
 
 const APPSERV_URL = process.env.MOUNTOS_APPSERV_URL ?? 'http://localhost:8080'
 const PRIVATE_KEY = process.env.MOUNTOS_SDK_SIGNING_KEY!
-// Fail fast on a malformed key or on an ML-DSA-44 key the SDK TokenSigner cannot use.
+// Fail fast on a key that is not a tagged ML-DSA-44 private key.
 checkSigningKeyText('MOUNTOS_SDK_SIGNING_KEY', PRIVATE_KEY)
-assertSdkSigningKeySupported('MOUNTOS_SDK_SIGNING_KEY', PRIVATE_KEY)
 
 const signer = new TokenSigner(PRIVATE_KEY)
 

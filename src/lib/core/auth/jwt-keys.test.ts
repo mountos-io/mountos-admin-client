@@ -2,8 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { createHash } from 'node:crypto'
 import { ml_dsa44 } from '@noble/post-quantum/ml-dsa.js'
 import {
-  assertSdkSigningKeySupported,
-  ALG_ED25519, ALG_MLDSA44, parseSigningKey, parseVerifyKey, signJwt, verifyJwt, checkSigningKeyText,
+  ALG_MLDSA44, parseSigningKey, parseVerifyKey, signJwt, verifyJwt, checkSigningKeyText,
   type SigningKey, type VerifyKey,
 } from './jwt-keys'
 
@@ -22,14 +21,6 @@ function mldsaPair(seedByte: number): { signer: SigningKey; verifier: VerifyKey 
   return {
     signer: { alg: ALG_MLDSA44, mldsaSecret: secretKey },
     verifier: { alg: ALG_MLDSA44, mldsaPublic: publicKey },
-  }
-}
-
-async function ed25519Pair(): Promise<{ signer: SigningKey; verifier: VerifyKey }> {
-  const pair = await crypto.subtle.generateKey('Ed25519', true, ['sign', 'verify']) as CryptoKeyPair
-  return {
-    signer: { alg: ALG_ED25519, ed25519: pair.privateKey },
-    verifier: { alg: ALG_ED25519, ed25519: pair.publicKey },
   }
 }
 
@@ -63,40 +54,40 @@ describe('ML-DSA-44 compatibility vector', () => {
 })
 
 describe('key parsing', () => {
-  it('selects the verifier algorithm by public key size', async () => {
+  it('reads a public key of the ML-DSA-44 size only', async () => {
     const m = mldsaPair(1)
-    expect((await parseVerifyKey('k', b64(m.verifier.mldsaPublic!))).alg).toBe(ALG_MLDSA44)
-    const ed = await ed25519Pair()
-    const raw = new Uint8Array(await crypto.subtle.exportKey('raw', ed.verifier.ed25519!))
-    expect((await parseVerifyKey('k', b64(raw))).alg).toBe(ALG_ED25519)
+    expect((await parseVerifyKey('k', b64(m.verifier.mldsaPublic))).alg).toBe(ALG_MLDSA44)
     await expect(parseVerifyKey('k', b64(new Uint8Array(64)))).rejects.toThrow(/expected a 1312-byte/)
   })
 
-  it('reads a tagged seed only as ML-DSA-44 and an untagged one as Ed25519', () => {
+  it('refuses a 32-byte Ed25519 public key', async () => {
+    await expect(parseVerifyKey('k', b64(new Uint8Array(32).fill(1)))).rejects.toThrow(/expected a 1312-byte/)
+  })
+
+  it('reads a tagged seed as ML-DSA-44', () => {
     expect(checkSigningKeyText('k', VECTOR_PRIVATE).alg).toBe(ALG_MLDSA44)
-    expect(checkSigningKeyText('k', b64(new Uint8Array(32))).alg).toBe(ALG_ED25519)
-    expect(checkSigningKeyText('k', b64(new Uint8Array(64))).alg).toBe(ALG_ED25519)
+  })
+
+  it('refuses untagged private key text, including Ed25519 seeds', async () => {
+    for (const n of [32, 64]) {
+      expect(() => checkSigningKeyText('k', b64(new Uint8Array(n)))).toThrow(/mldsa44:/)
+      await expect(parseSigningKey('k', b64(new Uint8Array(n)))).rejects.toThrow(/mldsa44:/)
+    }
   })
 
   it('rejects malformed private key text', () => {
     expect(() => checkSigningKeyText('k', `mldsa44:${b64(new Uint8Array(64))}`)).toThrow(/32-byte ML-DSA-44 seed/)
     expect(() => checkSigningKeyText('k', `mldsa44:${b64(new Uint8Array(31))}`)).toThrow(/32-byte ML-DSA-44 seed/)
     expect(() => checkSigningKeyText('k', 'mldsa44:')).toThrow()
-    expect(() => checkSigningKeyText('k', b64(new Uint8Array(40)))).toThrow(/deprecated/)
-    expect(() => checkSigningKeyText('k', 'not base64!')).toThrow(/base64/)
-  })
-
-  it('parses a deprecated Ed25519 seed', async () => {
-    const seedText = b64(new Uint8Array(32).fill(4))
-    const signer = await parseSigningKey('k', seedText)
-    expect(signer.alg).toBe(ALG_ED25519)
+    expect(() => checkSigningKeyText('k', b64(new Uint8Array(40)))).toThrow(/mldsa44:/)
+    expect(() => checkSigningKeyText('k', 'mldsa44:not base64!')).toThrow(/base64/)
   })
 })
 
-describe.each([
-  ['ML-DSA-44', async () => mldsaPair(7), async () => mldsaPair(9)],
-  ['Ed25519', ed25519Pair, ed25519Pair],
-] as const)('%s tokens', (_name, makeA, makeB) => {
+describe('ML-DSA-44 tokens', () => {
+  const makeA = async () => mldsaPair(7)
+  const makeB = async () => mldsaPair(9)
+
   it('round trips and carries claims', async () => {
     const a = await makeA()
     const token = await signJwt(a.signer, claims, { ...opts, jti: 'j1' })
@@ -135,24 +126,16 @@ describe.each([
 })
 
 describe('algorithm confusion', () => {
-  it('rejects an EdDSA token against an ML-DSA-44 key', async () => {
-    const ed = await ed25519Pair()
+  it('rejects an EdDSA token', async () => {
     const m = mldsaPair(3)
-    const token = await signJwt(ed.signer, claims, opts)
-    await expect(verifyJwt(token, m.verifier, { audience: AUD })).rejects.toThrow(/alg does not match/)
-  })
-
-  it('rejects an ML-DSA-44 token against an Ed25519 key', async () => {
-    const ed = await ed25519Pair()
-    const m = mldsaPair(3)
-    const token = await signJwt(m.signer, claims, opts)
-    await expect(verifyJwt(token, ed.verifier, { audience: AUD })).rejects.toThrow(/alg does not match/)
+    const payload = { aud: AUD, exp: now() + 60, iat: now() }
+    await expect(verifyJwt(forge(payload, m.signer, { alg: 'EdDSA' }), m.verifier, { audience: AUD })).rejects.toThrow(/alg does not match/)
   })
 
   it('rejects unknown and none algorithms', async () => {
     const m = mldsaPair(3)
     const payload = { aud: AUD, exp: now() + 60, iat: now() }
-    for (const alg of ['none', 'HS256', 'ML-DSA-65', 'mldsa44']) {
+    for (const alg of ['none', 'HS256', 'ML-DSA-65', 'mldsa44', 'EdDSA']) {
       await expect(verifyJwt(forge(payload, m.signer, { alg }), m.verifier, { audience: AUD })).rejects.toThrow(/alg does not match/)
     }
   })
@@ -193,14 +176,7 @@ describe('provider token age checks (ML-DSA-44)', () => {
   })
 })
 
-describe('SDK key guard and canonical encoding', () => {
-  it('rejects an ML-DSA-44 key for the SDK with a clear error', () => {
-    const text = `mldsa44:${btoa(String.fromCharCode(...new Uint8Array(32).fill(7)))}`
-    expect(() => assertSdkSigningKeySupported('K', text)).toThrow(/not supported by the installed admin SDK/)
-  })
-  it('accepts an Ed25519 key for the SDK', () => {
-    expect(() => assertSdkSigningKeySupported('K', btoa(String.fromCharCode(...new Uint8Array(32).fill(7))))).not.toThrow()
-  })
+describe('canonical encoding', () => {
   it('rejects a signature with non-canonical trailing bits', async () => {
     const m = mldsaPair(1)
     const t = await signJwt(m.signer, { name: 'a' }, { subject: 's', audience: AUD, ttlSeconds: 60 })
