@@ -205,7 +205,7 @@ describe('SDK key guard and canonical encoding', () => {
     const m = mldsaPair(1)
     const t = await signJwt(m.signer, { name: 'a' }, { subject: 's', audience: AUD, ttlSeconds: 60 })
     const last = t.slice(-1)
-    // 2420 bytes leave 4 spare bits in the final char, so a different final char with the same value bits is non-canonical.
+    // 2420 bytes leave 2 spare bits in the final char. Flipping one gives a non-canonical token.
     const alt = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
     const idx = alt.indexOf(last)
     const twin = alt[idx ^ 1]

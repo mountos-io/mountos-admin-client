@@ -125,7 +125,7 @@ export function checkSigningKeyText(name: string, text: string): { alg: JwtAlg; 
   return { alg: ALG_ED25519, seed: bytes.subarray(0, SEED_LEN) }
 }
 
-// The admin SDK signs backend tokens with Ed25519 only. Fails at startup with a
+// The installed admin SDK signs backend tokens with Ed25519 only. Fails at startup with a
 // clear message instead of a base64 or key length error on the first request.
 export function assertSdkSigningKeySupported(name: string, text: string): void {
   if (checkSigningKeyText(name, text).alg === ALG_MLDSA44) {
@@ -140,7 +140,7 @@ export async function parseSigningKey(name: string, text: string): Promise<Signi
   return { alg, ed25519: await jose.importPKCS8(pem('PRIVATE KEY', pkcs8), ALG_ED25519) }
 }
 
-// Public key base64 to a verify key. The decoded size alone selects the
+// Parses a base64 public key into a verify key. The decoded size alone selects the
 // algorithm, never a token header.
 export async function parseVerifyKey(name: string, b64: string): Promise<VerifyKey> {
   const bytes = decodeKeyBase64(name, b64)
