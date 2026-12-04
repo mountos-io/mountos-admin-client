@@ -1,5 +1,5 @@
 <script lang="ts">
-  import * as jose from 'jose'
+  import { parseSigningKey, signJwt } from '#lib/core/auth/jwt-keys.js'
   import { ROLE } from '#lib/core/auth/adapter.js'
   import { Button } from '#lib/components/ui/button/index.js'
   import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '#lib/components/ui/card/index.js'
@@ -16,14 +16,10 @@
   import Check from '@lucide/svelte/icons/check'
 
   // Mirrors gen/test-token.ts so the URL this page produces matches
-  // `make generate-test-token`: an Ed25519 (EdDSA) provider JWT valid for 60s,
-  // audience mountos/dashboard, signed locally with the base64 seed.
-  const PKCS8_ED25519_PREFIX = Uint8Array.from([
-    0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06,
-    0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20,
-  ])
+  // `make generate-test-token`: a provider JWT valid for 60s, audience
+  // mountos/dashboard, signed locally with the key text.
   const AUDIENCE = 'mountos/dashboard'
-  const EXPIRES_IN = '60s'
+  const EXPIRES_IN_SECONDS = 60
 
   const roleOptions = [
     { value: ROLE.superadmin, label: 'superadmin' },
@@ -74,14 +70,6 @@
   const usernameError = $derived(isUserRole && !username.trim() ? 'role=user requires a username' : '')
   const canGenerate = $derived(!!signingKey.trim() && !accountIdError && !usernameError)
 
-  function base64ToBytes(b64: string): Uint8Array {
-    const norm = b64.trim().replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/')
-    const bin = atob(norm)
-    const out = new Uint8Array(bin.length)
-    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
-    return out
-  }
-
   async function generate() {
     error = ''
     generating = true
@@ -90,27 +78,7 @@
       if (usernameError) throw new Error(usernameError)
       if (accountIdError) throw new Error(accountIdError)
 
-      let seed: Uint8Array
-      try {
-        seed = base64ToBytes(signingKey)
-      } catch {
-        throw new Error('Signing key is not valid base64')
-      }
-      // Accepts the bare 32-byte seed or Go's 64-byte seed||pubkey
-      // ed25519.PrivateKey (what mountos-servers' keygen and this repo's own
-      // operator keygen produce) — the trailing 32 bytes of the 64-byte form
-      // are a cached copy of the derived public key, so the leading seed
-      // alone reconstructs the same signing key.
-      if (seed.length === 64) {
-        seed = seed.subarray(0, 32)
-      } else if (seed.length !== 32) {
-        throw new Error(`Signing key must decode to 32 or 64 bytes (got ${seed.length})`)
-      }
-
-      const pkcs8 = new Uint8Array(PKCS8_ED25519_PREFIX.length + seed.length)
-      pkcs8.set(PKCS8_ED25519_PREFIX)
-      pkcs8.set(seed, PKCS8_ED25519_PREFIX.length)
-      const privateKey = await crypto.subtle.importKey('pkcs8', pkcs8, { name: 'Ed25519' }, false, ['sign'])
+      const key = await parseSigningKey('Signing key', signingKey)
 
       // username/account_id belong to role=user, and only that role exposes the
       // fields, so a leftover value never rides along in an admin-role token.
@@ -120,13 +88,11 @@
         claims.account_id = accountId.trim()
       }
 
-      const token = await new jose.SignJWT(claims)
-        .setProtectedHeader({ alg: 'EdDSA' })
-        .setSubject(sub.trim() || 'test-user')
-        .setAudience(AUDIENCE)
-        .setIssuedAt()
-        .setExpirationTime(EXPIRES_IN)
-        .sign(privateKey)
+      const token = await signJwt(key, claims, {
+        subject: sub.trim() || 'test-user',
+        audience: AUDIENCE,
+        ttlSeconds: EXPIRES_IN_SECONDS,
+      })
 
       // Sign in against this page's own origin, whatever host it is served from.
       const url = new URL(window.location.origin)
@@ -189,9 +155,9 @@
         {/if}
         <div class="space-y-2">
           <Label for="signingKey">Signing key</Label>
-          <SecretInput id="signingKey" bind:value={signingKey} placeholder="base64 seed" autocomplete="off" spellcheck={false} />
+          <SecretInput id="signingKey" bind:value={signingKey} placeholder="mldsa44:BASE64_SEED" autocomplete="off" spellcheck={false} />
           <p class="text-xs text-muted-foreground">
-            Provider→dashboard signing key (base64). Same value as <code>PROVIDER2DASHBOARD_SIGNING_KEY</code>.
+            Provider to dashboard signing key (ML-DSA-44, "mldsa44:" followed by the base64 seed). Same value as <code>PROVIDER2DASHBOARD_SIGNING_KEY</code>.
             Stays in this tab; never sent anywhere.
           </p>
         </div>

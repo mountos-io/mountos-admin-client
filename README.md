@@ -29,7 +29,7 @@ and blocks the commit if the build itself fails.
 
 ## Authentication
 
-3-layer Ed25519 JWT auth:
+3-layer ML-DSA-44 (FIPS 204) JWT auth:
 
 ```
 Provider ──[ephemeral JWT 30-60s]──► Dashboard ──[session JWT 24h]──► Browser
@@ -40,11 +40,11 @@ Provider ──[ephemeral JWT 30-60s]──► Dashboard ──[session JWT 24h]
 
 | Variable | Description | How to obtain |
 |----------|-------------|---------------|
-| `PROVIDER2DASHBOARD_VERIFICATION_KEY` | Ed25519 public key (base64, 32 bytes) for verifying Provider ephemeral tokens | Provided by the Provider. The Provider generates an Ed25519 key pair and shares the public key. |
-| `DASHBOARD_SIGNING_KEY` | Ed25519 private seed (base64, 32 bytes) for signing session/refresh tokens | Generate with `openssl genpkey -algorithm ed25519 -outform DER \| tail -c 32 \| base64`. Store in vault. |
-| `DASHBOARD_VERIFICATION_KEY` | Ed25519 public key (base64, 32 bytes) for verifying session/refresh tokens | Derive from signing key: `openssl pkey -in <private.pem> -pubout -outform DER \| tail -c 32 \| base64`. Store in vault. |
+| `PROVIDER2DASHBOARD_VERIFICATION_KEY` | ML-DSA-44 public key (standard base64 of 1312 raw bytes, 1752 characters) for verifying Provider ephemeral tokens | Provided by the Provider. The Provider generates an ML-DSA-44 key pair and shares the public key. |
+| `DASHBOARD_SIGNING_KEY` | ML-DSA-44 private key text (`mldsa44:` followed by the standard base64 of the 32-byte seed, 52 characters) for signing session/refresh tokens | Generate a random 32-byte seed with `openssl rand -base64 32` and prefix it with `mldsa44:`. Store in vault. |
+| `DASHBOARD_VERIFICATION_KEY` | ML-DSA-44 public key (standard base64 of 1312 raw bytes, 1752 characters) for verifying session/refresh tokens | Derive the public key from the signing key seed with an ML-DSA-44 library. Store in vault. |
 | `MOUNTOS_APPSERV_URL` | Appserv base URL for API proxying and SDK calls | Deployment-specific (e.g., `https://appserv.example.com`) |
-| `MOUNTOS_SDK_SIGNING_KEY` | Ed25519 private key (base64, 32 or 64 bytes) the admin server signs its appserv-bound service JWT with | Generate an Ed25519 key pair; register the public half with appserv. Store in vault. |
+| `MOUNTOS_SDK_SIGNING_KEY` | Private key the admin server signs its appserv-bound service JWT with. The installed admin SDK accepts a deprecated Ed25519 key only (base64 of a 32-byte or 64-byte key). An `mldsa44:` key stops startup with an error until the SDK supports it. | Register the public half with appserv. Store in vault. |
 | `REDIS_URL` | Redis connection string for session/refresh token storage | Deployment-specific (e.g., `redis://localhost:6379`) |
 | `DASHBOARD_USER_HMAC_KEY` | HMAC secret for signing the `X-MountOS-Dashboard-User` header sent to appserv | Must match appserv's own `DASHBOARD_USER_HMAC_KEY`. Store in vault. |
 
@@ -63,7 +63,7 @@ Provider bootstrap (`src/provider/server/bootstrap.ts`) runs before env validati
 | `WEBAUTHN_ORIGIN` | Expected WebAuthn origin (trailing slashes stripped) | `https://<rpId>:5173` if local certs exist, else `http://localhost:5173` |
 | `MOUNTOS_DIST_URL` | Base URL to check for available mountOS release builds | `https://mountos.sh/install` |
 | `MOUNTOS_UPDATE_CHECK` | Set to `off` to disable the release update check | update check enabled |
-| `PROVIDER2DASHBOARD_SIGNING_KEY` | Ed25519 private seed (base64) used only by `make generate-test-token` to mint a Provider ephemeral token for local testing | none; required for that script only |
+| `PROVIDER2DASHBOARD_SIGNING_KEY` | ML-DSA-44 private key text (`mldsa44:` followed by the base64 seed) used only by `make generate-test-token` to mint a Provider ephemeral token for local testing | none; required for that script only |
 
 ### Native Login (optional extension)
 
@@ -97,15 +97,15 @@ TOTP setup before it gets a session.
 ### Test Token Generation
 
 ```sh
-export PROVIDER2DASHBOARD_SIGNING_KEY=<base64-ed25519-private-seed>
+export PROVIDER2DASHBOARD_SIGNING_KEY=mldsa44:<base64-seed>
 make generate-test-token
-# Prints: PROVIDER2DASHBOARD_VERIFICATION_KEY, token, and login URL
+# Prints the login URL (origin?token=...). An ML-DSA-44 token is about 3.5 KB.
 ```
 
 Pass custom user details: `bun run gen/test-token.ts <sub> <name> <email>`
 
 A browser-based equivalent lives at `/tools/generate-login-token`. It signs the
-same token client-side (paste the `PROVIDER2DASHBOARD_SIGNING_KEY` seed into
+same token client-side (paste the `PROVIDER2DASHBOARD_SIGNING_KEY` value into
 the page; the key never leaves the tab) and builds a login URL for whichever
 origin serves the page. Internal use only, not linked from the app.
 

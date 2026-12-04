@@ -4,19 +4,13 @@ import { TokenSigner, requestTarget, signDashboardUser } from '@mountos-io/admin
 import type { DashboardUser } from '@mountos-io/admin-sdk'
 import type { AdminUser } from './types'
 import { ROLE } from './types'
+import { assertSdkSigningKeySupported, checkSigningKeyText } from '../src/lib/core/auth/jwt-keys'
 
 const APPSERV_URL = process.env.MOUNTOS_APPSERV_URL ?? 'http://localhost:8080'
 const PRIVATE_KEY = process.env.MOUNTOS_SDK_SIGNING_KEY!
-// TokenSigner's own ed25519SeedFrom() already accepts either the 32-byte
-// seed (44-char base64) or the 64-byte seed||pubkey form (88-char base64,
-// what mountos-servers' keygen and every other service in this system
-// produce) and derives the seed itself — this pre-check was stricter than
-// the SDK it's guarding, rejecting a form the SDK already supports. Keep a
-// check, but match the SDK's own accepted lengths instead of a single one.
-const keyBytes = Buffer.from(PRIVATE_KEY, 'base64')
-if (keyBytes.length !== 32 && keyBytes.length !== 64) {
-  throw new Error(`MOUNTOS_SDK_SIGNING_KEY: expected a 32-byte or 64-byte Ed25519 private key (base64), got ${keyBytes.length} bytes`)
-}
+// Fail fast on a malformed key or on an ML-DSA-44 key the SDK TokenSigner cannot use.
+checkSigningKeyText('MOUNTOS_SDK_SIGNING_KEY', PRIVATE_KEY)
+assertSdkSigningKeySupported('MOUNTOS_SDK_SIGNING_KEY', PRIVATE_KEY)
 
 const signer = new TokenSigner(PRIVATE_KEY)
 

@@ -3,6 +3,7 @@ import Redis from 'ioredis'
 import { createServerClient, MountOSError, type AdminClient } from '@mountos-io/admin-sdk'
 import { ROLE, type AdminUser, type Capabilities, type DashboardAuthConfig } from './types'
 import { providerAuthConfig } from '../src/provider/server/config'
+import { assertSdkSigningKeySupported, parseSigningKey, parseVerifyKey, signJwt, verifyJwt, type SigningKey, type VerifyKey } from '../src/lib/core/auth/jwt-keys'
 
 const AUD_DASHBOARD = 'mountos/dashboard'
 const AUD_SESSION = 'mountos/dashboard/session'
@@ -29,57 +30,10 @@ const defaults: DashboardAuthConfig = {
   },
 }
 
-// 12-byte SPKI DER prefix for Ed25519 public keys
-const ED25519_SPKI_PREFIX = new Uint8Array([
-  0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00,
-])
-
-// 16-byte PKCS#8 DER prefix for Ed25519 private keys
-const ED25519_PKCS8_PREFIX = Buffer.from('302e020100300506032b657004220420', 'hex')
-
-function ed25519SpkiPemFromRaw(raw: Uint8Array): string {
-  const der = new Uint8Array(ED25519_SPKI_PREFIX.length + raw.length)
-  der.set(ED25519_SPKI_PREFIX)
-  der.set(raw, ED25519_SPKI_PREFIX.length)
-  const b64 = Buffer.from(der).toString('base64')
-  return `-----BEGIN PUBLIC KEY-----\n${b64}\n-----END PUBLIC KEY-----`
-}
-
-function ed25519Pkcs8PemFromRaw(seed: Buffer): string {
-  const der = Buffer.concat([ED25519_PKCS8_PREFIX, seed])
-  return `-----BEGIN PRIVATE KEY-----\n${der.toString('base64')}\n-----END PRIVATE KEY-----`
-}
-
 function requireEnv(name: string): string {
   const v = process.env[name]
   if (!v) throw new Error(`${name} is not set`)
   return v
-}
-
-// Public keys are always exactly 32 raw bytes (Ed25519 has no 64-byte public
-// form) — kept strict. Private keys accept 32 (bare seed) or 64 (Go's
-// seed||pubkey ed25519.PrivateKey, what mountos-servers' keygen and this
-// repo's own operator keygen produce); the trailing 32 bytes of the 64-byte
-// form are a cached copy of the derived public key, not independent secret
-// material, so the leading 32-byte seed alone reconstructs the same key.
-function decodeEd25519Base64(name: string, b64: string): Buffer {
-  const bytes = Buffer.from(b64, 'base64')
-  if (bytes.length !== 32 && bytes.length !== 64) {
-    throw new Error(`${name}: expected a 32-byte or 64-byte Ed25519 key (base64), got ${bytes.length} bytes`)
-  }
-  return bytes
-}
-
-function importEd25519PublicKey(name: string, b64: string) {
-  const bytes = decodeEd25519Base64(name, b64)
-  if (bytes.length !== 32) throw new Error(`${name}: expected a 32-byte Ed25519 public key, got ${bytes.length} bytes`)
-  return jose.importSPKI(ed25519SpkiPemFromRaw(bytes), 'EdDSA')
-}
-
-function importEd25519PrivateKey(name: string, b64: string) {
-  const bytes = decodeEd25519Base64(name, b64)
-  const seed = bytes.length === 64 ? bytes.subarray(0, 32) : bytes
-  return jose.importPKCS8(ed25519Pkcs8PemFromRaw(Buffer.from(seed)), 'EdDSA')
 }
 
 function adminUserFromPayload(payload: jose.JWTPayload): AdminUser {
@@ -107,9 +61,9 @@ function userRoleClaims(user: AdminUser): Record<string, unknown> {
 }
 
 class DashboardAuth {
-  private sessionKey!: CryptoKey
-  private sessionPub!: CryptoKey
-  private providerPub!: CryptoKey
+  private sessionKey!: SigningKey
+  private sessionPub!: VerifyKey
+  private providerPub!: VerifyKey
   private redis!: Redis
   private sdk!: AdminClient
   private config: DashboardAuthConfig
@@ -123,23 +77,28 @@ class DashboardAuth {
   get redisClient() { return this.redis }
 
   async init() {
-    this.providerPub = await importEd25519PublicKey('PROVIDER2DASHBOARD_VERIFICATION_KEY', requireEnv('PROVIDER2DASHBOARD_VERIFICATION_KEY'))
-    this.sessionKey = await importEd25519PrivateKey('DASHBOARD_SIGNING_KEY', requireEnv('DASHBOARD_SIGNING_KEY'))
-    this.sessionPub = await importEd25519PublicKey('DASHBOARD_VERIFICATION_KEY', requireEnv('DASHBOARD_VERIFICATION_KEY'))
+    this.providerPub = await parseVerifyKey('PROVIDER2DASHBOARD_VERIFICATION_KEY', requireEnv('PROVIDER2DASHBOARD_VERIFICATION_KEY'))
+    this.sessionKey = await parseSigningKey('DASHBOARD_SIGNING_KEY', requireEnv('DASHBOARD_SIGNING_KEY'))
+    this.sessionPub = await parseVerifyKey('DASHBOARD_VERIFICATION_KEY', requireEnv('DASHBOARD_VERIFICATION_KEY'))
+    if (this.sessionKey.alg !== this.sessionPub.alg) {
+      throw new Error(`DASHBOARD_SIGNING_KEY (${this.sessionKey.alg}) and DASHBOARD_VERIFICATION_KEY (${this.sessionPub.alg}) use different algorithms`)
+    }
     this.redis = new Redis(requireEnv('REDIS_URL'))
     await this.redis.ping()
+    const sdkKey = requireEnv('MOUNTOS_SDK_SIGNING_KEY')
+    assertSdkSigningKeySupported('MOUNTOS_SDK_SIGNING_KEY', sdkKey)
     this.sdk = createServerClient({
       baseUrl: requireEnv('MOUNTOS_APPSERV_URL'),
-      privateKey: requireEnv('MOUNTOS_SDK_SIGNING_KEY'),
+      privateKey: sdkKey,
     })
     console.log('Auth: keys loaded, Redis connected')
   }
 
   async validateProviderToken(token: string): Promise<AdminUser> {
-    const { payload } = await jose.jwtVerify(token, this.providerPub, {
+    const payload = await verifyJwt(token, this.providerPub, {
       audience: AUD_DASHBOARD,
-      clockTolerance: 60,
-      maxTokenAge: '120s',
+      clockToleranceSeconds: 60,
+      maxTokenAgeSeconds: 120,
     })
     const user = adminUserFromPayload(payload)
     if (user.username) {
@@ -159,26 +118,22 @@ class DashboardAuth {
   }
 
   async signSessionToken(user: AdminUser): Promise<string> {
-    return new jose.SignJWT(userRoleClaims(user))
-      .setProtectedHeader({ alg: 'EdDSA' })
-      .setSubject(user.id)
-      .setAudience(AUD_SESSION)
-      .setIssuedAt()
-      .setExpirationTime(`${this.config.sessionTTL}s`)
-      .setJti(crypto.randomUUID())
-      .sign(this.sessionKey)
+    return signJwt(this.sessionKey, userRoleClaims(user), {
+      subject: user.id,
+      audience: AUD_SESSION,
+      ttlSeconds: this.config.sessionTTL,
+      jti: crypto.randomUUID(),
+    })
   }
 
   async signRefreshToken(user: AdminUser): Promise<string> {
     const jti = crypto.randomUUID()
-    const token = await new jose.SignJWT(userRoleClaims(user))
-      .setProtectedHeader({ alg: 'EdDSA' })
-      .setSubject(user.id)
-      .setAudience(AUD_REFRESH)
-      .setIssuedAt()
-      .setExpirationTime(`${this.config.refreshTTL}s`)
-      .setJti(jti)
-      .sign(this.sessionKey)
+    const token = await signJwt(this.sessionKey, userRoleClaims(user), {
+      subject: user.id,
+      audience: AUD_REFRESH,
+      ttlSeconds: this.config.refreshTTL,
+      jti,
+    })
     const pipeline = this.redis.pipeline()
       .set(`mountos:refresh:${jti}`, user.id, 'EX', this.config.refreshTTL)
     if (user.username) {
@@ -190,16 +145,12 @@ class DashboardAuth {
   }
 
   async verifySessionToken(token: string): Promise<AdminUser> {
-    const { payload } = await jose.jwtVerify(token, this.sessionPub, {
-      audience: AUD_SESSION,
-    })
+    const payload = await verifyJwt(token, this.sessionPub, { audience: AUD_SESSION })
     return adminUserFromPayload(payload)
   }
 
   async verifyRefreshToken(token: string): Promise<AdminUser> {
-    const { payload } = await jose.jwtVerify(token, this.sessionPub, {
-      audience: AUD_REFRESH,
-    })
+    const payload = await verifyJwt(token, this.sessionPub, { audience: AUD_REFRESH })
     if (!payload.jti || !await this.redis.del(`mountos:refresh:${payload.jti}`)) {
       throw new Error('refresh token already consumed')
     }

@@ -11,7 +11,19 @@ function cookieOpts() {
   return { httpOnly: true, sameSite: 'Strict' as const, path: '/', secure: process.env.NODE_ENV !== 'development' }
 }
 
+// Browsers drop a cookie above 4096 bytes without notice, which would loop the login.
+// The margin covers the cookie attributes.
+const MAX_COOKIE_VALUE = 4096 - 120
+
+function assertCookieFits(name: string, value: string) {
+  if (name.length + value.length > MAX_COOKIE_VALUE) {
+    throw new Error(`${name} cookie is ${name.length + value.length} bytes and would exceed the 4096-byte browser limit`)
+  }
+}
+
 export function setTokenCookies(c: Context, token: string, refreshToken: string) {
+  assertCookieFits(COOKIE_SESSION, token)
+  assertCookieFits(COOKIE_REFRESH, refreshToken)
   const opts = cookieOpts()
   setCookie(c, COOKIE_SESSION, token, { ...opts, maxAge: dashboardAuth.sessionTTL })
   setCookie(c, COOKIE_REFRESH, refreshToken, { ...opts, maxAge: dashboardAuth.refreshTTL })

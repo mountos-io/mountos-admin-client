@@ -1,4 +1,4 @@
-import * as jose from 'jose'
+import { parseSigningKey, signJwt } from '../src/lib/core/auth/jwt-keys'
 
 const raw = process.env.PROVIDER2DASHBOARD_SIGNING_KEY
 if (!raw) {
@@ -6,16 +6,8 @@ if (!raw) {
   process.exit(1)
 }
 
-const seed = Buffer.from(raw, 'base64')
-const pkcs8Der = Buffer.concat([
-  Buffer.from('302e020100300506032b657004220420', 'hex'),
-  seed,
-])
-
-// Import as extractable so we can derive the public key
-const privateKey = await crypto.subtle.importKey(
-  'pkcs8', pkcs8Der, { name: 'Ed25519' }, true, ['sign'],
-)
+// "mldsa44:<base64 seed>" mints an ML-DSA-44 token. Untagged text is the deprecated Ed25519 key.
+const key = await parseSigningKey('PROVIDER2DASHBOARD_SIGNING_KEY', raw)
 
 // make generate-test-token TOKEN_SUB="user_1" TOKEN_NAME="Jadon Richard" TOKEN_EMAIL=jadon@mountos.app TOKEN_ROLE=user TOKEN_USERNAME=jadon2024 TOKEN_ACCOUNT=2
 
@@ -36,13 +28,11 @@ const claims: Record<string, string> = { name, email, role }
 if (username)   claims.username   = username
 if (account_id) claims.account_id = account_id
 
-const token = await new jose.SignJWT(claims)
-  .setProtectedHeader({ alg: 'EdDSA' })
-  .setSubject(sub)
-  .setAudience('mountos/dashboard')
-  .setIssuedAt()
-  .setExpirationTime('60s')
-  .sign(privateKey)
+const token = await signJwt(key, claims, {
+  subject: sub,
+  audience: 'mountos/dashboard',
+  ttlSeconds: 60,
+})
 
 const origin = process.env.WEBAUTHN_ORIGIN ?? 'http://localhost:5173'
 console.log(`${origin}?token=${token}`)
