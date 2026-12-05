@@ -9,6 +9,7 @@ import { loadLocalAuthConfig } from './config'
 import { initPortalDb } from './db'
 import { PortalStore } from './store'
 import { PORTAL_STATUS, TOKEN_KIND, type PortalUser } from './types'
+import { portalUsername, portalUserToAdmin } from './identity'
 import { initEmailSender, sendInviteEmail, sendPasswordResetEmail } from './email'
 import {
   hashPassword, verifyPassword, PASSWORD_ALGO, MIN_PASSWORD_LENGTH,
@@ -52,22 +53,6 @@ async function trySendEmail(send: () => Promise<void>): Promise<boolean> {
   } catch (e) {
     console.error('localauth: email send failed:', e)
     return false
-  }
-}
-
-function portalUserToAdmin(user: PortalUser): AdminUser {
-  // `username` here is not an appserv login handle — this account never goes
-  // through the provider/appserv username lookup. It only powers auth.ts's
-  // per-user refresh-jti tracking and revokeUserSessions/isUserRevoked (both
-  // keyed by `username`), so a stable unique value is all that's required.
-  return {
-    id: user.id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    username: user.email,
-    accountId: user.accountId ?? undefined,
-    userId: user.appservUserId ?? undefined,
   }
 }
 
@@ -325,7 +310,7 @@ export async function createLocalAuthRoutes({ webauthnManager }: { webauthnManag
     await redis.del(keyEnroll(caller.id))
     // A rotation invalidates every session, including this one: the whole
     // point is to shut out anyone who rode a hijacked session to get here.
-    if (wasRotation) await dashboardAuth.revokeUserSessions(user.email)
+    if (wasRotation) await dashboardAuth.revokeUserSessions(portalUsername(user))
     return c.json({ status: 'ok', backupCodes })
   })
 
@@ -357,7 +342,7 @@ export async function createLocalAuthRoutes({ webauthnManager }: { webauthnManag
     if (!user) return c.json({ status: 'failure', message: 'invalid or expired token' }, 400)
     const passwordHash = await hashPassword(newPassword, cfg.passwordPepper)
     await store.setPassword(user.id, passwordHash, PASSWORD_ALGO)
-    await dashboardAuth.revokeUserSessions(user.email)
+    await dashboardAuth.revokeUserSessions(portalUsername(user))
     return c.json({ status: 'ok' })
   })
 

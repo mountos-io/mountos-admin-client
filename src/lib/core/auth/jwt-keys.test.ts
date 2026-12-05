@@ -60,6 +60,11 @@ describe('key parsing', () => {
     await expect(parseVerifyKey('k', b64(new Uint8Array(64)))).rejects.toThrow(/expected a 1312-byte/)
   })
 
+  it('refuses a 32-byte DASHBOARD_VERIFICATION_KEY and names the variable', async () => {
+    await expect(parseVerifyKey('DASHBOARD_VERIFICATION_KEY', b64(new Uint8Array(32).fill(1)))).rejects.toThrow(
+      /^DASHBOARD_VERIFICATION_KEY: expected a 1312-byte ML-DSA-44 public key, got 32 bytes$/)
+  })
+
   it('refuses a 32-byte Ed25519 public key', async () => {
     await expect(parseVerifyKey('k', b64(new Uint8Array(32).fill(1)))).rejects.toThrow(/expected a 1312-byte/)
   })
@@ -126,7 +131,7 @@ describe('ML-DSA-44 tokens', () => {
 })
 
 describe('algorithm confusion', () => {
-  it('rejects an EdDSA token', async () => {
+  it('rejects a token whose header alg differs from the key alg (alg confusion check, not Ed25519 removal coverage)', async () => {
     const m = mldsaPair(3)
     const payload = { aud: AUD, exp: now() + 60, iat: now() }
     await expect(verifyJwt(forge(payload, m.signer, { alg: 'EdDSA' }), m.verifier, { audience: AUD })).rejects.toThrow(/alg does not match/)
@@ -193,8 +198,10 @@ describe('sizes', () => {
   it('keeps ML-DSA-44 session and refresh cookies under the 4096-byte browser limit', async () => {
     const m = mldsaPair(1)
     const long = {
-      name: 'N'.repeat(64), email: `${'e'.repeat(64)}@${'d'.repeat(60)}.example`, role: 'user',
-      username: 'u'.repeat(64), account_id: 999999999, user_id: 999999999, volume_id: 999999999,
+      // Claim lengths the server allows after cutting name and email (server/auth.ts). Appserv accepts
+      // 255 chars for each, so uncut values would not fit.
+      name: 'N'.repeat(48), email: 'e'.repeat(80), role: 'user',
+      username: 'u'.repeat(100), account_id: 999999999, user_id: 999999999, volume_id: 999999999,
     }
     const attrs = '; Max-Age=604800; Path=/; HttpOnly; Secure; SameSite=Strict'
     for (const [cookie, ttl] of [['mountos_session', 86400], ['mountos_refresh', 604800]] as const) {

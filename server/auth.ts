@@ -51,8 +51,31 @@ function adminUserFromPayload(payload: jose.JWTPayload): AdminUser {
   return user
 }
 
+// An ML-DSA-44 signature takes about 3.2 KB of the 4 KB cookie. Display claims are cut to these
+// lengths, counted as JSON-escaped UTF-8 bytes (the form the token carries). The user record keeps
+// the full values. With these cuts, a 100-char username and three numeric ids, the token fits
+// for any name and email. A username longer than 100 chars, or one that needs JSON escapes, can
+// push the cookie over the limit. The sign-in then fails with a 413.
+const MAX_NAME_CLAIM_BYTES = 48
+const MAX_EMAIL_CLAIM_BYTES = 80
+
+export function truncateUtf8(value: string, maxBytes: number): string {
+  let bytes = 0
+  let out = ''
+  for (const ch of value) {
+    bytes += Buffer.byteLength(JSON.stringify(ch)) - 2
+    if (bytes > maxBytes) break
+    out += ch
+  }
+  return out
+}
+
 function userRoleClaims(user: AdminUser): Record<string, unknown> {
-  const claims: Record<string, unknown> = { name: user.name, email: user.email, role: user.role }
+  const claims: Record<string, unknown> = {
+    name: truncateUtf8(user.name ?? '', MAX_NAME_CLAIM_BYTES),
+    email: user.email == null ? undefined : truncateUtf8(user.email, MAX_EMAIL_CLAIM_BYTES),
+    role: user.role,
+  }
   if (user.username) claims.username = user.username
   if (user.accountId != null) claims.account_id = user.accountId
   if (user.userId != null) claims.user_id = user.userId

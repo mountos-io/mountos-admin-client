@@ -15,9 +15,12 @@ function cookieOpts() {
 // The margin covers the cookie attributes.
 const MAX_COOKIE_VALUE = 4096 - 120
 
+// Thrown when a token cannot fit in a cookie. The server maps it to a 413 response.
+export class CookieTooLargeError extends Error {}
+
 function assertCookieFits(name: string, value: string) {
   if (name.length + value.length > MAX_COOKIE_VALUE) {
-    throw new Error(`${name} cookie is ${name.length + value.length} bytes and would exceed the 4096-byte browser limit`)
+    throw new CookieTooLargeError(`${name} cookie is ${name.length + value.length} bytes and would exceed the 4096-byte browser limit`)
   }
 }
 

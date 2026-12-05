@@ -12,6 +12,7 @@ import { providerCsrfConfig, providerCspConfig, providerStepUpRules, providerWeb
 import { providerAuthzMiddleware } from '../src/provider/server/middleware'
 import { ROLE, type AdminUser, type CsrfConfig, type ContentSecurityPolicy, type WebAuthnConfig } from './types'
 import { dashboardAuth } from './auth'
+import { handleError } from './errors'
 import { auth } from './middleware'
 import { authz } from './authz'
 import { proxy } from './proxy'
@@ -96,6 +97,8 @@ const csrfDefaults: CsrfConfig = { whitelist: [] }
 const csrfConfig = { ...csrfDefaults, ...providerCsrfConfig }
 
 const app = new Hono()
+
+app.onError(handleError)
 
 // The SPA shell eagerly loads a ~114KB shared CSS chunk with nothing else
 // compressing it; gzip cuts that (and every JSON/HTML/JS response) by
