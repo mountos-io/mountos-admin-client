@@ -6,6 +6,10 @@ import type { PortalUser } from './types'
 // any email length.
 export const portalUsername = (user: PortalUser) => `local:${user.id}`
 
+// Every session username a refresh token of this portal user can carry. A token issued with the
+// email as its username stays valid until its TTL, so a revoke must cover both keys.
+export const portalSessionKeys = (user: PortalUser) => [portalUsername(user), user.email]
+
 export function portalUserToAdmin(user: PortalUser): AdminUser {
   return {
     id: user.id,

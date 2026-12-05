@@ -9,7 +9,7 @@ import { loadLocalAuthConfig } from './config'
 import { initPortalDb } from './db'
 import { PortalStore } from './store'
 import { PORTAL_STATUS, TOKEN_KIND, type PortalUser } from './types'
-import { portalUsername, portalUserToAdmin } from './identity'
+import { portalSessionKeys, portalUserToAdmin } from './identity'
 import { initEmailSender, sendInviteEmail, sendPasswordResetEmail } from './email'
 import {
   hashPassword, verifyPassword, PASSWORD_ALGO, MIN_PASSWORD_LENGTH,
@@ -28,6 +28,9 @@ const RESEND_COOLDOWN_SECONDS = 3 * 60
 const keyMfa = (challengeId: string) => `mountos:localauth:mfa:${challengeId}`
 const keySetup = (setupToken: string) => `mountos:localauth:setup:${setupToken}`
 const keyEnroll = (userId: string) => `mountos:localauth:enroll:${userId}`
+
+const revokePortalSessions = (user: PortalUser) =>
+  Promise.all(portalSessionKeys(user).map((k) => dashboardAuth.revokeUserSessions(k)))
 
 interface PendingTotp {
   userId: string
@@ -310,7 +313,7 @@ export async function createLocalAuthRoutes({ webauthnManager }: { webauthnManag
     await redis.del(keyEnroll(caller.id))
     // A rotation invalidates every session, including this one: the whole
     // point is to shut out anyone who rode a hijacked session to get here.
-    if (wasRotation) await dashboardAuth.revokeUserSessions(portalUsername(user))
+    if (wasRotation) await revokePortalSessions(user)
     return c.json({ status: 'ok', backupCodes })
   })
 
@@ -342,7 +345,7 @@ export async function createLocalAuthRoutes({ webauthnManager }: { webauthnManag
     if (!user) return c.json({ status: 'failure', message: 'invalid or expired token' }, 400)
     const passwordHash = await hashPassword(newPassword, cfg.passwordPepper)
     await store.setPassword(user.id, passwordHash, PASSWORD_ALGO)
-    await dashboardAuth.revokeUserSessions(portalUsername(user))
+    await revokePortalSessions(user)
     return c.json({ status: 'ok' })
   })
 
