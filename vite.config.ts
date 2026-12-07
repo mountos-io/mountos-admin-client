@@ -1,8 +1,9 @@
-import { defineConfig } from 'vite'
+import { createLogger, defineConfig } from 'vite'
 import { sveltekit } from '@sveltejs/kit/vite'
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte'
 import adapter from '@sveltejs/adapter-static'
 import tailwindcss from '@tailwindcss/vite'
+import { withTokenRedaction } from './src/lib/dev/log-redact.ts'
 
 const certDir = '.certs'
 const loadCerts = async () => {
@@ -13,6 +14,7 @@ const loadCerts = async () => {
 }
 
 export default defineConfig(async () => ({
+  customLogger: withTokenRedaction(createLogger()),
   plugins: [
     tailwindcss(),
     sveltekit({
