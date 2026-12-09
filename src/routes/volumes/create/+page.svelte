@@ -297,9 +297,6 @@
             </FieldLabel>
             <Select id="volumeType" bind:value={volumeType} placeholder="Select kind..."
               options={VOLUME_TYPE_OPTIONS} />
-            {#if isVmDiskVolume(volumeType)}
-              <p class="text-xs text-warning" role="status">VM disk is an experimental feature.</p>
-            {/if}
           </div>
 
           <Separator />
