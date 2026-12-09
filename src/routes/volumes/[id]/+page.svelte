@@ -387,6 +387,7 @@
   let editContentWindow = $state('');
   let editQuota = $state('');
   let editCompaction = $state('');
+  let editStrictSnapshot = $state(true);
   let editSaving = $state(false);
 
   // Every window a volume can be set to: sub-minute divisors of 60 (finer
@@ -441,6 +442,18 @@
           : "• **mountOS client:** compacts it while mounted, when resources allow (general volumes only).")
   )
 
+  const STRICT_SNAPSHOT_HINT = "**On:** fork snapshots keep the exact file metadata (mode, owner, ctime, hard link count) of their snapshot time.\n\n**Off:** later changes to this metadata can show in older fork snapshots.\n\nFile names and file content stay exact in both modes."
+  // The server sends strictSnapshot on every volume. The fallback covers a
+  // server that does not know the setting yet, which keeps it strict.
+  const savedStrictSnapshot = $derived(volume?.strictSnapshot ?? true)
+  const strictSnapshotWarning = $derived(
+    !editing || isVmDiskVolume(volume?.volumeType) || editStrictSnapshot === savedStrictSnapshot
+      ? ''
+      : editStrictSnapshot
+        ? 'Turning strict snapshot on applies only to changes made after the switch. Changes made while it was off can still show in fork snapshots.'
+        : 'Turning strict snapshot off lets later changes of mode, owner, ctime and link count show in existing and new fork snapshots.'
+  )
+
   const editDirty = $derived(
     volume != null && (
       editDesc !== (volume.description ?? '') ||
@@ -450,7 +463,8 @@
       editEventLog !== String(volume.retention?.eventLogDays ?? 0) ||
       editContentWindow !== String(volume.versioning?.contentWindowSeconds ?? 60) ||
       editQuota !== String(bytesToGb(volume.quotaLimit)) ||
-      editCompaction !== (volume.compaction ?? 'off')
+      editCompaction !== (volume.compaction ?? 'off') ||
+      editStrictSnapshot !== savedStrictSnapshot
     )
   )
 
@@ -463,6 +477,7 @@
     editContentWindow = String(v.versioning?.contentWindowSeconds ?? 60)
     editQuota = String(bytesToGb(v.quotaLimit))
     editCompaction = v.compaction ?? 'off'
+    editStrictSnapshot = v.strictSnapshot ?? true
   }
 
   let volFetchCtrl: AbortController | undefined
@@ -582,6 +597,8 @@
           contentWindowSeconds: editContentWindow ? Number(editContentWindow) : undefined,
         },
         compaction,
+        // Sent only on a change, so an unrelated edit leaves it as stored.
+        strictSnapshot: isVmDisk || editStrictSnapshot === savedStrictSnapshot ? undefined : editStrictSnapshot,
       })
       if (quotaChanged) {
         const gb = Number(editQuota)
@@ -1275,8 +1292,21 @@
                     placeholder="Select mode..."
                   options={compactionOptions} />
                 </div>
+                <div class="space-y-1.5">
+                <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground inline-flex items-center gap-1">
+                  Snapshots
+                  <InfoTip text={STRICT_SNAPSHOT_HINT} />
+                </span>
+                <Checkbox id="edit-strict-snapshot" bind:checked={editStrictSnapshot} label="Strict snapshot" aria-describedby={strictSnapshotWarning ? 'edit-strict-snapshot-warning' : undefined} />
+                </div>
                 {/if}
               </div>
+              {#if strictSnapshotWarning}
+                <div id="edit-strict-snapshot-warning" role="status" class="flex items-start gap-2 rounded-sm border border-warning/70 bg-warning/15 px-3 py-2.5 text-sm">
+                  <TriangleAlert class="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+                  <span>{strictSnapshotWarning}</span>
+                </div>
+              {/if}
             {:else}
               <div class="flex flex-wrap gap-x-6 gap-y-2">
                 <div>
@@ -1321,6 +1351,13 @@
                   <InfoTip text={compactionTooltip} />
                 </span>
                   <p class="text-sm">{compactionLabel(volume.compaction)}</p>
+                </div>
+                <div>
+                <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground inline-flex items-center gap-1">
+                  Strict Snapshot
+                  <InfoTip text={STRICT_SNAPSHOT_HINT} />
+                </span>
+                  <p class="text-sm">{savedStrictSnapshot ? 'On' : 'Off'}</p>
                 </div>
                 {/if}
                 <div>

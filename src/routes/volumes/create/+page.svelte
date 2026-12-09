@@ -27,6 +27,7 @@
   import EmptyState from '#lib/components/shared/EmptyState.svelte';
   import FormSkeleton from '#lib/components/shared/FormSkeleton.svelte';
   import FieldLabel from '#lib/components/shared/FieldLabel.svelte';
+  import InfoTip from '#lib/components/shared/InfoTip.svelte';
   import { showSuccessToast, showErrorToast, handleApiError } from '#lib/core/utils/toast.js';
   import { copyText } from '#lib/core/utils/clipboard.js';
   import { HUB_REGION_NAME } from '#lib/core/constants.js';
@@ -59,6 +60,7 @@
   let encryption = $state(false);
   let encryptionKey = $state('');
   let encryptionKeyRef = $state<HTMLInputElement | null>(null);
+  let strictSnapshot = $state(true);
   let retentionPeriod = $state('30');
   let gracePeriod = $state('14');
   let forkGracePeriod = $state('1');
@@ -181,6 +183,8 @@
         volumeType,
         encryption: encryption ? true : undefined,
         encryptionKey: encryption && encryptionKey.trim() ? encryptionKey.trim() : undefined,
+        // A VM disk volume has no file metadata, so it takes the server default.
+        strictSnapshot: isVmDiskVolume(volumeType) ? undefined : strictSnapshot,
         retention: {
           dataDays: retentionPeriod ? Number(retentionPeriod) : undefined,
           forkGraceDays: forkGracePeriod ? Number(forkGracePeriod) : undefined,
@@ -310,6 +314,18 @@
               </div>
             {/if}
           </fieldset>
+
+          {#if !isVmDiskVolume(volumeType)}
+            <Separator />
+
+            <fieldset class="space-y-2">
+              <legend class="text-sm font-medium">Snapshots</legend>
+              <div class="inline-flex items-center gap-1">
+                <Checkbox id="strictSnapshot" bind:checked={strictSnapshot} label="Strict snapshot" />
+                <InfoTip text={"**On:** fork snapshots keep the exact file metadata (mode, owner, ctime, hard link count) of their snapshot time.\n\n**Off:** later changes to this metadata can show in older fork snapshots.\n\nFile names and file content stay exact in both modes."} />
+              </div>
+            </fieldset>
+          {/if}
 
           <Separator />
 
