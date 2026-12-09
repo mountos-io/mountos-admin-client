@@ -319,7 +319,7 @@
               <legend class="text-sm font-medium">Snapshots</legend>
               <div class="inline-flex items-center gap-1">
                 <Checkbox id="strictSnapshot" bind:checked={strictSnapshot} label="Strict snapshot" />
-                <InfoTip text={"**On:** fork snapshots keep the exact file metadata (mode, owner, ctime, hard link count) of their snapshot time.\n\n**Off:** later changes to this metadata can show in older fork snapshots.\n\nFile names and file content stay exact in both modes."} />
+                <InfoTip text={"**On:** fork snapshots keep the exact file metadata (mode, owner, ctime, hard link count) of their snapshot time.\n\n**Off:** later changes to this metadata can show in older fork snapshots.\n\nFile names and file content stay exact in both modes.\n\nIn both modes, older fork snapshots can show later times and link counts of a folder, because these change when its entries change."} />
               </div>
             </fieldset>
           {/if}

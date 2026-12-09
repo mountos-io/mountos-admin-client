@@ -442,7 +442,7 @@
           : "• **mountOS client:** compacts it while mounted, when resources allow (general volumes only).")
   )
 
-  const STRICT_SNAPSHOT_HINT = "**On:** fork snapshots keep the exact file metadata (mode, owner, ctime, hard link count) of their snapshot time.\n\n**Off:** later changes to this metadata can show in older fork snapshots.\n\nFile names and file content stay exact in both modes."
+  const STRICT_SNAPSHOT_HINT = "**On:** fork snapshots keep the exact file metadata (mode, owner, ctime, hard link count) of their snapshot time.\n\n**Off:** later changes to this metadata can show in older fork snapshots.\n\nFile names and file content stay exact in both modes.\n\nIn both modes, older fork snapshots can show later times and link counts of a folder, because these change when its entries change."
   // The server sends strictSnapshot on every volume. The fallback covers a
   // server that does not know the setting yet, which keeps it strict.
   const savedStrictSnapshot = $derived(volume?.strictSnapshot ?? true)
