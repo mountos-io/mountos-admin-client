@@ -82,10 +82,10 @@
   let signOutOpen = $state(false)
 </script>
 
-<header class="@container sticky top-0 z-40 h-14 border-b bg-background px-[min(1rem,4.5vw)]">
+<header data-slot="app-header" class="@container sticky top-0 z-40 h-14 border-b bg-background px-[min(1rem,4.5vw)]">
   <div class="flex h-full items-center gap-1 @md:gap-3">
     <button
-      class="flex h-9 w-9 min-h-[44px] min-w-[44px] sm:min-h-9 sm:min-w-9 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+      class="flex h-9 w-[min(2.25rem,15.2cqw)] min-h-[44px] min-w-[44px] sm:min-h-9 sm:min-w-9 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
       onclick={onToggleSidebar}
       aria-label="Toggle sidebar"
       aria-expanded={sidebarExpanded}
@@ -100,12 +100,12 @@
       <!-- The rtl scroller rests at its end, so a trail that is too wide shows the current page. -->
       <!-- A slot with no room for a page name shows no trail. -->
       <div class="hidden overflow-x-auto scrollbar-none [direction:rtl] @[2.5rem]:block">
-        <Breadcrumb.BreadcrumbList class="h-14 w-max min-w-full flex-nowrap px-2.5 [direction:ltr]">
+        <Breadcrumb.BreadcrumbList class="h-14 w-max min-w-full flex-nowrap px-1 @xs:px-2.5 [direction:ltr]">
           {#each crumbs as crumb, i}
             {#if i > 0}
               <Breadcrumb.BreadcrumbSeparator class="shrink-0" />
             {/if}
-            <Breadcrumb.BreadcrumbItem class={crumb.href ? 'min-w-6 shrink-0' : 'max-w-[calc(100cqw-1.25rem)] shrink-0'}>
+            <Breadcrumb.BreadcrumbItem class={crumb.href ? 'min-w-6 shrink-0' : 'max-w-[calc(100cqw-0.5rem)] shrink-0 @xs:max-w-[calc(100cqw-1.25rem)]'}>
               {#if crumb.href}
                 <Breadcrumb.BreadcrumbLink href={crumb.href} class="whitespace-nowrap">{crumb.label}</Breadcrumb.BreadcrumbLink>
               {:else}
@@ -123,7 +123,7 @@
         type="button"
         onclick={onOpenCommandPalette}
         aria-label="Open command palette"
-        class="flex items-center gap-2 rounded-sm border border-border bg-transparent min-h-[44px] min-w-[44px] sm:min-h-9 px-2 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @5xl:min-w-[11.25rem] @3xl:px-3 justify-between"
+        class="flex items-center gap-2 rounded-sm justify-center border border-border bg-transparent min-h-[44px] min-w-[44px] sm:min-h-9 px-1 @md:px-2 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @5xl:min-w-[11.25rem] @3xl:px-3 @3xl:justify-between"
       >
         <div class="flex items-center gap-2">
           <Search class="h-4 w-4" aria-hidden="true" />
@@ -138,7 +138,7 @@
         {@const cap = licenseStore.license.maxStorageBytes}
         <button
           type="button"
-          class="flex min-w-[44px] items-center justify-center gap-1.5 rounded-sm px-2 min-h-[44px] text-sm font-medium transition-colors hover:bg-accent/50"
+          class="flex min-w-[44px] items-center justify-center gap-1.5 rounded-sm px-1 @md:px-2 min-h-[44px] text-sm font-medium transition-colors hover:bg-accent/50"
           onclick={() => settingsModal.show('license')}
           title="License storage quota exceeded - click for details"
           aria-label="License storage quota exceeded. Total used: {licenseStore.formatBytes(q.totalVolume)}{cap > 0 ? `, cap: ${licenseStore.formatBytes(cap)}` : ''}"
@@ -153,7 +153,7 @@
         {@const lic = licenseStore.license}
         <button
           type="button"
-          class="{lic.quota?.state === 'exceeded' ? 'hidden @md:flex' : 'flex'} min-w-[44px] items-center justify-center gap-1.5 rounded-sm px-2 min-h-[44px] text-sm font-medium transition-colors hover:bg-accent/50"
+          class="{lic.quota?.state === 'exceeded' ? 'hidden @md:flex' : 'flex'} min-w-[44px] items-center justify-center gap-1.5 rounded-sm px-1 @md:px-2 min-h-[44px] text-sm font-medium transition-colors hover:bg-accent/50"
           onclick={() => settingsModal.show('license')}
           title="License: {licenseStore.statusLabel(lic.status)}"
           aria-label="License: {licenseStore.statusLabel(lic.status)}{lic.status === 'expiring' && lic.daysRemaining > 0 ? `, ${lic.daysRemaining} days remaining` : lic.status === 'grace' && lic.graceDaysLeft > 0 ? `, ${lic.graceDaysLeft} days left in grace period` : ''}"
@@ -185,7 +185,7 @@
       <button
         type="button"
         onclick={() => { signOutOpen = true }}
-        class="flex h-9 w-9 min-h-[44px] min-w-[44px] sm:min-h-9 sm:min-w-9 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        class="flex h-9 w-[min(2.25rem,15.2cqw)] min-h-[44px] min-w-[44px] sm:min-h-9 sm:min-w-9 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
         aria-label="Sign out"
         title="Sign out"
       >

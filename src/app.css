@@ -431,6 +431,11 @@ dd a:not([data-slot='button'], .hit-area),
     min-height: 2.75rem;
     min-width: 2.75rem;
   }
+  /* On a phone with a large font setting the page name needs the room. The width
+     is 44px or more from a 320px screen up. */
+  [data-slot='app-header'] button:not(.hit-area) {
+    min-width: min(2.75rem, 15.2cqw);
+  }
   .hit-area::after {
     width: max(100%, 2.75rem);
     height: max(100%, 2.75rem);

@@ -486,7 +486,7 @@
         </CardHeader>
         <CardContent class="pt-0 space-y-4">
           <!-- Ring gauges -->
-          <div class="flex items-start gap-3 justify-around">
+          <div class="flex flex-wrap items-start gap-3 justify-around">
             {@render ringGauge(memAllocPct, 'Go Heap', poolUtilColor(memAllocPct), formatBytes(memAlloc), 'var(--chart-3)')}
             {#if hasArena}
               {@render ringGauge(occupancyPct, 'Arena', poolUtilColor(occupancyPct), formatBytes(regionSize), 'var(--pastel-volume)')}
