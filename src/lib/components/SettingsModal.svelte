@@ -30,6 +30,7 @@
   import { ROLE } from '#lib/core/auth/adapter.js'
   import { MAX_PASSKEYS, MAX_PASSKEY_LABEL } from '#lib/core/auth/passkeys.js'
   import { useLicense } from '#lib/core/stores/license.svelte.js'
+  import LoadError from '#lib/components/shared/LoadError.svelte'
   import { useReleases, severityClass, severityLabel, semverLess, type ReleaseUnit } from '#lib/core/stores/releases.svelte.js'
   import { Badge } from '#lib/components/ui/badge/index.js'
   import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '#lib/components/ui/table/index.js'
@@ -499,6 +500,40 @@
     })
   }
 </script>
+
+{#snippet releaseVersion(group: ReleaseGroup)}
+  <span class="font-mono text-sm">{group.unit.version}</span>
+  <!-- A unit can version per platform (the CLI does, since each platform
+       links a different set of mount backends). Show the split when it
+       differs, so "latest" is never ambiguous. -->
+  {#if Object.values(group.platforms).some(v => v !== group.unit.version)}
+    <div class="mt-0.5 space-y-0.5 text-xs text-muted-foreground">
+      {#each Object.entries(group.platforms) as [plat, ver] (plat)}
+        <div class="font-mono">{plat} {ver}</div>
+      {/each}
+    </div>
+  {/if}
+{/snippet}
+
+{#snippet releaseSeverity(unit: ReleaseUnit)}
+  <span class={cn('text-sm', severityClass(unit.severity))}>{severityLabel(unit.severity)}</span>
+  {#if unit.breaking}
+    <div class="text-xs text-destructive">Breaking</div>
+  {/if}
+{/snippet}
+
+{#snippet releaseNotes(unit: ReleaseUnit)}
+  {unit.summary}
+  {#if unit.action_required}
+    <div class="mt-1 rounded bg-muted px-2 py-1 text-xs text-foreground">{unit.action_required}</div>
+  {/if}
+  {#if unit.requires_schema || unit.requires_protocol}
+    <div class="mt-1 text-xs">
+      {#if unit.requires_schema}Needs schema {unit.requires_schema}.{/if}
+      {#if unit.requires_protocol} Speaks protocol {unit.requires_protocol}.{/if}
+    </div>
+  {/if}
+{/snippet}
 
 <Dialog.Dialog bind:open={modal.open}>
   <Dialog.DialogContent class="p-0 gap-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden" style="max-width: {maxWidth}; height: min({modalHeight}, calc(100vh - 4rem)); max-height: calc(100vh - 4rem)">
@@ -1171,8 +1206,7 @@
             {:else if releases.loading && !releases.index}
               <p class="text-sm text-muted-foreground">Loading release information...</p>
             {:else if !releases.index}
-              <EmptyState title="Release information unavailable"
-                description={releases.error || 'The distribution service could not be reached.'} />
+              <LoadError message={releases.error || 'The distribution service could not be reached.'} onRetry={releases.fetchReleases} />
             {:else}
               <div class="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm text-muted-foreground">
                 <span>Release series <span class="font-mono text-foreground">{releases.index.suite}</span></span>
@@ -1189,60 +1223,46 @@
                 </p>
               {/if}
 
-              <Table containerLabel="Releases">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Release unit</TableHead>
-                    <TableHead>Latest</TableHead>
-                    <TableHead>Severity</TableHead>
-                    <TableHead>Notes</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {#each releaseGroups as group (group.names.join('+'))}
+              <div class="@container">
+                <Table containerLabel="Releases">
+                  <TableHeader>
                     <TableRow>
-                      <TableCell>
-                        <div class="flex flex-wrap gap-1">
-                          {#each group.pkgs as pkg, i (i + ':' + pkg)}
-                            <Badge variant="outline" class="font-mono text-xs">{pkg}</Badge>
-                          {/each}
-                        </div>
-                      </TableCell>
-                      <TableCell class="align-top">
-                        <span class="font-mono text-sm">{group.unit.version}</span>
-                        <!-- A unit can version per platform (the CLI does, since each platform
-                             links a different set of mount backends). Show the split when it
-                             differs, so "latest" is never ambiguous. -->
-                        {#if Object.values(group.platforms).some(v => v !== group.unit.version)}
-                          <div class="mt-0.5 space-y-0.5 text-xs text-muted-foreground">
-                            {#each Object.entries(group.platforms) as [plat, ver] (plat)}
-                              <div class="font-mono">{plat} {ver}</div>
+                      <TableHead>Release unit</TableHead>
+                      <TableHead class="hidden @2xs:table-cell">Latest</TableHead>
+                      <TableHead class="hidden @lg:table-cell">Severity</TableHead>
+                      <TableHead class="hidden @lg:table-cell">Notes</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {#each releaseGroups as group (group.names.join('+'))}
+                      <TableRow>
+                        <TableCell class="align-top">
+                          <div class="flex flex-wrap gap-1">
+                            {#each group.pkgs as pkg, i (i + ':' + pkg)}
+                              <Badge variant="outline" class="font-mono text-xs whitespace-normal wrap-anywhere">{pkg}</Badge>
                             {/each}
                           </div>
-                        {/if}
-                      </TableCell>
-                      <TableCell class="align-top">
-                        <span class={cn('text-sm', severityClass(group.unit.severity))}>{severityLabel(group.unit.severity)}</span>
-                        {#if group.unit.breaking}
-                          <div class="text-xs text-destructive">Breaking</div>
-                        {/if}
-                      </TableCell>
-                      <TableCell class="align-top text-sm text-muted-foreground">
-                        {group.unit.summary}
-                        {#if group.unit.action_required}
-                          <div class="mt-1 rounded bg-muted px-2 py-1 text-xs text-foreground">{group.unit.action_required}</div>
-                        {/if}
-                        {#if group.unit.requires_schema || group.unit.requires_protocol}
-                          <div class="mt-1 text-xs">
-                            {#if group.unit.requires_schema}Needs schema {group.unit.requires_schema}.{/if}
-                            {#if group.unit.requires_protocol} Speaks protocol {group.unit.requires_protocol}.{/if}
+                          <!-- A column that does not fit in the dialog goes below the names. -->
+                          <div class="mt-2 space-y-1 @lg:hidden">
+                            <div class="@2xs:hidden">{@render releaseVersion(group)}</div>
+                            {@render releaseSeverity(group.unit)}
+                            <div class="text-sm text-muted-foreground">{@render releaseNotes(group.unit)}</div>
                           </div>
-                        {/if}
-                      </TableCell>
-                    </TableRow>
-                  {/each}
-                </TableBody>
-              </Table>
+                        </TableCell>
+                        <TableCell class="hidden align-top @2xs:table-cell">
+                          {@render releaseVersion(group)}
+                        </TableCell>
+                        <TableCell class="hidden align-top @lg:table-cell">
+                          {@render releaseSeverity(group.unit)}
+                        </TableCell>
+                        <TableCell class="hidden align-top text-sm text-muted-foreground @lg:table-cell">
+                          {@render releaseNotes(group.unit)}
+                        </TableCell>
+                      </TableRow>
+                    {/each}
+                  </TableBody>
+                </Table>
+              </div>
             {/if}
           </div>
 

@@ -22,6 +22,7 @@
   import { CardTitle } from '#lib/components/ui/card/index.js'
   import { api } from '#lib/core/stores/client.svelte.js'
   import { formatBytes } from '#lib/core/utils/format.js'
+  import { prefersReducedMotion } from '#lib/utils.js'
   import { nodeHealthVariant, nodeHealthLabel, worstNodeHealthVariant, nodeConverging, type NodeHealthVariant } from '#lib/core/utils/node-health.js'
   import { COPYSET_STATE_LABEL, COPYSET_STATE_VARIANT, COPYSET_STATE_TITLE } from '#lib/core/utils/copyset-state.js'
   import { isCopysetState } from '#lib/core/api/copyset-ui-types.js'
@@ -216,7 +217,7 @@
   function jumpToCopyset(copysetId: string) {
     const el = document.getElementById(`copyset-${copysetId}`)
     if (!el) return
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' })
     el.classList.add('copyset-jump-highlight')
     window.setTimeout(() => el.classList.remove('copyset-jump-highlight'), 1600)
   }
@@ -359,8 +360,7 @@
     animation: copyset-jump-flash 1600ms ease-out;
   }
   @keyframes copyset-jump-flash {
-    0% { box-shadow: 0 0 0 3px color-mix(in oklch, var(--primary) 55%, transparent); }
-    100% { box-shadow: 0 0 0 3px transparent; }
+    0% { background-color: color-mix(in oklch, var(--primary) 22%, transparent); }
   }
   @media (prefers-reduced-motion: reduce) {
     :global(.copyset-jump-highlight) {

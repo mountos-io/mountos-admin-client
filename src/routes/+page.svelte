@@ -27,7 +27,6 @@
   import PlusIcon from '@lucide/svelte/icons/plus'
   import BuildingIcon from '@lucide/svelte/icons/building'
   import ShieldAlertIcon from '@lucide/svelte/icons/shield-alert'
-  import TriangleAlert from '@lucide/svelte/icons/triangle-alert'
   import SessionSummaryStrip from '#lib/components/shared/SessionSummaryStrip.svelte'
   import HowItWorks from '#lib/components/shared/HowItWorks.svelte'
   import ActivityChart from '#lib/components/shared/ActivityChart.svelte'
@@ -79,9 +78,14 @@
     }
   })
 
+  function fetchActivity() {
+    if (!accountId) return
+    auditStore.fetchLogs({ accountId, limit: 200, reset: true }).catch(() => { /* the store has the error */ })
+  }
+
   $effect(() => {
     if (accountId && canReadAudit) {
-      auditStore.fetchLogs({ accountId, limit: 200, reset: true }).catch(() => { /* the store has the error */ })
+      fetchActivity()
     } else {
       auditStore.reset()
     }
@@ -130,11 +134,8 @@
       </div>
     {:else if dashboard.error}
       <Card cornerPlus>
-        <CardContent class="py-8">
-          <div role="alert" class="flex items-start gap-2 rounded-sm border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
-            <TriangleAlert class="mt-0.5 size-4 shrink-0" />
-            <span>{dashboard.error}</span>
-          </div>
+        <CardContent>
+          <LoadError message={dashboard.error} onRetry={() => { if (accountId) dashboard.fetchStats(accountId) }} />
         </CardContent>
       </Card>
     {:else if stats}
@@ -231,7 +232,7 @@
                   { count: alertStore.warningCount, label: 'Warning', dotClass: 'dot-warning' },
                   { count: alertStore.infoCount, label: 'Info', dotClass: 'dot-primary' },
                 ]}
-                <div class="flex gap-4">
+                <div class="flex flex-wrap gap-x-4 gap-y-1">
                   {#each severityItems.filter(s => s.count > 0) as sev}
                     <div class="flex items-center gap-2">
                       <span class="severity-dot {sev.dotClass}" aria-hidden="true"></span>
@@ -295,7 +296,7 @@
               {#if auditStore.loading && auditStore.logs.length === 0}
                 <ListSkeleton rows={5} class="py-2" />
               {:else if auditStore.error && auditStore.logs.length === 0}
-                <LoadError message={auditStore.error} />
+                <LoadError message={auditStore.error} onRetry={fetchActivity} />
               {:else if auditStore.logs.length === 0}
                 <div class="flex items-center justify-center py-16 text-sm text-muted-foreground">No recent activity</div>
               {:else}

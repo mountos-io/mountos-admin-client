@@ -8,6 +8,7 @@ vi.mock('#lib/core/stores/auth.svelte.js', () => ({ useAuth: () => ({ loading: f
 vi.mock('#lib/core/utils/toast.js', async (original) => ({ ...await original<object>(), showErrorToast: vi.fn() }))
 
 import { useAccounts } from '#lib/core/stores/accounts.svelte.js'
+import Dashboard from './+page.svelte'
 import Accounts from './accounts/+page.svelte'
 import Audit from './audit/+page.svelte'
 import Nodes from './nodes/+page.svelte'
@@ -45,5 +46,18 @@ it.each([
   down = false
   await fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
   expect(await screen.findByText(empty)).toBeInTheDocument()
+  expect(screen.queryByText('no answer')).not.toBeInTheDocument()
+})
+
+it('the dashboard has a Retry for the numbers and for the recent activity', async () => {
+  useAccounts().setFixedAccount({ id: 1, name: 'acme', isActive: true, locked: false } as never)
+  render(Dashboard)
+  expect(await screen.findByText('no answer')).toBeInTheDocument()
+  down = false
+  await fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+  expect(await screen.findByText('Recent Activity')).toBeInTheDocument()
+  expect(screen.getByText('no answer')).toBeInTheDocument()
+  await fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+  expect(await screen.findByText('No recent activity')).toBeInTheDocument()
   expect(screen.queryByText('no answer')).not.toBeInTheDocument()
 })
