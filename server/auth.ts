@@ -1,8 +1,9 @@
 import * as jose from 'jose'
-import Redis from 'ioredis'
+import type Redis from 'ioredis'
 import { createServerClient, MountOSError, type Account, type AdminClient } from '@mountos-io/admin-sdk'
 import { ROLE, type AdminUser, type Capabilities, type DashboardAuthConfig } from './types'
 import { providerAuthConfig } from '../src/provider/server/config'
+import { openRedis } from './redis'
 import { checkSigningKeyText, parseSigningKey, parseVerifyKey, signJwt, verifyJwt, type SigningKey, type VerifyKey } from '../src/lib/core/auth/jwt-keys'
 
 const AUD_DASHBOARD = 'mountos/dashboard'
@@ -57,9 +58,11 @@ const keyUserRefresh = (username: string) => `mountos:user-refresh:${username}`
 
 // Replaces a refresh token by the next one and reads the marks of its session, in one step. A
 // failure thus never uses up the token without a next one. ARGV[5] is empty for a user without a
-// user name, who has no set of token ids.
+// user name, who has no set of token ids. ioredis sends a command again when the connection ends
+// before the answer. The key of the next token then exists, and the answer is the same.
 const LUA_RENEW = `
 local used = redis.call('DEL', KEYS[1])
+if used == 0 then used = redis.call('EXISTS', KEYS[4]) end
 local marks = redis.call('MGET', KEYS[2], KEYS[3])
 if used == 1 and not marks[2] then
   redis.call('SET', KEYS[4], ARGV[1], 'EX', ARGV[2])
@@ -196,8 +199,7 @@ class DashboardAuth {
     if (this.sessionKey.alg !== this.sessionPub.alg) {
       throw new Error(`DASHBOARD_SIGNING_KEY (${this.sessionKey.alg}) and DASHBOARD_VERIFICATION_KEY (${this.sessionPub.alg}) use different algorithms`)
     }
-    this.redis = new Redis(requireEnv('REDIS_URL'))
-    await this.redis.ping()
+    this.redis = await openRedis(requireEnv('REDIS_URL'))
     const sdkKey = requireEnv('MOUNTOS_SDK_SIGNING_KEY')
     checkSigningKeyText('MOUNTOS_SDK_SIGNING_KEY', sdkKey)
     this.sdk = createServerClient({

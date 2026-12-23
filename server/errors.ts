@@ -2,6 +2,7 @@ import type { Context } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { SessionInactiveError, SessionRevokeError, SessionRevokedError, UserLookupError, UserRefusedError } from './auth'
 import { CodeLimitError, WRONG_CODE_WINDOW } from './localauth/factor'
+import { isRedisOutage } from './redis'
 import { clearTokenCookies, CookieTooLargeError } from './session'
 
 // HTTPException carries its own response (for example the 403 from the CSRF check). It is
@@ -34,6 +35,10 @@ export function handleError(err: Error, c: Context): Response {
   if (err instanceof UserLookupError) {
     console.error(`auth: ${err.message} for ${c.req.method} ${c.req.path}:`, err.cause)
     return c.json({ status: 'failure', message: 'cannot verify the user now, try again' }, 503)
+  }
+  if (isRedisOutage(err)) {
+    console.error(`redis: no answer for ${c.req.method} ${c.req.path}:`, err)
+    return c.json({ status: 'failure', message: 'the session store does not answer, try again' }, 503)
   }
   console.error(`unhandled error on ${c.req.method} ${c.req.path}:`, err)
   return c.json({ status: 'failure', message: 'internal error' }, 500)

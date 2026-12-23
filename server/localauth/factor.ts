@@ -45,8 +45,14 @@ async function limited(use: CodeUse, userId: string, check: () => Promise<boolea
 
 // Accepts a TOTP code once (RFC 6238, section 5.2).
 async function useTotpCode(userId: string, secretBase32: string, code: string): Promise<boolean> {
-  return verifyTotpCode(secretBase32, code)
-    && await dashboardAuth.redisClient.set(keyUsedCode(userId, code), '1', 'EX', USED_CODE_TTL, 'NX') === 'OK'
+  if (!verifyTotpCode(secretBase32, code)) return false
+  const redis = dashboardAuth.redisClient
+  const key = keyUsedCode(userId, code)
+  const id = randomUUID()
+  if (await redis.set(key, id, 'EX', USED_CODE_TTL, 'NX') === 'OK') return true
+  // ioredis sends a command again when the connection ends before the answer. The key then has the
+  // id of this try. Another try has another id.
+  return await redis.get(key) === id
 }
 
 // Checks the first code of a new authenticator.

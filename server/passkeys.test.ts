@@ -21,6 +21,7 @@ import { createStepUpMiddleware } from './stepup'
 import { WebAuthnManager } from './webauthn'
 import { createLocalAuthRoutes } from './localauth/routes'
 import { encryptTotpSecret, generateTotpSecret, hashBackupCode, hashPassword } from './localauth/crypto'
+import { verifyNewTotp } from './localauth/factor'
 import { PortalStore } from './localauth/store'
 import { ROLE, type AdminUser, type StoredCredential } from './types'
 import { parseSigningKey, parseVerifyKey } from '../src/lib/core/auth/jwt-keys'
@@ -626,6 +627,25 @@ describe.skipIf(!hasRedis)('passkeys', () => {
     expect((await dashboardAuth.renewSession(next)).user.username).toBe('prov')
     expect((await ids()).length).toBe(before)
     expect(await redis.ttl('mountos:user-refresh:prov')).toBeGreaterThan(dashboardAuth.refreshTTL - 60)
+  })
+
+  it('a command that ioredis sends two times uses a refresh token or a code one time, and gives no error', async () => {
+    const twice = (method: 'eval' | 'set') => {
+      const run = redis[method].bind(redis) as (...args: unknown[]) => Promise<never>
+      return vi.spyOn(redis, method).mockImplementation((async (...args: unknown[]) => { await run(...args); return run(...args) }) as never)
+    }
+    const { refreshToken } = await dashboardAuth.signTokens(provider, nowSeconds())
+    let spy = twice('eval')
+    const renewed = await dashboardAuth.renewSession(refreshToken)
+    await expect(dashboardAuth.renewSession(refreshToken)).rejects.toThrow('already consumed')
+    spy.mockRestore()
+    expect((await dashboardAuth.renewSession(renewed.refreshToken)).user.username).toBe('prov')
+
+    spy = twice('set')
+    const [secret, code] = [totpSecret, totp()]
+    expect(await verifyNewTotp('session', 'u', secret, code)).toBe(true)
+    expect(await verifyNewTotp('session', 'u', secret, code)).toBe(false)
+    spy.mockRestore()
   })
 
   it('a revoke while the body of a request is open stops each change of a factor', async () => {

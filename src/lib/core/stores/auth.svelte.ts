@@ -2,7 +2,7 @@ import { ROLE, type Capabilities, type UserInfo } from '#lib/core/auth/adapter.j
 import { authorize, type Action } from '#lib/core/auth/authorize.js'
 import { authAdapter } from '#lib/config/auth.js'
 import { setSigningOut } from '#lib/core/auth/sessionended.js'
-import { dismissToast, showErrorToast } from '#lib/core/utils/toast.js'
+import { dismissToast, showErrorToast, showLoadingToast } from '#lib/core/utils/toast.js'
 import { useWebAuthn } from '#lib/core/stores/webauthn.svelte.js'
 
 const webauthn = useWebAuthn()
@@ -60,6 +60,7 @@ async function signOut() {
   if (signOutError !== undefined) dismissToast(signOutError)
   signOutError = undefined
   setSigningOut(true)
+  const progress = showLoadingToast('Signing out...')
   try {
     await authAdapter.signOut()
   } catch (e) {
@@ -71,6 +72,8 @@ async function signOut() {
       action: { label: 'Try again', onClick: () => { void signOut() } },
     })
     return
+  } finally {
+    dismissToast(progress)
   }
   user = null
 }
