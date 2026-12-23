@@ -1145,7 +1145,7 @@
           class="rounded-md border border-warning/70 bg-warning/15 px-4 py-3 text-base flex flex-wrap items-center gap-3"
         >
         <ShieldAlert class="size-4 shrink-0 text-warning" aria-hidden="true" />
-          <span class="flex-1 min-w-[200px]">
+          <span class="flex-1 min-w-[12.5rem]">
           <span id="volume-deactivated-heading" class="font-semibold">Deactivated.</span>
             {#if cleanupPending}
               Cleanup starts after the grace period. You can reactivate the volume until then.
@@ -1269,27 +1269,27 @@
                 <FieldLabel for="edit-retention" tooltip={"Number of days back snapshot traversal can reach.\n\nBeyond this window, snapshot mounts may show inconsistent data due to cleaned-up data. An active fork pinning older data may force retention beyond the configured window."} class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">
                   Day Retention Window (days)
                 </FieldLabel>
-                <Input id="edit-retention" type="number" class="w-[120px]" bind:value={editRetention} placeholder="30" min="1" max="366" />
+                <Input id="edit-retention" type="number" class="w-[7.5rem]" bind:value={editRetention} placeholder="30" min="1" max="366" />
                 </div>
                 {#if !auth.isUserRole}
                   <div class="space-y-1.5">
                   <FieldLabel for="edit-grace" tooltip="After deactivation, the cleanup options chosen then run when this period ends. A volume that keeps all its data can be reactivated at any time." class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">
                     Grace Period (days)
                   </FieldLabel>
-                  <Input id="edit-grace" type="number" class="w-[120px]" bind:value={editGrace} placeholder="14" min="0" max="91" />
+                  <Input id="edit-grace" type="number" class="w-[7.5rem]" bind:value={editGrace} placeholder="14" min="0" max="91" />
                   </div>
                 {/if}
                 <div class="space-y-1.5">
                 <FieldLabel for="edit-fork-grace" tooltip="After a named fork is deactivated, the window to restore it before its data is permanently cleaned up." class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">
                   Fork Grace Period (days)
                 </FieldLabel>
-                <Input id="edit-fork-grace" type="number" class="w-[120px]" bind:value={editForkGrace} placeholder="1" min="1" max="30" />
+                <Input id="edit-fork-grace" type="number" class="w-[7.5rem]" bind:value={editForkGrace} placeholder="1" min="1" max="30" />
                 </div>
                 <div class="space-y-1.5">
                 <FieldLabel for="edit-event-log" tooltip="How many days of file/folder change events are kept for this volume. 0 disables change-event logging (saves resources)." class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">
                   Event Log Retention (days)
                 </FieldLabel>
-                <Input id="edit-event-log" type="number" class="w-[120px]" bind:value={editEventLog} placeholder="0" min="0" max="30" />
+                <Input id="edit-event-log" type="number" class="w-[7.5rem]" bind:value={editEventLog} placeholder="0" min="0" max="30" />
                 </div>
                 <div class="space-y-1.5">
                 <FieldLabel id="edit-content-window-label" tooltip={"How content edits (writes/truncates) are grouped into versions.\n\nSmaller windows (down to 1s) keep more, more-granular file-content versions, at the cost of more version rows and longer-retained storage. Larger windows (up to 1h) collapse more repeated edits into a single version. Metadata-only changes (rename, permissions) always version at the fixed 1m window regardless of this setting."} class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">
@@ -1409,7 +1409,7 @@
               <FieldLabel for="edit-quota" tooltip="**0** means **unlimited**." class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">
                 Quota Limit (GB)
               </FieldLabel>
-              <Input id="edit-quota" type="number" class="w-[120px]" bind:value={editQuota} placeholder="0 = unlimited" min="0" step="0.01" />
+              <Input id="edit-quota" type="number" class="w-[7.5rem]" bind:value={editQuota} placeholder="0 = unlimited" min="0" step="0.01" />
               </div>
             {:else if !editing}
               <div class="flex flex-wrap gap-x-6 gap-y-2">

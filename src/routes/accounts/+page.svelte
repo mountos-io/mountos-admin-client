@@ -97,7 +97,7 @@
       <TableBody>
         {#each store.accounts as account (account.id)}
           <TableRow class={account.isActive ? '' : 'bg-muted/40'} aria-label="Account {account.name}{account.isActive ? '' : ', deactivated'}">
-            <TableCell class="font-medium max-w-[200px]">
+            <TableCell class="font-medium max-w-[12.5rem]">
               <a href="/accounts/{account.id}" class="hover:text-primary truncate block transition-colors" title={account.name}>{account.name}</a>
             </TableCell>
             <TableCell><StatusBadge active={account.isActive} locked={account.locked} /></TableCell>

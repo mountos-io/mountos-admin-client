@@ -1741,7 +1741,7 @@
     -webkit-mask-image: linear-gradient(to right, black calc(100% - 2rem), transparent);
   }
   .rpc-scroll-hint:not(.is-scrolled-end) { mask-image: linear-gradient(to right, black calc(100% - 2rem), transparent); }
-  @media (min-width: 640px) { .rpc-scroll-hint { mask-image: none; -webkit-mask-image: none; } }
+  @media (min-width: 40rem) { .rpc-scroll-hint { mask-image: none; -webkit-mask-image: none; } }
   .rpc-toggle-group {
     clip-path: polygon(0 3px, 3px 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%);
     background: color-mix(in oklch, var(--muted) 60%, transparent);
@@ -1758,7 +1758,7 @@
     color: var(--muted-foreground);
     transition: color 0.15s, background 0.15s;
   }
-  @media (min-width: 640px) and (pointer: fine) {
+  @media (min-width: 40rem) and (pointer: fine) {
     .rpc-toggle-btn { min-height: 32px; }
   }
   .rpc-toggle-active {

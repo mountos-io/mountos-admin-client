@@ -73,11 +73,11 @@
       <TableRow>
         <TableHead class="th-cyber w-[28px]"><span class="sr-only">Type</span></TableHead>
         <TableHead class="th-cyber min-w-[50ch]">Name</TableHead>
-        <TableHead class="th-cyber hidden md:table-cell w-[120px] text-right">Size</TableHead>
+        <TableHead class="th-cyber hidden md:table-cell w-[7.5rem] text-right">Size</TableHead>
         <TableHead class="th-cyber hidden xl:table-cell w-[180px]">Created</TableHead>
-        <TableHead class="th-cyber hidden xl:table-cell w-[140px]">Created By</TableHead>
+        <TableHead class="th-cyber hidden xl:table-cell w-[8.75rem]">Created By</TableHead>
         <TableHead class="th-cyber hidden lg:table-cell w-[180px]">Last Modified</TableHead>
-        <TableHead class="th-cyber hidden lg:table-cell w-[140px]">Last Modified By</TableHead>
+        <TableHead class="th-cyber hidden lg:table-cell w-[8.75rem]">Last Modified By</TableHead>
       </TableRow>
     </TableHeader>
     <TableBody>

@@ -31,7 +31,8 @@
   let commandOpen = $state(false)
   let mobileOpen = $state(false)
 
-  const mobile = new MediaQuery('width < 48rem')
+  // rem in a media query ignores the font size setting of the app, so the setting scales the limit.
+  const mobile = $derived(new MediaQuery(`width < ${48 * prefs.fontScale}rem`))
   const sidebarExpanded = $derived(mobile.current ? mobileOpen : !prefs.sidebarCollapsed)
 
   // The menu closes when it has done its work: a page change or a dialog on top of it.
@@ -132,11 +133,13 @@
 <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-sm focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground">
   Skip to main content
 </a>
-<div class="app-shell h-dvh" class:sidebar-collapsed={prefs.sidebarCollapsed}>
+<div class="app-shell h-dvh" class:sidebar-docked={!mobile.current} class:sidebar-collapsed={prefs.sidebarCollapsed}>
   <!-- Desktop sidebar -->
-  <div class="hidden md:block overflow-hidden">
-    <Sidebar collapsed={prefs.sidebarCollapsed} />
-  </div>
+  {#if !mobile.current}
+    <div class="overflow-hidden">
+      <Sidebar collapsed={prefs.sidebarCollapsed} />
+    </div>
+  {/if}
   <!-- Mobile sidebar -->
   <Dialog.Root bind:open={() => mobileOpen && mobile.current, (v) => { mobileOpen = v }}>
     <Dialog.Content showCloseButton={false}
@@ -173,13 +176,11 @@
     display: flex;
   }
 
-  @media (min-width: 768px) {
-    .app-shell {
-      display: grid;
-      grid-template-columns: 15rem 1fr;
-    }
-    .app-shell.sidebar-collapsed {
-      grid-template-columns: 3.5rem 1fr;
-    }
+  .sidebar-docked {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr);
+  }
+  .sidebar-docked.sidebar-collapsed {
+    grid-template-columns: 3.5rem minmax(0, 1fr);
   }
 </style>

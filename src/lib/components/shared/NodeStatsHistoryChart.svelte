@@ -78,9 +78,13 @@
     return `${line} L${xFor(len - 1, len).toFixed(1)},${base} L${PX},${base} Z`
   }
 
-  // All tiles have the same width. A time label needs about 8rem of the axis.
+  // All tiles have the same width. The label row is 1.25rem high, so 6.4 rows
+  // are the 8rem that a time label needs at each font size.
   let plotWidth = $state(0)
-  const maxTicks = $derived(Math.min(4, Math.max(1, Math.floor(plotWidth / 128))))
+  let labelRow = $state(20)
+  const maxTicks = $derived(Math.min(4, Math.max(1, Math.floor(plotWidth / (labelRow * 6.4)))))
+  // A plot that is too short for three values shows the highest and the lowest.
+  const middleValue = $derived((plotWidth / W) * (PH / 2) >= labelRow * 0.8)
   function xTickIndexes(len: number): number[] {
     if (len === 0) return []
     const count = Math.min(maxTicks, len)
@@ -488,7 +492,7 @@
       <div class="relative text-right text-xs leading-none font-mono tabular-nums text-muted-foreground">
         {#if visible.length > 0}
           <span class="absolute inset-x-0 -translate-y-1/2" style="top: {(PY / H) * 100}%">{fmt(max)}</span>
-          <span class="absolute inset-x-0 top-1/2 -translate-y-1/2">{fmt((min + max) / 2)}</span>
+          {#if middleValue}<span class="absolute inset-x-0 top-1/2 -translate-y-1/2">{fmt((min + max) / 2)}</span>{/if}
           <span class="absolute inset-x-0 -translate-y-1/2" style="top: {((PY + PH) / H) * 100}%">{fmt(min)}</span>
         {/if}
       </div>
@@ -555,7 +559,7 @@
       <!-- x axis: time ticks + name, aligned under the plot -->
       <div></div>
       <div class="space-y-1">
-        <div class="relative h-5 text-xs leading-none font-mono tabular-nums text-muted-foreground" bind:clientWidth={plotWidth}>
+        <div class="relative h-5 text-xs leading-none font-mono tabular-nums text-muted-foreground" bind:clientWidth={plotWidth} bind:clientHeight={labelRow}>
           {#each xTickIndexes(len) as ti (ti)}
             {@const pct = (xFor(ti, len) / W) * 100}
             <span class="absolute top-0 whitespace-nowrap {ti === 0 ? '' : ti === len - 1 ? '-translate-x-full' : '-translate-x-1/2'}"

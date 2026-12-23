@@ -45,6 +45,11 @@
   font-family: var(--font-mono);
 }
 
+.metric-row > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .metric-row > span:first-child {
   color: var(--label-foreground);
 }

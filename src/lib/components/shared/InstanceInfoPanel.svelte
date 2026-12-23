@@ -162,7 +162,7 @@
         <h3 class="font-mono text-xs uppercase tracking-wider text-muted-foreground mb-2">{g.title}</h3>
         <dl class="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
           {#each g.entries as e (e.key)}
-            <div class={e.wide ? 'col-span-full' : ''}>
+            <div class={['min-w-0 wrap-anywhere', e.wide && 'col-span-full']}>
               <dt class="text-muted-foreground text-sm">{e.label}</dt>
               <dd class="mt-0.5">
                 {#if e.copy}

@@ -98,7 +98,7 @@
         class="min-h-[44px] sm:min-h-6 rounded-sm border px-3 py-1 text-xs font-medium transition-colors inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 {value === c.id ? 'border-primary bg-primary/15 text-foreground' : unselectable ? 'border-border/40 text-muted-foreground' : 'border-border/60 text-muted-foreground hover:text-foreground hover:border-border'}"
         onclick={() => select(c.id)}
       >
-        <span class="truncate max-w-[160px]">{c.name}</span>
+        <span class="truncate max-w-[10rem]">{c.name}</span>
         {#if c.defaultCluster}<span aria-hidden="true" class="rounded-sm bg-muted px-1 text-xs uppercase tracking-wider">default</span>{/if}
         {#if !c.isReady && c.isActive}<span aria-hidden="true" class="rounded-sm bg-warning/15 px-1 text-xs uppercase tracking-wider text-warning">prep</span>{/if}
         {#if !c.isActive}<span aria-hidden="true" class="rounded-sm bg-destructive/10 px-1 text-xs uppercase tracking-wider text-destructive">off</span>{/if}

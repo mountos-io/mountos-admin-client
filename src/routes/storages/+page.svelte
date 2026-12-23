@@ -116,7 +116,7 @@
     <FilterPanel class="max-w-full">
       <div class="relative">
         <Search class="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" aria-hidden="true" />
-        <Input class="pl-8 w-full sm:w-[200px] text-base" placeholder="Search by name..." value={search} oninput={onSearchInput} aria-label="Search storages" />
+        <Input class="pl-8 w-full sm:w-[12.5rem] text-base" placeholder="Search by name..." value={search} oninput={onSearchInput} aria-label="Search storages" />
       </div>
       <FilterSelect options={regionOptions} bind:value={regionFilter} placeholder="All Regions" label="Filter by region" />
       <FilterSelect options={typeOptions} bind:value={typeFilter} placeholder="All Types" label="Filter by type" />
@@ -179,7 +179,7 @@
           <TableRow
             class={`relative cursor-pointer hover:bg-muted/50 ${storage.isActive ? '' : 'bg-muted/40'}`}
           >
-            <TableCell class="font-medium max-w-[200px] truncate" title={storage.name}>
+            <TableCell class="font-medium max-w-[12.5rem] truncate" title={storage.name}>
               <a href="/storages/{storage.id}" class="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring" aria-label="Storage {storage.name}{storage.isActive ? '' : ', deactivated'}">{storage.name}</a>
             </TableCell>
             <TableCell class="text-sm text-muted-foreground hidden sm:table-cell">{storage.regionInfo.name}</TableCell>

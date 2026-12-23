@@ -82,7 +82,7 @@
   let signOutOpen = $state(false)
 </script>
 
-<header class="sticky top-0 z-40 flex h-14 items-center gap-3 border-b bg-background px-4">
+<header class="@container sticky top-0 z-40 flex h-14 items-center gap-3 border-b bg-background px-4">
   <button
     class="flex h-9 w-9 min-h-[44px] min-w-[44px] sm:min-h-9 sm:min-w-9 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
     onclick={onToggleSidebar}
@@ -95,21 +95,24 @@
 
   <div class="h-4 w-px bg-border"></div>
 
-  <Breadcrumb.Breadcrumb class="@container min-w-0 flex-1 relative">
-    <Breadcrumb.BreadcrumbList class="flex-nowrap">
-      {#each crumbs as crumb, i}
-        {#if i > 0}
-          <Breadcrumb.BreadcrumbSeparator class="hidden @md:block" />
-        {/if}
-        <Breadcrumb.BreadcrumbItem class={i < crumbs.length - 1 ? 'hidden min-w-6 @md:inline-flex' : 'min-w-0'}>
-          {#if crumb.href}
-            <Breadcrumb.BreadcrumbLink href={crumb.href} class="truncate">{crumb.label}</Breadcrumb.BreadcrumbLink>
-          {:else}
-            <Breadcrumb.BreadcrumbPage class="truncate">{crumb.label}</Breadcrumb.BreadcrumbPage>
+  <Breadcrumb.Breadcrumb class="@container min-w-0 flex-1">
+    <!-- The rtl scroller rests at its end, so a trail that is too wide shows the current page. -->
+    <div class="overflow-x-auto scrollbar-none [direction:rtl]">
+      <Breadcrumb.BreadcrumbList class="h-14 w-max min-w-full flex-nowrap px-2.5 [direction:ltr]">
+        {#each crumbs as crumb, i}
+          {#if i > 0}
+            <Breadcrumb.BreadcrumbSeparator class="shrink-0" />
           {/if}
-        </Breadcrumb.BreadcrumbItem>
-      {/each}
-    </Breadcrumb.BreadcrumbList>
+          <Breadcrumb.BreadcrumbItem class={crumb.href ? 'min-w-6 shrink-0' : 'max-w-[calc(100cqw-1.25rem)] shrink-0'}>
+            {#if crumb.href}
+              <Breadcrumb.BreadcrumbLink href={crumb.href} class="whitespace-nowrap">{crumb.label}</Breadcrumb.BreadcrumbLink>
+            {:else}
+              <Breadcrumb.BreadcrumbPage class="truncate">{crumb.label}</Breadcrumb.BreadcrumbPage>
+            {/if}
+          </Breadcrumb.BreadcrumbItem>
+        {/each}
+      </Breadcrumb.BreadcrumbList>
+    </div>
   </Breadcrumb.Breadcrumb>
 
   <div class="ml-auto flex items-center gap-3">
@@ -117,13 +120,13 @@
       type="button"
       onclick={onOpenCommandPalette}
       aria-label="Open command palette"
-      class="flex items-center gap-2 rounded-sm border border-border bg-transparent min-h-[44px] min-w-[44px] sm:min-h-9 px-2 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-w-[180px] md:px-3 justify-between"
+      class="flex items-center gap-2 rounded-sm border border-border bg-transparent min-h-[44px] min-w-[44px] sm:min-h-9 px-2 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @5xl:min-w-[11.25rem] @3xl:px-3 justify-between"
     >
       <div class="flex items-center gap-2">
         <Search class="h-4 w-4" aria-hidden="true" />
-        <span class="hidden lg:inline">Search</span>
+        <span class="hidden @3xl:inline">Search</span>
       </div>
-      <kbd class="pointer-events-none hidden lg:inline-flex h-5 select-none items-center gap-1 rounded border border-border bg-muted px-1.5 font-mono text-xs font-medium text-muted-foreground">
+      <kbd class="pointer-events-none hidden @3xl:inline-flex h-5 select-none items-center gap-1 rounded border border-border bg-muted px-1.5 font-mono text-xs font-medium text-muted-foreground">
         <span class="text-sm">{modSymbol}</span>K
       </kbd>
     </button>
@@ -173,8 +176,8 @@
       </button>
     {/if}
     {#if auth.user}
-      <span class="hidden lg:inline rounded-sm bg-muted px-1.5 py-0.5 text-sm font-medium text-muted-foreground" aria-label="Role: {auth.user.role}">{auth.user.role}</span>
-      <span class="hidden lg:inline text-sm text-muted-foreground truncate max-w-[clamp(80px,15vw,200px)]" aria-label="User: {auth.user.name}">{auth.user.name}</span>
+      <span class="hidden @3xl:inline rounded-sm bg-muted px-1.5 py-0.5 text-sm font-medium text-muted-foreground" aria-label="Role: {auth.user.role}">{auth.user.role}</span>
+      <span class="hidden @3xl:inline text-sm text-muted-foreground truncate max-w-[clamp(80px,15vw,200px)]" aria-label="User: {auth.user.name}">{auth.user.name}</span>
     {/if}
     <button
       type="button"

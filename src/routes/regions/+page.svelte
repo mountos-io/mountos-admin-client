@@ -218,7 +218,7 @@
           <TableRow
             class={`relative cursor-pointer hover:bg-muted/50 ${region.isActive ? '' : 'bg-muted/40'}`}
           >
-            <TableCell class="font-medium max-w-[160px] truncate" title={region.name}>
+            <TableCell class="font-medium max-w-[10rem] truncate" title={region.name}>
               <a href="/regions/{region.id}" class="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring" aria-label="Region {region.name}{region.isActive ? '' : ', deactivated'}">{region.name}</a>
             </TableCell>
             <TableCell class="text-sm text-muted-foreground hidden md:table-cell font-mono">{formatBytes(region.liveVolume)}</TableCell>

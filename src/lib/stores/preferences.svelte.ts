@@ -58,12 +58,12 @@ let accentCustomHueDark = $state<number | null>(load(KEYS.accentCustomHueDark, n
 let accentChromaLight = $state<number>(load(KEYS.accentChromaLight, DEFAULT_ACCENT_CHROMA))
 let accentChromaDark = $state<number>(load(KEYS.accentChromaDark, DEFAULT_ACCENT_CHROMA))
 
-const fontScaleMap: Record<FontSize, string> = {
-  standard: '100%',
-  medium: '112.5%',
-  large: '125%',
-  'extra-large': '137.5%',
-  jumbo: '150%',
+const fontScaleMap: Record<FontSize, number> = {
+  standard: 1,
+  medium: 1.125,
+  large: 1.25,
+  'extra-large': 1.375,
+  jumbo: 1.5,
 }
 
 function resolvedMode(): SkinMode {
@@ -131,7 +131,7 @@ function applyAccentOverride() {
 
 function applyFontSize(fs: FontSize) {
   if (typeof document === 'undefined') return
-  document.documentElement.style.fontSize = fontScaleMap[fs]
+  document.documentElement.style.fontSize = `${fontScaleMap[fs] * 100}%`
 }
 
 function applyFilters() {
@@ -184,6 +184,7 @@ export function usePreferences() {
     set skin(v: string) { skin = v },
     get resolvedMode() { return resolvedMode() },
     get fontSize() { return fontSize },
+    get fontScale() { return fontScaleMap[fontSize] ?? 1 },
     set fontSize(v: FontSize) { fontSize = v },
     get pageSize() { return pageSize },
     set pageSize(v: number) { pageSize = v },

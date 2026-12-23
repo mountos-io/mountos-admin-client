@@ -338,7 +338,7 @@
     color: var(--muted-foreground);
     transition: opacity 0.15s, background 0.15s, color 0.15s, border-color 0.15s;
   }
-  @media (min-width: 640px) and (pointer: fine) {
+  @media (min-width: 40rem) and (pointer: fine) {
     .ng-mode-chip { min-height: 32px; }
   }
   .ng-mode-chip:hover {

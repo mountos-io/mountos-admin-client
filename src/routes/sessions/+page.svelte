@@ -388,7 +388,7 @@
                 <TableCell>
                   <div>
                     <div class="flex items-center gap-1.5">
-                    <p class="text-sm font-medium truncate max-w-[200px]" title={getFriendlyName(session) || session.hostname || session.ipAddr}>{getFriendlyName(session) || session.hostname || session.ipAddr}</p>
+                    <p class="text-sm font-medium truncate max-w-[12.5rem]" title={getFriendlyName(session) || session.hostname || session.ipAddr}>{getFriendlyName(session) || session.hostname || session.ipAddr}</p>
                       {#if session.appVersion}
                       <Badge variant="outline" class="font-mono shrink-0" title="App version">v{session.appVersion}</Badge>
                         {#if session.status === 'active'}
@@ -411,14 +411,14 @@
                   {#if store.getPlatform(session)}<span class="session-platform">{formatPlatform(store.getPlatform(session))}</span>{/if}
                   </div>
                 </TableCell>
-                <TableCell class="text-sm max-w-[120px]">
+                <TableCell class="text-sm max-w-[7.5rem]">
                   <div class="flex flex-col gap-1 min-w-0">
                   <span class="truncate" title={session.volume.name || String(session.volume.id)}>{session.volume.name || `#${session.volume.id}`}</span>
                   {#if session.volume.type}<VolumeTypeBadge type={session.volume.type} class="w-fit" />{/if}
                   </div>
                 </TableCell>
                 <TableCell><span class="session-region">{session.region.name}</span></TableCell>
-                <TableCell class="hidden lg:table-cell max-w-[140px]">
+                <TableCell class="hidden lg:table-cell max-w-[8.75rem]">
                   {#if session.metadataCluster}
                   <a href="/regions/{session.region.id}?cluster={session.metadataCluster.id}" class="session-cluster truncate max-w-full" onclick={(e: MouseEvent) => e.stopPropagation()} aria-label="View region {session.region.name} scoped to cluster {session.metadataCluster.name}" title={session.metadataCluster.name}>{session.metadataCluster.name}</a>
                   {:else}

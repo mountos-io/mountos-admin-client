@@ -118,7 +118,7 @@
         <div class="tech-grid absolute inset-0 pointer-events-none"></div>
         <div class="relative flex flex-wrap">
           {#each { length: 6 } as _, i (i)}
-            <div class="flex-1 min-w-[120px] sm:min-w-[140px] flex items-center gap-3 px-4 py-3">
+            <div class="flex-1 min-w-[8.75rem] flex items-center gap-3 px-4 py-3">
               <Skeleton class="h-8 w-8 rounded-sm" />
               <div class="flex-1 space-y-2">
                 <Skeleton class="h-3 w-16" />
@@ -153,10 +153,10 @@
         <div class="relative flex flex-wrap">
           {#each overviewItems as item, i}
             <svelte:element this={item.href ? 'a' : 'div'} {...(item.href ? { href: item.href } : {})}
-              class="group relative flex-1 min-w-[120px] sm:min-w-[140px] flex items-center gap-3 px-4 py-3
+              class="group relative flex-1 min-w-[8.75rem] flex items-center gap-3 px-4 py-3
                      {item.href ? 'hover:bg-muted/40 transition-colors' : ''}
                      border-r border-border last:border-r-0">
-              <div class="flex size-8 items-center justify-center rounded-md bg-muted/60 group-hover:bg-primary/10 transition-colors">
+              <div class="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted/60 group-hover:bg-primary/10 transition-colors">
                 <item.icon class="size-4 text-muted-foreground group-hover:text-primary transition-colors" />
               </div>
               <div>
@@ -186,7 +186,7 @@
           {@const Icon = action.icon}
           {#if action.can}
             <a href={action.href}
-              class="flex flex-col items-center justify-center gap-3 w-full min-w-[120px] max-w-[10rem] h-32 sm:w-36 md:w-48 md:h-40 rounded-sm border border-border hover:border-primary/50 hover:bg-primary/5 transition-colors cursor-pointer">
+              class="flex flex-col items-center justify-center gap-3 w-full min-w-[7.5rem] max-w-[10rem] h-32 sm:w-36 md:w-48 md:h-40 rounded-sm border border-border hover:border-primary/50 hover:bg-primary/5 transition-colors cursor-pointer">
               <div class="flex items-center justify-center w-12 h-12 md:w-16 md:h-16 {action.clip} bg-primary/10">
                 <Icon class="w-5 h-5 sm:w-6 sm:h-6 md:w-8 md:h-8 text-primary" />
               </div>
@@ -195,7 +195,7 @@
               </span>
             </a>
           {:else}
-            <button type="button" disabled class="flex flex-col items-center justify-center gap-3 w-full min-w-[120px] max-w-[10rem] h-32 sm:w-36 md:w-48 md:h-40 rounded-sm border border-border opacity-25 cursor-not-allowed"
+            <button type="button" disabled class="flex flex-col items-center justify-center gap-3 w-full min-w-[7.5rem] max-w-[10rem] h-32 sm:w-36 md:w-48 md:h-40 rounded-sm border border-border opacity-25 cursor-not-allowed"
               title="Requires {action.label.toLowerCase()} create permission"
               aria-label="Create {action.label} (no permission)">
               <div class="flex items-center justify-center w-12 h-12 md:w-16 md:h-16 {action.clip} bg-primary/10">

@@ -1422,7 +1422,7 @@
     height: 40px;
     background: color-mix(in oklch, var(--border) 70%, transparent);
   }
-  @media (max-width: 639px) {
+  @media (width < 40rem) {
     .hud-divider { display: none; }
   }
 
