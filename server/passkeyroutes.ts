@@ -1,5 +1,5 @@
 import { Hono, type Context } from 'hono'
-import { nowSeconds, SessionRevokedError, UserLookupError } from './auth'
+import { nowSeconds, SessionRevokedError } from './auth'
 import { webauthnOpsTotal } from './metrics'
 import { refuseRevokedSession } from './middleware'
 import { isAdmin } from './types'
@@ -71,13 +71,13 @@ export function createPasskeyRoutes({ webauthnManager, portal }: {
     try {
       const { response } = await c.req.json()
       const user = c.get('mountosUser')
-      await refuseRevokedSession(c)
-      const { publicKey: _, ...cred } = await webauthnManager.verifyRegistration(user.id, response, summarizeUserAgent(c.req.header('user-agent')))
+      const session = { username: user.username, authTime: c.get('mountosAuthTime') }
+      const { publicKey: _, ...cred } = await webauthnManager.verifyRegistration(user.id, response, summarizeUserAgent(c.req.header('user-agent')), session)
       webauthnOpsTotal.inc({ op: 'register', result: 'success' })
       return c.json(cred)
     } catch (e) {
       webauthnOpsTotal.inc({ op: 'register', result: 'failure' })
-      if (e instanceof SessionRevokedError || e instanceof UserLookupError) throw e
+      if (e instanceof SessionRevokedError) throw e
       if (e instanceof PasskeyLimitError) return limitReached(c)
       if (e instanceof PasskeyProofError) return c.json({ status: 'failure', message: 'Another passkey was added at the same time. Try again.' }, 409)
       console.error('WebAuthn register/verify failed:', e)

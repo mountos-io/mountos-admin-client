@@ -1,3 +1,4 @@
+import { keyRevoked, SessionRevokedError } from './auth'
 import type Redis from 'ioredis'
 import {
   generateRegistrationOptions,
@@ -87,7 +88,11 @@ for _, c in ipairs(creds) do
 end
 return 0`
 
+// The rule for the revoke time is the one of isRevoked. It is checked in the same step as the write,
+// so that a registration that runs during a removal of all passkeys adds none after it.
 const LUA_ADD = `
+local revoked = redis.call('GET', KEYS[2])
+if revoked and not (string.match(revoked, '^%d+$') and tonumber(ARGV[4]) > tonumber(revoked)) then return -3 end
 local raw = redis.call('GET', KEYS[1])
 local creds = raw and cjson.decode(raw) or {}
 if #creds >= tonumber(ARGV[1]) then return -1 end
@@ -109,6 +114,9 @@ for _, c in ipairs(creds) do
   end
 end
 return 0`
+
+// The session that asks for a change.
+type SessionRef = { username?: string; authTime: number }
 
 export class WebAuthnManager {
   constructor(private redis: Redis, private config: WebAuthnConfig) {}
@@ -184,7 +192,7 @@ export class WebAuthnManager {
     return options
   }
 
-  async verifyRegistration(userId: string, response: unknown, label: unknown): Promise<StoredCredential> {
+  async verifyRegistration(userId: string, response: unknown, label: unknown, session: SessionRef): Promise<StoredCredential> {
     const validatedLabel = validateLabel(label)
     const { challenge, proven } = await this.takeChallenge<{ challenge: string; proven: boolean }>(KEY_REGISTER(userId))
 
@@ -211,14 +219,18 @@ export class WebAuthnManager {
       lastUsedAt: now,
     }
 
-    await this.addCredential(userId, stored, proven)
+    await this.addCredential(userId, stored, proven, session)
     return stored
   }
 
-  async addCredential(userId: string, cred: StoredCredential, proven: boolean): Promise<void> {
-    const result = await this.redis.eval(LUA_ADD, 1, KEY_CREDS(userId), MAX_PASSKEYS, JSON.stringify(cred), proven ? '1' : '0')
+  async addCredential(userId: string, cred: StoredCredential, proven: boolean, session: SessionRef): Promise<void> {
+    const result = await this.redis.eval(
+      LUA_ADD, 2, KEY_CREDS(userId), keyRevoked(session.username ?? ''),
+      MAX_PASSKEYS, JSON.stringify(cred), proven ? '1' : '0', session.authTime,
+    )
     if (result === -1) throw new PasskeyLimitError('passkey limit reached')
     if (result === -2) throw new PasskeyProofError('a further passkey needs a proof')
+    if (result === -3) throw new SessionRevokedError('session revoked')
   }
 
   async generateAuthenticationOptions(userId: string) {

@@ -33,7 +33,7 @@ redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[3])
 redis.call('SET', KEYS[2], ARGV[2], 'EX', ARGV[3])
 return previous`
 
-const keyRevoked = (username: string) => `mountos:revoked:${username}`
+export const keyRevoked = (username: string) => `mountos:revoked:${username}`
 const keyRevokeTag = (username: string) => `mountos:revoke-tag:${username}`
 
 // The last revoke of a user: its time in seconds, and the tag of the caller that made it.
