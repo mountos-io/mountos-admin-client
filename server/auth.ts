@@ -51,10 +51,25 @@ export const isRevoked = (time: string | null, authTime: number) =>
 // 128 random bits. Short, because the cookies have little space left.
 const newId = () => Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString('base64url')
 
-// Uses up a refresh token and reads the marks of its session in one step.
-const LUA_CONSUME = `
+const keyRefresh = (jti: string) => `mountos:refresh:${jti}`
+// The ids of the refresh tokens of a user.
+const keyUserRefresh = (username: string) => `mountos:user-refresh:${username}`
+
+// Replaces a refresh token by the next one and reads the marks of its session, in one step. A
+// failure thus never uses up the token without a next one. ARGV[5] is empty for a user without a
+// user name, who has no set of token ids.
+const LUA_RENEW = `
 local used = redis.call('DEL', KEYS[1])
-return {used, redis.call('MGET', KEYS[2], KEYS[3])}`
+local marks = redis.call('MGET', KEYS[2], KEYS[3])
+if used == 1 and not marks[2] then
+  redis.call('SET', KEYS[4], ARGV[1], 'EX', ARGV[2])
+  if ARGV[5] ~= '' then
+    redis.call('SREM', KEYS[5], ARGV[3])
+    redis.call('SADD', KEYS[5], ARGV[4])
+    redis.call('EXPIRE', KEYS[5], ARGV[2])
+  end
+end
+return {used, marks}`
 
 // Redis did not store that the sessions of a user have ended, so they can still be valid. The
 // server answers 503.
@@ -238,7 +253,26 @@ class DashboardAuth {
     })
   }
 
+  // Throws UserLookupError when Redis does not store the token.
   async signRefreshToken(user: AdminUser, authTime = nowSeconds(), sessionId = newId()): Promise<string> {
+    const { jti, token } = await this.newRefreshToken(user, authTime, sessionId)
+    const pipeline = this.redis.pipeline()
+      .set(keyRefresh(jti), user.id, 'EX', this.config.refreshTTL)
+    if (user.username) {
+      const setKey = keyUserRefresh(user.username)
+      pipeline.sadd(setKey, jti).expire(setKey, this.config.refreshTTL)
+    }
+    try {
+      // exec resolves also when a command failed.
+      const failed = (await pipeline.exec())?.find(([err]) => err)
+      if (failed) throw failed[0]
+    } catch (err) {
+      throw new UserLookupError('store of the refresh token failed', { cause: err })
+    }
+    return token
+  }
+
+  private async newRefreshToken(user: AdminUser, authTime: number, sessionId: string): Promise<{ jti: string; token: string }> {
     const jti = newId()
     const token = await signJwt(this.sessionKey, { ...userRoleClaims(user), at: authTime, sid: sessionId }, {
       subject: user.id,
@@ -246,14 +280,7 @@ class DashboardAuth {
       ttlSeconds: this.config.refreshTTL,
       jti,
     })
-    const pipeline = this.redis.pipeline()
-      .set(`mountos:refresh:${jti}`, user.id, 'EX', this.config.refreshTTL)
-    if (user.username) {
-      const setKey = `mountos:user-refresh:${user.username}`
-      pipeline.sadd(setKey, jti).expire(setKey, this.config.refreshTTL)
-    }
-    await pipeline.exec()
-    return token
+    return { jti, token }
   }
 
   async verifySessionToken(token: string): Promise<AdminUser> {
@@ -268,28 +295,36 @@ class DashboardAuth {
     return { user: adminUserFromPayload(payload), authTime, sessionId }
   }
 
-  // A refresh token works once. It is used up only after the checks pass, so the caller can send
-  // it again after a UserLookupError.
-  async consumeRefreshToken(token: string): Promise<{ user: AdminUser; account?: Account; authTime: number; sessionId: string }> {
-    const payload = await verifyJwt(token, this.sessionPub, { audience: AUD_REFRESH })
+  // Gives new tokens for a refresh token, which works once. It is used up only after the checks
+  // pass, so the caller can send it again after a UserLookupError.
+  async renewSession(oldToken: string): Promise<{ user: AdminUser; account?: Account; token: string; refreshToken: string }> {
+    const payload = await verifyJwt(oldToken, this.sessionPub, { audience: AUD_REFRESH })
     const authTime = authTimeOf(payload)
     const sessionId = sessionIdOf(payload)
     await this.refuseRevoked(payload.username as string | undefined, authTime, sessionId)
-    const key = `mountos:refresh:${payload.jti}`
-    if (!payload.jti || !await this.redis.exists(key)) throw new Error('refresh token already consumed')
+    if (!payload.jti) throw new Error('refresh token has no id')
+    const key = keyRefresh(payload.jti)
+    const stored = await this.redis.exists(key).catch((err: unknown) => {
+      throw new UserLookupError('read of the refresh token failed', { cause: err })
+    })
+    if (!stored) throw new Error('refresh token already consumed')
     const user = adminUserFromPayload(payload)
     const account = await this.requireActive(user)
+    const [session, next] = await Promise.all([
+      this.signSessionToken(user, authTime, sessionId),
+      this.newRefreshToken(user, authTime, sessionId),
+    ])
     // Of two requests with the same token, one deletes the key and the other one fails here. A
     // sign-out or a revoke can come after the first check, so the marks are read again.
     const [used, marks] = await this.redis.eval(
-      LUA_CONSUME, 3, key, keyRevoked(user.username ?? ''), keyEnded(sessionId),
+      LUA_RENEW, 5, key, keyRevoked(user.username ?? ''), keyEnded(sessionId), keyRefresh(next.jti), keyUserRefresh(user.username ?? ''),
+      user.id, this.config.refreshTTL, payload.jti, next.jti, user.username ?? '',
     ).catch((err: unknown) => {
       throw new UserLookupError('use of the refresh token failed', { cause: err })
     }) as [number, (string | null)[]]
     refuseMarks(marks, authTime)
     if (!used) throw new Error('refresh token already consumed')
-    if (user.username) await this.redis.srem(`mountos:user-refresh:${user.username}`, payload.jti)
-    return { user, account, authTime, sessionId }
+    return { user, account, token: session, refreshToken: next.token }
   }
 
   // Checks that the appserv user of a session is active, and for an account user also the
@@ -424,8 +459,8 @@ class DashboardAuth {
       if (!payload) continue
       pipeline.set(keyEnded(sessionIdOf(payload)), '1', 'EX', this.markTTL)
       if (payload.aud !== AUD_REFRESH) continue
-      pipeline.del(`mountos:refresh:${payload.jti}`)
-      if (payload.username) pipeline.srem(`mountos:user-refresh:${payload.username as string}`, payload.jti!)
+      pipeline.del(keyRefresh(payload.jti!))
+      if (payload.username) pipeline.srem(keyUserRefresh(payload.username as string), payload.jti!)
     }
     // exec resolves also when a command failed.
     const failed = (await pipeline.exec())?.find(([err]) => err)
@@ -456,10 +491,10 @@ class DashboardAuth {
         this.markTTL,
       ) as (string | null)[]
 
-      const setKey = `mountos:user-refresh:${username}`
+      const setKey = keyUserRefresh(username)
       const jtis = await this.redis.smembers(setKey)
       const pipeline = this.redis.pipeline()
-      for (const jti of jtis) pipeline.del(`mountos:refresh:${jti}`)
+      for (const jti of jtis) pipeline.del(keyRefresh(jti))
       pipeline.del(setKey)
       // exec resolves also when a command failed.
       const failed = (await pipeline.exec())?.find(([err]) => err)

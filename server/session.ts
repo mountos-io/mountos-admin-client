@@ -1,7 +1,7 @@
 import type { Context } from 'hono'
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
 import { isAdmin, type AdminUser } from './types'
-import { dashboardAuth } from './auth'
+import { dashboardAuth, UserLookupError } from './auth'
 import type { WebAuthnManager } from './webauthn'
 
 export const COOKIE_SESSION = 'mountos_session'
@@ -41,7 +41,9 @@ export function clearTokenCookies(c: Context) {
 export { getCookie }
 
 export async function webauthnState(webauthnManager: WebAuthnManager, userId: string) {
-  const creds = await webauthnManager.listCredentials(userId)
+  const creds = await webauthnManager.listCredentials(userId).catch((err: unknown) => {
+    throw new UserLookupError('passkey lookup failed', { cause: err })
+  })
   return { enrolled: creds.length > 0, credentialCount: creds.length }
 }
 

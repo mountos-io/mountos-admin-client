@@ -49,9 +49,13 @@ const redis = {
   get: async (k: string) => live(k) ? store.get(k)! : null,
   mget: async (...keys: string[]) => keys.map(k => live(k) ? store.get(k)! : null),
   set: async (k: string, v: string, _: string, ttl: number) => { setKey(k, v, ttl); return 'OK' },
-  // The use of a refresh token, the replaced mark of a revoke, or a count of wrong codes under the limit.
-  eval: async (_: string, __: number, k: string, tagKey: string, time: string, tag: string, ttl: number) => {
-    if (k.startsWith('mountos:refresh:')) return [store.delete(k) ? 1 : 0, await redis.mget(tagKey, time)]
+  // The renewal of a refresh token, the replaced mark of a revoke, or a count of wrong codes under the limit.
+  eval: async (_: string, __: number, k: string, tagKey: string, time: string, tag: string, ttl: number, id: string, renewedTTL: number) => {
+    if (k.startsWith('mountos:refresh:')) {
+      const [used, marks] = [store.delete(k), await redis.mget(tagKey, time)]
+      if (used && marks[1] === null) setKey(tag, id, renewedTTL)
+      return [used ? 1 : 0, marks]
+    }
     if (!k.startsWith('mountos:revoked:')) return [1, 1, 5]
     const previous = [k, tagKey].map(key => live(key) ? store.get(key)! : null)
     setKey(k, time, ttl)
@@ -61,7 +65,6 @@ const redis = {
   zrem: async () => 1,
   exists: async (k: string) => live(k) ? 1 : 0,
   del: async (k: string) => store.delete(k) ? 1 : 0,
-  srem: async () => 1,
   smembers: async () => [...store.keys()].filter(k => k.startsWith('mountos:refresh:')).map(k => k.slice('mountos:refresh:'.length)),
   pipeline: () => {
     const p = {
@@ -181,6 +184,43 @@ describe('session routes and the state of the user', () => {
       userRow = { id: 7, isActive: true }
       accountRow = { id: 5, isActive: true }
       expect((await send()).status).toBe(200)
+    })
+  })
+
+  describe('a Redis failure', () => {
+    const down = async (): Promise<never> => { throw new Error('down') }
+    const failedCommand = () => {
+      const p = { set: () => p, del: () => p, sadd: () => p, srem: () => p, expire: () => p, exec: async () => [[new Error('down'), null]] }
+      return p
+    }
+    it.each([
+      ['refresh', 'mget'], ['refresh', 'exists'], ['refresh', 'eval'],
+      ['me with the refresh cookie', 'mget'], ['me with the refresh cookie', 'exists'], ['me with the refresh cookie', 'eval'],
+    ] as const)('%s gives 503 when %s fails, and keeps the session', async (name, command) => {
+      const send = requests.find(([n]) => n === name)![1]
+      const spy = vi.spyOn(redis, command).mockImplementationOnce(down)
+      const res = await send()
+      expect([res.status, res.headers.getSetCookie(), spy.mock.calls.length]).toEqual([503, [], 1])
+      spy.mockRestore()
+      expect((await send()).status).toBe(200)
+    })
+
+    it.each(requests.filter(([name]) => name.startsWith('me')))('%s gives 503 when the passkey lookup fails, and clears no cookie', async (name, send) => {
+      const spy = vi.spyOn(webauthn as { listCredentials: () => Promise<never> }, 'listCredentials').mockImplementationOnce(down)
+      const res = await send()
+      spy.mockRestore()
+      expect([res.status, cleared(res), res.headers.getSetCookie().length]).toEqual([503, 0, name.endsWith('refresh cookie') ? 2 : 0])
+      // A renewal has used up the refresh token of the cookie, so the answer has the next one.
+      const renewed = res.headers.getSetCookie().map(v => v.split(';')[0]).join('; ')
+      if (!renewed) return expect((await send()).status).toBe(200)
+      expect((await app.request('/api/me', { headers: { cookie: renewed } })).status).toBe(200)
+    })
+
+    it('gives no token at a sign-in when Redis does not store the refresh token', async () => {
+      const spy = vi.spyOn(redis, 'pipeline').mockImplementationOnce(failedCommand as never)
+      const res = await app.request('/login')
+      spy.mockRestore()
+      expect([res.status, res.headers.getSetCookie()]).toEqual([503, []])
     })
   })
 

@@ -440,7 +440,7 @@ describe.skipIf(!hasRedis)('passkeys', () => {
       expect([res.status, backupCodes.length, !!token]).toEqual([200, 10, given])
       if (!given) return
       expect((await app.request('/api/me', { headers: { authorization: `Bearer ${token}` } })).status).toBe(401)
-      await expect(dashboardAuth.consumeRefreshToken(refreshToken!)).rejects.toThrow('session revoked')
+      await expect(dashboardAuth.renewSession(refreshToken!)).rejects.toThrow('session revoked')
     })
 
     it('a correct backup code is accepted when the removal of its try fails', async () => {
@@ -615,11 +615,17 @@ describe.skipIf(!hasRedis)('passkeys', () => {
       await dashboardAuth.endSessions([token])
       return undefined
     })
-    await expect(dashboardAuth.consumeRefreshToken(refreshToken)).rejects.toThrow('session revoked')
+    await expect(dashboardAuth.renewSession(refreshToken)).rejects.toThrow('session revoked')
     active.mockRestore()
     const second = await dashboardAuth.signTokens(provider, nowSeconds())
-    const [first, again] = await Promise.allSettled([1, 2].map(() => dashboardAuth.consumeRefreshToken(second.refreshToken)))
+    const [first, again] = await Promise.allSettled([1, 2].map(() => dashboardAuth.renewSession(second.refreshToken)))
     expect([first.status, again.status].sort()).toEqual(['fulfilled', 'rejected'])
+    const ids = () => redis.smembers('mountos:user-refresh:prov')
+    const before = (await ids()).length
+    const next = (first.status === 'fulfilled' ? first : again as typeof first & { status: 'fulfilled' }).value.refreshToken
+    expect((await dashboardAuth.renewSession(next)).user.username).toBe('prov')
+    expect((await ids()).length).toBe(before)
+    expect(await redis.ttl('mountos:user-refresh:prov')).toBeGreaterThan(dashboardAuth.refreshTTL - 60)
   })
 
   it('a revoke while the body of a request is open stops each change of a factor', async () => {

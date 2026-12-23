@@ -76,8 +76,7 @@ export function createSessionRoutes({ webauthnManager }: { webauthnManager: WebA
 
     if (refreshCookie) {
       try {
-        const { user, account, authTime, sessionId } = await dashboardAuth.consumeRefreshToken(refreshCookie)
-        const { token, refreshToken } = await dashboardAuth.signTokens(user, authTime, sessionId)
+        const { user, account, token, refreshToken } = await dashboardAuth.renewSession(refreshCookie)
         setTokenCookies(c, token, refreshToken)
         return c.json(await enrichUserResponse(webauthnManager, user, { token, refreshToken, account }))
       } catch (err) {
@@ -92,9 +91,8 @@ export function createSessionRoutes({ webauthnManager }: { webauthnManager: WebA
   app.post('/api/auth/refresh', async (c) => {
     try {
       const { refreshToken } = await c.req.json<{ refreshToken: string }>()
-      const { user, authTime, sessionId } = await dashboardAuth.consumeRefreshToken(refreshToken)
+      const { user, token, refreshToken: newRefreshToken } = await dashboardAuth.renewSession(refreshToken)
       const capabilities = dashboardAuth.resolveCapabilities(user.role)
-      const { token, refreshToken: newRefreshToken } = await dashboardAuth.signTokens(user, authTime, sessionId)
       setTokenCookies(c, token, newRefreshToken)
       return c.json({ token, refreshToken: newRefreshToken, capabilities })
     } catch (err) {
