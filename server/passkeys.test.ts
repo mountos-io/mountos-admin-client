@@ -1,16 +1,18 @@
 // @vitest-environment node
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { createHash, generateKeyPairSync, randomBytes, sign, type KeyObject } from 'node:crypto'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Hono } from 'hono'
+import { serve } from '@hono/node-server'
 import Redis from 'ioredis'
 import * as OTPAuth from 'otpauth'
 import { ml_dsa44 } from '@noble/post-quantum/ml-dsa.js'
 import { isoCBOR } from '@simplewebauthn/server/helpers'
 import { dashboardAuth, nowSeconds, SessionRevokeError } from './auth'
+import { limitBody, MAX_BODY } from './bodylimit'
 import { handleError } from './errors'
 import { auth } from './middleware'
 import { createPasskeyRoutes } from './passkeyroutes'
@@ -154,6 +156,7 @@ describe.skipIf(!hasRedis)('passkeys', () => {
     const gate = createStepUpMiddleware(manager)
     app = new Hono()
     app.onError(handleError)
+    app.use(limitBody)
     app.route('/', createSessionRoutes({ webauthnManager: manager }))
     app.route('/', await createLocalAuthRoutes({ webauthnManager: manager, stepUp: gate }))
     app.use('/api/*', auth)
@@ -484,18 +487,19 @@ describe.skipIf(!hasRedis)('passkeys', () => {
   const held = async (user: AdminUser, path: string, body: object, { method = 'POST', token = '' } = {}) => {
     const session = await dashboardAuth.signSessionToken(user, nowSeconds() - OLD)
     let revokes = 0
-    // The first read of the body comes after the session check.
+    const text = new TextEncoder().encode(JSON.stringify(body))
+    // The first read of the body comes after the session check, because the size is in a header.
     const stream = new ReadableStream({
       async pull(controller) {
         revokes++
         await dashboardAuth.revokeUserSessions(user.username!)
-        controller.enqueue(new TextEncoder().encode(JSON.stringify(body)))
+        controller.enqueue(text)
         controller.close()
       },
     }, { highWaterMark: 0 })
     const res = await app.request(path, {
       method, body: stream, duplex: 'half',
-      headers: { authorization: `Bearer ${session}`, ...(token && { 'X-StepUp-Token': token }) },
+      headers: { authorization: `Bearer ${session}`, 'Content-Length': String(text.length), ...(token && { 'X-StepUp-Token': token }) },
     } as RequestInit)
     await redis.del(`mountos:revoked:${user.username}`)
     return [res.status, revokes, (await res.json() as { message: string }).message]
@@ -549,6 +553,38 @@ describe.skipIf(!hasRedis)('passkeys', () => {
     const res = await verify(portal, new Authenticator().create(challenge))
     spy.mockRestore()
     expect([res.status, res.body.message, await count(portal)]).toEqual([401, 'session revoked, sign in again', 0])
+  })
+
+  it('a body over the limit is refused with and without a session, also when it is chunked', async () => {
+    const http = serve({ fetch: app.fetch, port: 0, hostname: '127.0.0.1' })
+    try {
+      await new Promise(r => http.once('listening', r))
+      const { port } = http.address() as { port: number }
+      const session = await dashboardAuth.signSessionToken(provider, nowSeconds() - OLD)
+      const post = async (path: string, size: number, chunked: boolean) => {
+        const body = Buffer.from(JSON.stringify({ email: 'x@example.com' }).padEnd(size))
+        const res = await fetch(`http://127.0.0.1:${port}${path}`, {
+          method: 'POST', headers: { authorization: `Bearer ${session}` },
+          ...(chunked ? { duplex: 'half', body: new Blob([body]).stream() } : { body }),
+        } as RequestInit)
+        return [path, chunked, res.status, (await res.json() as { message?: string }).message]
+      }
+      for (const path of ['/api/webauthn/register/options', '/api/auth/local/password/forgot']) {
+        for (const chunked of [false, true]) {
+          expect(await post(path, MAX_BODY, chunked)).toEqual([path, chunked, 200, undefined])
+          expect(await post(path, MAX_BODY + 1, chunked)).toEqual([path, chunked, 413, 'The request is too large. The limit is 2 MiB.'])
+        }
+      }
+    } finally {
+      http.close()
+    }
+  })
+
+  it('the server limits the body before each route', () => {
+    const source = readFileSync(new URL('./server.ts', import.meta.url), 'utf8')
+    const limit = source.indexOf('app.use(limitBody)')
+    expect(limit).toBeGreaterThan(0)
+    expect(source.slice(0, limit)).not.toMatch(/app\.(route|get|post|put|patch|delete|all)\(/)
   })
 
   it('an admin at the limit is found by its session name', async () => {

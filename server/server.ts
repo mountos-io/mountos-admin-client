@@ -14,6 +14,7 @@ import { dashboardAuth } from './auth'
 import { handleError } from './errors'
 import { auth, refuseRevokedSession } from './middleware'
 import { authz } from './authz'
+import { limitBody } from './bodylimit'
 import { proxy } from './proxy'
 import { requireCanonicalRequest } from './request'
 import { WebAuthnManager } from './webauthn'
@@ -136,6 +137,8 @@ const rateLimiter = createRateLimiter(dashboardAuth.redisClient, {
   providerRules: providerRateLimitRules,
 })
 app.use('/api/*', rateLimiter)
+// After the checks that read only headers, and before each route and check that reads a body.
+app.use(limitBody)
 
 app.get('/health', (c) => c.json({ status: 'ok' }))
 
