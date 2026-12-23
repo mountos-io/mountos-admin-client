@@ -16,7 +16,7 @@
     showCloseButton?: boolean;
   } = $props();
 
-  const focus = dialogFocus();
+  const focus = dialogFocus(() => ref);
 </script>
 
 <DialogPortal {...portalProps}>

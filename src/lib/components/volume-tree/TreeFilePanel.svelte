@@ -85,7 +85,8 @@
     if (!next) onclose()
   }
 
-  const focus = dialogFocus()
+  let content = $state<HTMLElement | null>(null)
+  const focus = dialogFocus(() => content)
 </script>
 
 <Dialog.Root bind:open onOpenChange={handleOpenChange}>
@@ -93,7 +94,7 @@
     <DialogPrimitive.Overlay
       class="fixed inset-0 z-50 bg-background/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 motion-reduce:animate-none" />
 
-    <DialogPrimitive.Content onOpenAutoFocus={focus.opened} onCloseAutoFocus={focus.closed}
+    <DialogPrimitive.Content bind:ref={content} onOpenAutoFocus={focus.opened} onCloseAutoFocus={focus.closed}
       class="fixed right-0 top-0 z-50 h-full w-full sm:w-[420px] bg-background border-l border-border flex flex-col data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right motion-reduce:animate-none"
       aria-label="Entry detail">
 

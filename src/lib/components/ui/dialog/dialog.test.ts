@@ -81,3 +81,38 @@ it('is an alertdialog with its description when it asks to confirm', async () =>
   await confirm('First').rerender({ open: true })
   expect(screen.getByRole('alertdialog', { name: 'First' })).toHaveAccessibleDescription('First')
 })
+
+// A browser moves the focus to the body when the focused button becomes disabled. The test DOM does not.
+const loseFocus = () => { (document.activeElement as HTMLElement).blur(); expect(document.body).toHaveFocus() }
+const press = async (dialog: string, button: string) => {
+  await waitFor(() => expect(box(dialog)).toContainElement(document.activeElement as HTMLElement))
+  await fireEvent.click(within(box(dialog)).getByRole('button', { name: button, hidden: true }))
+}
+
+it('gives the focus back when each confirm button lost it', async () => {
+  const { main, start } = startButton()
+  const second = render(ConfirmDialog, { open: false, title: 'Second', confirmLabel: 'Force', onConfirm: loseFocus })
+  const first = render(ConfirmDialog, { open: false, title: 'First', confirmLabel: 'Go', onConfirm: () => { loseFocus(); return second.rerender({ open: true }) } })
+  await first.rerender({ open: true })
+  await press('First', 'Go')
+  await waitFor(() => expect(find('First')).toBeUndefined())
+  await press('Second', 'Force')
+  await waitFor(() => expect(find('Second')).toBeUndefined())
+  expect(start).toHaveFocus()
+  main.remove()
+})
+
+it('gives the focus to the dialog below while that dialog stays open', async () => {
+  const { main } = startButton()
+  let finish = () => {}
+  const second = confirm('Second')
+  const first = render(ConfirmDialog, { open: false, title: 'First', confirmLabel: 'Go', onConfirm: () => { loseFocus(); void second.rerender({ open: true }); return new Promise<void>((done) => { finish = done }) } })
+  await first.rerender({ open: true })
+  await press('First', 'Go')
+  await waitFor(() => expect(box('Second')).toContainElement(document.activeElement as HTMLElement))
+  await fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+  await waitFor(() => expect(find('Second')).toBeUndefined())
+  expect(box('First')).toHaveFocus()
+  finish()
+  main.remove()
+})
