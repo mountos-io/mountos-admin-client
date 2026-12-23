@@ -76,7 +76,7 @@ export function createPasskeyRoutes({ webauthnManager, portal }: {
     try {
       const { response } = await c.req.json()
       const user = c.get('mountosUser')
-      const session = { username: user.username, authTime: c.get('mountosAuthTime') }
+      const session = { username: user.username, authTime: c.get('mountosAuthTime'), sessionId: c.get('mountosSessionId') }
       const { publicKey: _, ...cred } = await webauthnManager.verifyRegistration(user.id, response, summarizeUserAgent(c.req.header('user-agent')), session)
       webauthnOpsTotal.inc({ op: 'register', result: 'success' })
       return c.json(cred)

@@ -363,7 +363,8 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
     // A revoke by another person after the session check of this request ends the enrollment too.
     if (own && isRevoked(own.previous.time, c.get('mountosAuthTime'))) throw new SessionRevokedError('session revoked')
     await redis.del(keyEnroll(caller.id))
-    if (!own) await refuseRevokedSession(c)
+    if (own) await dashboardAuth.refuseRevoked(undefined, c.get('mountosAuthTime'), c.get('mountosSessionId'))
+    else await refuseRevokedSession(c)
     const backupCodes = await finishTotpEnrollment(user, pending.secretBase32)
     if (!own) return c.json({ status: 'ok', backupCodes })
 

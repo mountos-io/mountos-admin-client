@@ -17,9 +17,9 @@ export function sessionAuth({ cookie = false, fresh = false } = {}): MiddlewareH
 
     let user: AdminUser
     let authTime: number
-    let tokenId: string | undefined
+    let sessionId: string
     try {
-      ({ user, authTime, tokenId } = await dashboardAuth.readSessionToken(token))
+      ({ user, authTime, sessionId } = await dashboardAuth.readSessionToken(token))
     } catch (err) {
       if (err instanceof UserLookupError) throw err
       return c.json({ status: 'failure', message: err instanceof SessionRevokedError ? 'session revoked' : 'unauthorized' }, 401)
@@ -28,7 +28,7 @@ export function sessionAuth({ cookie = false, fresh = false } = {}): MiddlewareH
     else await dashboardAuth.requireActiveCached(user)
     c.set('mountosUser', user)
     c.set('mountosAuthTime', authTime)
-    c.set('mountosTokenId', tokenId)
+    c.set('mountosSessionId', sessionId)
     if (!['GET', 'HEAD'].includes(c.req.method)) {
       // The request keeps the body for the route. A failed read fails there again.
       await c.req.arrayBuffer().catch(() => {})
@@ -43,4 +43,4 @@ export const auth = sessionAuth()
 // Refuses a request whose session was revoked or signed out after its session check. sessionAuth calls it for each
 // request with a body, and a route that changes a factor calls it again just before the change.
 export const refuseRevokedSession = (c: Context) =>
-  dashboardAuth.refuseRevoked(c.get('mountosUser').username, c.get('mountosAuthTime'), c.get('mountosTokenId'))
+  dashboardAuth.refuseRevoked(c.get('mountosUser').username, c.get('mountosAuthTime'), c.get('mountosSessionId'))

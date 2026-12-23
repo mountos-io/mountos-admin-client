@@ -1,4 +1,4 @@
-import { keyRevoked, SessionRevokedError } from './auth'
+import { keyEnded, keyRevoked, SessionRevokedError } from './auth'
 import type Redis from 'ioredis'
 import {
   generateRegistrationOptions,
@@ -90,8 +90,9 @@ end
 return 0`
 
 // The rule for the revoke time is the one of isRevoked. It is checked in the same step as the write,
-// so that a registration that runs during a removal of all passkeys adds none after it.
+// so that a registration that runs during a removal of all passkeys, or during a sign-out, adds none after it.
 const LUA_ADD = `
+if redis.call('EXISTS', KEYS[3]) == 1 then return -3 end
 local revoked = redis.call('GET', KEYS[2])
 if revoked and not (string.match(revoked, '^%d+$') and tonumber(ARGV[4]) > tonumber(revoked)) then return -3 end
 local raw = redis.call('GET', KEYS[1])
@@ -117,7 +118,7 @@ end
 return 0`
 
 // The session that asks for a change.
-type SessionRef = { username?: string; authTime: number }
+type SessionRef = { username?: string; authTime: number; sessionId: string }
 
 export class WebAuthnManager {
   constructor(private redis: Redis, private config: WebAuthnConfig) {}
@@ -226,7 +227,7 @@ export class WebAuthnManager {
 
   async addCredential(userId: string, cred: StoredCredential, proven: boolean, session: SessionRef): Promise<void> {
     const result = await this.redis.eval(
-      LUA_ADD, 2, KEY_CREDS(userId), keyRevoked(session.username ?? ''),
+      LUA_ADD, 3, KEY_CREDS(userId), keyRevoked(session.username ?? ''), keyEnded(session.sessionId),
       MAX_PASSKEYS, JSON.stringify(cred), proven ? '1' : '0', session.authTime,
     )
     if (result === -1) throw new PasskeyLimitError('passkey limit reached')

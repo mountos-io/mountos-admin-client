@@ -63,10 +63,7 @@ export async function issueSession(c: Context, webauthnManager: WebAuthnManager,
     await webauthnManager.setAdminOwner(user.username, user.id)
       .catch((err: unknown) => console.error(`auth: cannot store the owner record of admin ${user.username}:`, err))
   }
-  const [token, refreshToken] = await Promise.all([
-    dashboardAuth.signSessionToken(user, authTime),
-    dashboardAuth.signRefreshToken(user, authTime),
-  ])
+  const { token, refreshToken } = await dashboardAuth.signTokens(user, authTime)
   setTokenCookies(c, token, refreshToken)
   return enrichUserResponse(webauthnManager, user, { token, refreshToken, account })
 }

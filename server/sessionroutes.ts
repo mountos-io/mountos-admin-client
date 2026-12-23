@@ -76,11 +76,8 @@ export function createSessionRoutes({ webauthnManager }: { webauthnManager: WebA
 
     if (refreshCookie) {
       try {
-        const { user, account, authTime } = await dashboardAuth.consumeRefreshToken(refreshCookie)
-        const [token, refreshToken] = await Promise.all([
-          dashboardAuth.signSessionToken(user, authTime),
-          dashboardAuth.signRefreshToken(user, authTime),
-        ])
+        const { user, account, authTime, sessionId } = await dashboardAuth.consumeRefreshToken(refreshCookie)
+        const { token, refreshToken } = await dashboardAuth.signTokens(user, authTime, sessionId)
         setTokenCookies(c, token, refreshToken)
         return c.json(await enrichUserResponse(webauthnManager, user, { token, refreshToken, account }))
       } catch (err) {
@@ -95,12 +92,9 @@ export function createSessionRoutes({ webauthnManager }: { webauthnManager: WebA
   app.post('/api/auth/refresh', async (c) => {
     try {
       const { refreshToken } = await c.req.json<{ refreshToken: string }>()
-      const { user, authTime } = await dashboardAuth.consumeRefreshToken(refreshToken)
+      const { user, authTime, sessionId } = await dashboardAuth.consumeRefreshToken(refreshToken)
       const capabilities = dashboardAuth.resolveCapabilities(user.role)
-      const [token, newRefreshToken] = await Promise.all([
-        dashboardAuth.signSessionToken(user, authTime),
-        dashboardAuth.signRefreshToken(user, authTime),
-      ])
+      const { token, refreshToken: newRefreshToken } = await dashboardAuth.signTokens(user, authTime, sessionId)
       setTokenCookies(c, token, newRefreshToken)
       return c.json({ token, refreshToken: newRefreshToken, capabilities })
     } catch (err) {
@@ -110,9 +104,9 @@ export function createSessionRoutes({ webauthnManager }: { webauthnManager: WebA
     }
   })
 
-  // Ends the session of the tab that asks: its session token (bearer) and its refresh token (body).
-  // The tabs of a browser share the cookies, so these are cleared only when they belong to the same
-  // user. A request without tokens signs out the user of the cookies.
+  // Ends the session of the tab that asks, which sends its session token (bearer) and its refresh
+  // token (body). The tabs of a browser share the cookies, so their session ends only when it belongs
+  // to the same user. A request without tokens signs out the user of the cookies.
   app.post('/api/auth/logout', async (c) => {
     const authHeader = c.req.header('authorization')
     const bearer = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : undefined
@@ -126,15 +120,10 @@ export function createSessionRoutes({ webauthnManager }: { webauthnManager: WebA
     const ownCookies = !tabOwner || !cookieOwner || tabOwner === cookieOwner
     if (ownCookies) clearTokenCookies(c)
 
-    const session = bearer ?? (ownCookies ? sessionCookie : undefined)
-    const refreshTokens = new Set([refreshToken, ownCookies ? refreshCookie : undefined])
-    const results = await Promise.allSettled([
-      session && dashboardAuth.endSessionToken(session),
-      ...[...refreshTokens].map(token => token && dashboardAuth.revokeRefreshToken(token)),
-    ])
-    const failed = results.find(r => r.status === 'rejected')
-    if (failed) {
-      console.error('auth: a sign-out cannot end the session in Redis:', failed.reason)
+    try {
+      await dashboardAuth.endSessions([bearer, refreshToken, ...(ownCookies ? [sessionCookie, refreshCookie] : [])])
+    } catch (err) {
+      console.error('auth: a sign-out cannot end the session in Redis:', err)
       return c.json({ status: 'failure', message: 'cannot end the session now, try again' }, 503)
     }
     return c.json({ status: 'ok' })

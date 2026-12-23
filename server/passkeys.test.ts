@@ -135,7 +135,7 @@ describe.skipIf(!hasRedis)('passkeys', () => {
   }
   const count = async (user: AdminUser) => (await manager.listCredentials(user.id)).length
   const stored = (id: string): StoredCredential => ({ id, publicKey: 'k', counter: 0, transports: [], label: 'l', createdAt: 'c', lastUsedAt: 'u' })
-  const fill = async (user: AdminUser, n: number) => { for (let i = 0; i < n; i++) await manager.addCredential(user.id, stored(`c${i}`), true, { authTime: 0 }) }
+  const fill = async (user: AdminUser, n: number) => { for (let i = 0; i < n; i++) await manager.addCredential(user.id, stored(`c${i}`), true, { authTime: 0, sessionId: '' }) }
 
   beforeAll(async () => {
     const socket = join(mkdtempSync(join(tmpdir(), 'passkeys-')), 's')
@@ -250,7 +250,7 @@ describe.skipIf(!hasRedis)('passkeys', () => {
 
   it('verify accepts no challenge of the authenticate route and no registration without a proof', async () => {
     const early = (await options(provider)).body.challenge // from the time with no passkey
-    await manager.addCredential(provider.id, stored('c'), false, { authTime: 0 })
+    await manager.addCredential(provider.id, stored('c'), false, { authTime: 0, sessionId: '' })
     expect((await verify(provider, new Authenticator().create(early))).status).toBe(409)
     const { challenge } = (await send(provider, '/api/webauthn/authenticate/options')).body
     expect((await verify(provider, new Authenticator().create(challenge))).status).toBe(400)
@@ -287,7 +287,7 @@ describe.skipIf(!hasRedis)('passkeys', () => {
   it('a fifth passkey is refused and none is removed', async () => {
     await fill(provider, 3)
     const late = (await options(provider, {}, { age: 0 })).body.challenge
-    const add = (id: string) => manager.addCredential(provider.id, stored(id), true, { authTime: 0 }).then(() => 'added', (e: Error) => e.message)
+    const add = (id: string) => manager.addCredential(provider.id, stored(id), true, { authTime: 0, sessionId: '' }).then(() => 'added', (e: Error) => e.message)
     expect((await Promise.all([add('x'), add('y')])).sort()).toEqual(['added', 'passkey limit reached'])
     for (const res of [await verify(provider, new Authenticator().create(late)), await options(provider, {}, { age: 0 })]) {
       expect([res.status, res.body.message]).toEqual([409, 'You have 4 passkeys, which is the limit. Remove one first.'])
@@ -568,6 +568,36 @@ describe.skipIf(!hasRedis)('passkeys', () => {
       method: 'DELETE', body, duplex: 'half', headers: { authorization, 'Content-Length': String(text.length) },
     } as RequestInit)
     expect([res.status, await count(provider)]).toEqual([401, 1])
+  })
+
+  it('a registration that runs during a sign-out adds none', async () => {
+    const authTime = nowSeconds()
+    const { token, refreshToken } = await dashboardAuth.signTokens(provider, authTime)
+    const post = (path: string, body: object) =>
+      app.request(path, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: JSON.stringify(body) })
+    const { challenge } = await (await post('/api/webauthn/register/options', {})).json() as { challenge: string }
+    const add = manager.addCredential.bind(manager)
+    const spy = vi.spyOn(manager, 'addCredential').mockImplementation(async (...args) => {
+      expect((await post('/api/auth/logout', { refreshToken })).status).toBe(200)
+      return add(...args)
+    })
+    const res = await post('/api/webauthn/register/verify', { response: new Authenticator().create(challenge) })
+    spy.mockRestore()
+    expect([res.status, await count(provider)]).toEqual([401, 0])
+    expect((await post('/api/webauthn/register/options', {})).status).toBe(401)
+  })
+
+  it('a refresh token of an ended session is refused by Redis in the step that uses it up', async () => {
+    const { token, refreshToken } = await dashboardAuth.signTokens(provider, nowSeconds())
+    const active = vi.spyOn(dashboardAuth, 'requireActive').mockImplementationOnce(async () => {
+      await dashboardAuth.endSessions([token])
+      return undefined
+    })
+    await expect(dashboardAuth.consumeRefreshToken(refreshToken)).rejects.toThrow('session revoked')
+    active.mockRestore()
+    const second = await dashboardAuth.signTokens(provider, nowSeconds())
+    const [first, again] = await Promise.allSettled([1, 2].map(() => dashboardAuth.consumeRefreshToken(second.refreshToken)))
+    expect([first.status, again.status].sort()).toEqual(['fulfilled', 'rejected'])
   })
 
   it('a revoke while the body of a request is open stops each change of a factor', async () => {

@@ -34,8 +34,8 @@ redis.call('SET', KEYS[2], ARGV[2], 'EX', ARGV[3])
 return previous`
 
 export const keyRevoked = (username: string) => `mountos:revoked:${username}`
-// Exists for a session token that a sign-out ended, until the token expires.
-const keyEnded = (tokenId: string) => `mountos:ended:${tokenId}`
+// Exists for a session that a sign-out ended, for longer than each token of the session lives.
+export const keyEnded = (sessionId: string) => `mountos:ended:${sessionId}`
 const keyRevokeTag = (username: string) => `mountos:revoke-tag:${username}`
 
 // The last revoke of a user: its time in seconds, and the tag of the caller that made it.
@@ -47,6 +47,14 @@ export const sameRevoke = (a: RevokeMark, b: RevokeMark) => a.time === b.time &&
 // not a number refuses every sign-in.
 export const isRevoked = (time: string | null, authTime: number) =>
   time !== null && !(/^\d+$/.test(time) && authTime > Number(time))
+
+// 128 random bits. Short, because the cookies have little space left.
+const newId = () => Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString('base64url')
+
+// Uses up a refresh token and reads the marks of its session in one step.
+const LUA_CONSUME = `
+local used = redis.call('DEL', KEYS[1])
+return {used, redis.call('MGET', KEYS[2], KEYS[3])}`
 
 // Redis did not store that the sessions of a user have ended, so they can still be valid. The
 // server answers 503.
@@ -87,6 +95,16 @@ function requireEnv(name: string): string {
   const v = process.env[name]
   if (!v) throw new Error(`${name} is not set`)
   return v
+}
+
+// Throws when one of the marks (of keyRevoked and keyEnded) ends a session with this sign-in time.
+function refuseMarks([revoked, ended]: (string | null)[], authTime: number): void {
+  if (isRevoked(revoked, authTime) || ended !== null) throw new SessionRevokedError('session revoked')
+}
+
+function sessionIdOf(payload: jose.JWTPayload): string {
+  if (typeof payload.sid !== 'string' || !payload.sid) throw new Error('token has no session id')
+  return payload.sid
 }
 
 // The time of the sign-in. A token without the claim gives the time of its issue.
@@ -202,18 +220,27 @@ class DashboardAuth {
   // authTime is the time of the sign-in, in seconds. A renewed token keeps it, so a revoke also
   // stops the tokens that a refresh made at the same moment. The claim name is short because the
   // cookie has little space left.
-  async signSessionToken(user: AdminUser, authTime = nowSeconds()): Promise<string> {
-    return signJwt(this.sessionKey, { ...userRoleClaims(user), at: authTime }, {
+  // The session id (sid) is made at the sign-in. A renewed token keeps it, so one mark ends each
+  // token of the session, also one that a refresh makes at the same moment.
+  async signTokens(user: AdminUser, authTime: number, sessionId = newId()): Promise<{ token: string; refreshToken: string }> {
+    const [token, refreshToken] = await Promise.all([
+      this.signSessionToken(user, authTime, sessionId),
+      this.signRefreshToken(user, authTime, sessionId),
+    ])
+    return { token, refreshToken }
+  }
+
+  async signSessionToken(user: AdminUser, authTime = nowSeconds(), sessionId = newId()): Promise<string> {
+    return signJwt(this.sessionKey, { ...userRoleClaims(user), at: authTime, sid: sessionId }, {
       subject: user.id,
       audience: AUD_SESSION,
       ttlSeconds: this.config.sessionTTL,
-      jti: crypto.randomUUID(),
     })
   }
 
-  async signRefreshToken(user: AdminUser, authTime = nowSeconds()): Promise<string> {
-    const jti = crypto.randomUUID()
-    const token = await signJwt(this.sessionKey, { ...userRoleClaims(user), at: authTime }, {
+  async signRefreshToken(user: AdminUser, authTime = nowSeconds(), sessionId = newId()): Promise<string> {
+    const jti = newId()
+    const token = await signJwt(this.sessionKey, { ...userRoleClaims(user), at: authTime, sid: sessionId }, {
       subject: user.id,
       audience: AUD_REFRESH,
       ttlSeconds: this.config.refreshTTL,
@@ -233,27 +260,36 @@ class DashboardAuth {
     return (await this.readSessionToken(token)).user
   }
 
-  async readSessionToken(token: string): Promise<{ user: AdminUser; authTime: number; tokenId?: string }> {
+  async readSessionToken(token: string): Promise<{ user: AdminUser; authTime: number; sessionId: string }> {
     const payload = await verifyJwt(token, this.sessionPub, { audience: AUD_SESSION })
     const authTime = authTimeOf(payload)
-    await this.refuseRevoked(payload.username as string | undefined, authTime, payload.jti)
-    return { user: adminUserFromPayload(payload), authTime, tokenId: payload.jti }
+    const sessionId = sessionIdOf(payload)
+    await this.refuseRevoked(payload.username as string | undefined, authTime, sessionId)
+    return { user: adminUserFromPayload(payload), authTime, sessionId }
   }
 
   // A refresh token works once. It is used up only after the checks pass, so the caller can send
   // it again after a UserLookupError.
-  async consumeRefreshToken(token: string): Promise<{ user: AdminUser; account?: Account; authTime: number }> {
+  async consumeRefreshToken(token: string): Promise<{ user: AdminUser; account?: Account; authTime: number; sessionId: string }> {
     const payload = await verifyJwt(token, this.sessionPub, { audience: AUD_REFRESH })
     const authTime = authTimeOf(payload)
-    await this.refuseRevoked(payload.username as string | undefined, authTime)
+    const sessionId = sessionIdOf(payload)
+    await this.refuseRevoked(payload.username as string | undefined, authTime, sessionId)
     const key = `mountos:refresh:${payload.jti}`
     if (!payload.jti || !await this.redis.exists(key)) throw new Error('refresh token already consumed')
     const user = adminUserFromPayload(payload)
     const account = await this.requireActive(user)
-    // Of two requests with the same token, one deletes the key and the other one fails here.
-    if (!await this.redis.del(key)) throw new Error('refresh token already consumed')
+    // Of two requests with the same token, one deletes the key and the other one fails here. A
+    // sign-out or a revoke can come after the first check, so the marks are read again.
+    const [used, marks] = await this.redis.eval(
+      LUA_CONSUME, 3, key, keyRevoked(user.username ?? ''), keyEnded(sessionId),
+    ).catch((err: unknown) => {
+      throw new UserLookupError('use of the refresh token failed', { cause: err })
+    }) as [number, (string | null)[]]
+    refuseMarks(marks, authTime)
+    if (!used) throw new Error('refresh token already consumed')
     if (user.username) await this.redis.srem(`mountos:user-refresh:${user.username}`, payload.jti)
-    return { user, account, authTime }
+    return { user, account, authTime, sessionId }
   }
 
   // Checks that the appserv user of a session is active, and for an account user also the
@@ -376,19 +412,36 @@ class DashboardAuth {
     }
   }
 
-  // Ends one session token. Other sessions of the user continue. A token that is not valid needs no mark.
-  async endSessionToken(token: string): Promise<void> {
-    const payload = await verifyJwt(token, this.sessionPub, { audience: AUD_SESSION }).catch(() => null)
-    if (!payload?.jti || !payload.exp) return
-    await this.redis.set(keyEnded(payload.jti), '1', 'EX', payload.exp - nowSeconds() + REVOKE_MARGIN)
+  // Ends the session of each token. Other sessions of the user continue. A session outlives its
+  // session token, so an expired token still ends it. A token that is not genuine does nothing.
+  async endSessions(tokens: (string | undefined)[]): Promise<void> {
+    const pipeline = this.redis.pipeline()
+    for (const token of tokens) {
+      const payload = token && await this.readGenuine(token)
+      if (!payload) continue
+      pipeline.set(keyEnded(sessionIdOf(payload)), '1', 'EX', this.markTTL)
+      if (payload.aud !== AUD_REFRESH) continue
+      pipeline.del(`mountos:refresh:${payload.jti}`)
+      if (payload.username) pipeline.srem(`mountos:user-refresh:${payload.username as string}`, payload.jti!)
+    }
+    // exec resolves also when a command failed.
+    const failed = (await pipeline.exec())?.find(([err]) => err)
+    if (failed) throw failed[0]
   }
 
-  async revokeRefreshToken(token: string): Promise<void> {
-    const payload = await verifyJwt(token, this.sessionPub, { audience: AUD_REFRESH }).catch(() => null)
-    if (!payload?.jti) return
-    await this.redis.del(`mountos:refresh:${payload.jti}`)
-    if (payload.username) await this.redis.srem(`mountos:user-refresh:${payload.username as string}`, payload.jti)
+  private async readGenuine(token: string): Promise<jose.JWTPayload | null> {
+    for (const audience of [AUD_SESSION, AUD_REFRESH]) {
+      try {
+        const payload = await verifyJwt(token, this.sessionPub, { audience, clockToleranceSeconds: this.markTTL })
+        sessionIdOf(payload)
+        return payload
+      } catch { /* not a genuine token of this kind */ }
+    }
+    return null
   }
+
+  // A mark must live longer than each token that it refuses.
+  private get markTTL() { return Math.max(this.config.sessionTTL, this.config.refreshTTL) + REVOKE_MARGIN }
 
   // Ends all sessions of a user, or throws SessionRevokeError. The mark comes first, because it
   // alone refuses every session and refresh token. previous is the mark that this one replaced.
@@ -397,7 +450,7 @@ class DashboardAuth {
       const mark = { time: String(nowSeconds()), tag }
       const [time, previousTag] = await this.redis.eval(
         LUA_REVOKE, 2, keyRevoked(username), keyRevokeTag(username), mark.time, tag,
-        Math.max(this.config.sessionTTL, this.config.refreshTTL) + REVOKE_MARGIN,
+        this.markTTL,
       ) as (string | null)[]
 
       const setKey = `mountos:user-refresh:${username}`
@@ -426,17 +479,14 @@ class DashboardAuth {
   }
 
   // Refuses a sign-in that is not later than the last revoke. A later sign-in passes, so a
-  // password reset or a 2FA rotation does not lock the user out. Also refuses the session token with
-  // this id after its sign-out. One command reads the two marks, because this runs on each request.
-  async refuseRevoked(username: string | undefined, authTime: number, tokenId?: string): Promise<void> {
-    const keys = [...(username ? [keyRevoked(username)] : []), ...(tokenId ? [keyEnded(tokenId)] : [])]
-    if (keys.length === 0) return
-    const marks = await this.redis.mget(keys).catch((err: unknown) => {
+  // password reset or a 2FA rotation does not lock the user out. Also refuses the session with this
+  // id after its sign-out. One command reads the two marks, because this runs on each request.
+  async refuseRevoked(username: string | undefined, authTime: number, sessionId?: string): Promise<void> {
+    if (!username && !sessionId) return
+    const marks = await this.redis.mget(keyRevoked(username ?? ''), keyEnded(sessionId ?? '')).catch((err: unknown) => {
       throw new UserLookupError('revocation lookup failed', { cause: err })
     })
-    const revoked = !!username && isRevoked(marks[0], authTime)
-    const ended = !!tokenId && marks[marks.length - 1] !== null
-    if (revoked || ended) throw new SessionRevokedError('session revoked')
+    refuseMarks(marks, authTime)
   }
 
   async revokeMark(username: string): Promise<RevokeMark> {
