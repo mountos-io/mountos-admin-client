@@ -42,7 +42,8 @@
     formatClientType,
     formatSessionStatus,
     formatDuration,
-    formatRelative
+    formatRelative,
+    optionalNumber
   } from '#lib/core/utils/format.js';
 
   import {
@@ -598,10 +599,10 @@
       await store.editVolume(id, {
         description: editDesc.trim() || undefined,
         retention: {
-          dataDays: editRetention ? Number(editRetention) : undefined,
-          forkGraceDays: editForkGrace ? Number(editForkGrace) : undefined,
-          eventLogDays: editEventLog ? Number(editEventLog) : undefined,
-          graceDays: isAdmin && editGrace ? Number(editGrace) : undefined,
+          dataDays: optionalNumber(editRetention),
+          forkGraceDays: optionalNumber(editForkGrace),
+          eventLogDays: optionalNumber(editEventLog),
+          graceDays: isAdmin ? optionalNumber(editGrace) : undefined,
         },
         versioning: {
           contentWindowSeconds: editContentWindow ? Number(editContentWindow) : undefined,
@@ -1261,7 +1262,7 @@
                 <FieldLabel for="edit-retention" tooltip={"Number of days back snapshot traversal can reach.\n\nBeyond this window, snapshot mounts may show inconsistent data due to cleaned-up data. An active fork pinning older data may force retention beyond the configured window."} class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">
                   Day Retention Window (days)
                 </FieldLabel>
-                <Input id="edit-retention" type="number" class="w-[120px]" bind:value={editRetention} placeholder="30" min="0" max="366" />
+                <Input id="edit-retention" type="number" class="w-[120px]" bind:value={editRetention} placeholder="30" min="1" max="366" />
                 </div>
                 {#if !auth.isUserRole}
                   <div class="space-y-1.5">
@@ -1275,7 +1276,7 @@
                 <FieldLabel for="edit-fork-grace" tooltip="After a named fork is deactivated, the window to restore it before its data is permanently cleaned up." class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">
                   Fork Grace Period (days)
                 </FieldLabel>
-                <Input id="edit-fork-grace" type="number" class="w-[120px]" bind:value={editForkGrace} placeholder="1" min="0" max="30" />
+                <Input id="edit-fork-grace" type="number" class="w-[120px]" bind:value={editForkGrace} placeholder="1" min="1" max="30" />
                 </div>
                 <div class="space-y-1.5">
                 <FieldLabel for="edit-event-log" tooltip="How many days of file/folder change events are kept for this volume. 0 disables change-event logging (saves resources)." class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">

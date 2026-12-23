@@ -31,7 +31,7 @@
   import { showSuccessToast, showErrorToast, handleApiError } from '#lib/core/utils/toast.js';
   import { copyText } from '#lib/core/utils/clipboard.js';
   import { HUB_REGION_NAME } from '#lib/core/constants.js';
-  import { gbToBytes } from '#lib/core/utils/format.js';
+  import { gbToBytes, optionalNumber } from '#lib/core/utils/format.js';
   import { VOLUME_TYPE_OPTIONS, isVmDiskVolume } from '#lib/core/utils/volume-type.js';
   import { BLOCK_SIZES, VM_DISK_RECOMMENDED_BLOCK_SIZE } from '#lib/core/utils/options.js';
   import Copy from '@lucide/svelte/icons/copy';
@@ -186,10 +186,10 @@
         // A VM disk volume has no file metadata, so it takes the server default.
         strictSnapshot: isVmDiskVolume(volumeType) ? undefined : strictSnapshot,
         retention: {
-          dataDays: retentionPeriod ? Number(retentionPeriod) : undefined,
-          forkGraceDays: forkGracePeriod ? Number(forkGracePeriod) : undefined,
-          eventLogDays: eventLogRetentionPeriod ? Number(eventLogRetentionPeriod) : undefined,
-          graceDays: !auth.isUserRole && gracePeriod ? Number(gracePeriod) : undefined,
+          dataDays: optionalNumber(retentionPeriod),
+          forkGraceDays: optionalNumber(forkGracePeriod),
+          eventLogDays: optionalNumber(eventLogRetentionPeriod),
+          graceDays: auth.isUserRole ? undefined : optionalNumber(gracePeriod),
         },
         quotaLimit: !auth.isUserRole && quotaLimit ? gbToBytes(Number(quotaLimit)) : undefined,
       })
@@ -333,7 +333,7 @@
                 <FieldLabel for="retentionPeriod" tooltip={"Number of days back snapshot traversal can reach.\n\nBeyond this window, snapshot mounts may show inconsistent data due to cleaned-up data. An active fork pinning older data may force retention beyond the configured window."}>
                   Day Retention Window (days)
                 </FieldLabel>
-                <Input id="retentionPeriod" type="number" class="w-[120px]" bind:value={retentionPeriod} placeholder="30" min="0" max="366" aria-describedby="retentionPeriod-hint" />
+                <Input id="retentionPeriod" type="number" class="w-[120px]" bind:value={retentionPeriod} placeholder="30" min="1" max="366" aria-describedby="retentionPeriod-hint" />
                 <p id="retentionPeriod-hint" class="sr-only">Number of days back snapshot traversal can reach</p>
               </div>
               {#if !auth.isUserRole}
@@ -349,7 +349,7 @@
                 <FieldLabel for="forkGracePeriod" tooltip="After a named fork is deactivated, the window to restore it before its data is permanently cleaned up.">
                   Fork Grace Period (days)
                 </FieldLabel>
-                <Input id="forkGracePeriod" type="number" class="w-[120px]" bind:value={forkGracePeriod} placeholder="1" min="0" max="30" aria-describedby="forkGracePeriod-hint" />
+                <Input id="forkGracePeriod" type="number" class="w-[120px]" bind:value={forkGracePeriod} placeholder="1" min="1" max="30" aria-describedby="forkGracePeriod-hint" />
                 <p id="forkGracePeriod-hint" class="sr-only">After a named fork is deactivated, the window to restore it before its data is permanently cleaned up</p>
               </div>
               <div class="space-y-2">

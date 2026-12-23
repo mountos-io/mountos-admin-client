@@ -151,6 +151,12 @@ export function bytesToGb(bytes: number): number {
   return parseFloat((bytes / GB).toFixed(2))
 }
 
+// The value of a number field, or undefined for an empty one. A bound number input holds
+// a number, or null when it is empty, so a truth test takes 0 as empty.
+export function optionalNumber(value: string | number | null | undefined): number | undefined {
+  return value === '' || value == null ? undefined : Number(value)
+}
+
 export function quotaPercent(used: number, limit: number): number {
   if (limit === 0) return 0
   return Math.min(100, Math.round((used / limit) * 100))
