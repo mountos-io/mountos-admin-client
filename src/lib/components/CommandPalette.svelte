@@ -4,6 +4,7 @@
   import { useAccounts } from '#lib/core/stores/accounts.svelte.js'
   import { useAuth } from '#lib/core/stores/auth.svelte.js'
   import { usePreferences } from '#lib/stores/preferences.svelte.js'
+  import { useStepUp } from '#lib/core/stores/stepup.svelte.js'
   import { useSettingsModal } from '#lib/stores/settings-modal.svelte.js'
   import { providerSettingsTabs } from '#provider/config/settings.js'
   import * as Command from '#lib/components/ui/command/index.js'
@@ -30,6 +31,7 @@
   const auth = useAuth()
   const prefs = usePreferences()
   const settingsModal = useSettingsModal()
+  const stepUp = useStepUp()
   const mac = isMacPlatform()
   const modSymbol = mac ? '⌘' : 'Ctrl+'
   const navModSymbol = mac ? '⌘⇧' : 'Ctrl+Shift+'
@@ -55,8 +57,8 @@
   }
 
   function nav(href: string) {
-    // Settings stays open below the palette, and hides the page that opens.
-    run(() => { settingsModal.close(); return goto(href) })
+    // Settings and step-up stay open below the palette, and hide the page that opens.
+    run(() => { stepUp.cancel(); settingsModal.close(); return goto(href) })
   }
 </script>
 

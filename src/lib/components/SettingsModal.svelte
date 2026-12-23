@@ -345,6 +345,7 @@
   }
 
   const revokeDialog = useConfirmDialog()
+  $effect(() => { if (!modal.open) revokeDialog.open = false })
 
   function confirmRevokeSessions() {
     const email = switchEmail.trim()
@@ -610,7 +611,7 @@
         id="settings-panel-{modal.tab}"
         aria-labelledby="settings-tab-{modal.tab}"
         tabindex={0}
-        class="flex-1 min-w-0 min-h-0 p-4 sm:p-6 overflow-y-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring **:data-[slot=button]:h-auto **:data-[slot=button]:min-h-8 **:data-[slot=button]:max-w-full **:data-[slot=button]:py-1 **:data-[slot=button]:whitespace-normal"
+        class="flex-1 min-w-0 min-h-0 p-4 sm:p-6 overflow-y-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring **:data-[slot=button]:h-auto [&_.h-8[data-slot=button]]:min-h-8 [&_.h-9[data-slot=button]]:min-h-9 **:data-[slot=button]:max-w-full **:data-[slot=button]:py-0.5 **:data-[slot=button]:whitespace-normal"
       >
         {#if modal.tab === 'appearance'}
           <div class="space-y-6">
