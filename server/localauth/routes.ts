@@ -1,7 +1,8 @@
+import { randomUUID } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { Hono, type Context, type MiddlewareHandler } from 'hono'
 import type { WebAuthnManager } from '../webauthn'
-import { dashboardAuth, nowSeconds } from '../auth'
+import { dashboardAuth, isRevoked, nowSeconds, revokeTag, SessionRevokedError } from '../auth'
 import { ROLE, isAdmin, type AdminUser } from '../types'
 import { issueSession } from '../session'
 import { sessionAuth } from '../middleware'
@@ -31,8 +32,12 @@ const keyMfa = (challengeId: string) => `mountos:localauth:mfa:${challengeId}`
 const keySetup = (setupToken: string) => `mountos:localauth:setup:${setupToken}`
 const keyEnroll = (userId: string) => `mountos:localauth:enroll:${userId}`
 
-const revokePortalSessions = (user: PortalUser) =>
-  Promise.all(portalSessionKeys(user).map((k) => dashboardAuth.revokeUserSessions(k)))
+// Returns the mark that this revoke replaced for the present session name of the user.
+async function revokePortalSessions(user: PortalUser, tag?: string): Promise<string | null> {
+  const names = portalSessionKeys(user)
+  const revokes = await Promise.all(names.map((name) => dashboardAuth.revokeUserSessions(name, tag)))
+  return revokes[names.indexOf(portalUsername(user))].previousMark
+}
 
 // Makes a change that must end all sessions of the user. The first revoke stops the change when
 // Redis cannot store it. The second one ends a sign-in that used the old data during the change.
@@ -47,19 +52,21 @@ async function changeAndRevoke<T>(user: PortalUser, change: () => Promise<T>): P
 const within = <T>(ms: number, work: Promise<T>): Promise<T> =>
   Promise.race([work, sleep(ms, undefined, { ref: false }).then(() => { throw new Error(`no answer in ${ms} ms`) })])
 
-// Ends the sessions of a sign-in that used the old authenticator during a rotation. Returns false
-// when Redis cannot store it, because the caller must still answer with the new backup codes.
-async function revokeAfterRotation(user: PortalUser): Promise<boolean> {
+// Ends the sessions of a sign-in that used the old authenticator during a rotation. It does not
+// throw, because the caller must still answer with the new backup codes. ended is false when Redis
+// cannot store it. alone is true when the first attempt passed and no other revoke came after the
+// one with the same tag. The result of a failed attempt is not known, and it can still run later.
+async function revokeAfterRotation(user: PortalUser, tag: string): Promise<{ ended: boolean; alone: boolean }> {
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
-      await within(2000, revokePortalSessions(user))
-      return true
+      const previousMark = await within(2000, revokePortalSessions(user, tag))
+      return { ended: true, alone: attempt === 1 && revokeTag(previousMark) === tag }
     } catch (err) {
       console.error(`localauth: cannot end the sessions of user ${user.id} after a 2FA rotation, attempt ${attempt}:`, err)
       await sleep(200)
     }
   }
-  return false
+  return { ended: false, alone: false }
 }
 
 const CODE_REFUSED = 'The code is not correct or was already used.'
@@ -143,6 +150,20 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
   }
 
   const verifyFactor = (use: CodeUse, user: PortalUser, code: unknown) => verifyCurrentFactor(use, store, cfg, user, code)
+
+  // Gives the caller a new session after its own revoke with this tag. user is the row from before
+  // the revoke. Another revoke or a change of the account since then gives no session. The time of
+  // the session is taken before the checks, so a revoke that comes after them refuses it.
+  async function issueAfterRevoke(c: Context, user: PortalUser, tag: string): Promise<object> {
+    // A revoke refuses each sign-in of its own second, so the session starts in the next one. In
+    // the extra 100 ms, a revoke that took its time in the last second gets to Redis.
+    await sleep(1100 - Date.now() % 1000)
+    const authTime = nowSeconds()
+    if (revokeTag(await dashboardAuth.revokeMark(portalUsername(user))) !== tag) return {}
+    const now = await store.findById(user.id)
+    if (now?.status !== PORTAL_STATUS.active || now.role !== user.role || now.passwordHash !== user.passwordHash) return {}
+    return issueSession(c, webauthnManager, portalUserToAdmin(now), authTime)
+  }
 
   const requireSession = sessionAuth({ cookie: true })
   // For the routes that give or change access.
@@ -367,17 +388,20 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
     // A failure after the enrollment must not lose the backup codes, which
     // show only once.
     const rotation = !!user.totpEnabledAt
-    if (rotation) await revokePortalSessions(user)
+    const tag = randomUUID()
+    // A revoke by another person after the session check of this request ends the rotation too.
+    if (rotation && isRevoked(await revokePortalSessions(user, tag), c.get('mountosAuthTime'))) {
+      throw new SessionRevokedError('session revoked')
+    }
     await redis.del(keyEnroll(caller.id))
     const backupCodes = await finishTotpEnrollment(user, pending.secretBase32)
     if (!rotation) return c.json({ status: 'ok', backupCodes })
 
-    const ended = await revokeAfterRotation(user)
+    const { ended, alone } = await revokeAfterRotation(user, tag)
     const warning = ended ? undefined : 'Other sessions of your account may still be open. Reset your password to end them.'
-    // The caller gets a new session. A revoke refuses each sign-in of its own second, so the new
-    // one starts in the next second.
-    await sleep(1000 - Date.now() % 1000)
-    const session = await within(5000, issueSession(c, webauthnManager, portalUserToAdmin(user), nowSeconds())).catch((err: unknown) => {
+    if (!alone) return c.json({ status: 'ok', backupCodes, warning })
+
+    const session = await within(5000, issueAfterRevoke(c, user, tag)).catch((err: unknown) => {
       console.error(`localauth: no new session for user ${user.id} after a 2FA rotation:`, err)
       return {}
     })

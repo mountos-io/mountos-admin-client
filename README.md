@@ -45,7 +45,7 @@ Provider ──[ephemeral JWT 30-60s]──► Dashboard ──[session JWT 24h]
 | `DASHBOARD_VERIFICATION_KEY` | ML-DSA-44 public key (standard base64 of 1312 raw bytes, 1752 characters) for verifying session/refresh tokens | Derive the public key from the signing key seed with an ML-DSA-44 library. Store in vault. |
 | `MOUNTOS_APPSERV_URL` | Appserv base URL for API proxying and SDK calls | Deployment-specific (e.g., `https://appserv.example.com`) |
 | `MOUNTOS_SDK_SIGNING_KEY` | ML-DSA-44 private key text (`mldsa44:` followed by the standard base64 of the 32-byte seed) the admin server signs its appserv-bound service JWT with. Any other key text stops startup with an error. | Register the public half with appserv. Store in vault. |
-| `REDIS_URL` | Redis connection string for session/refresh token storage | Deployment-specific (e.g., `redis://localhost:6379`) |
+| `REDIS_URL` | Redis connection string for session/refresh token storage. Redis 6.2 or later | Deployment-specific (e.g., `redis://localhost:6379`) |
 | `DASHBOARD_USER_HMAC_KEY` | HMAC secret for signing the `X-MountOS-Dashboard-User` header sent to appserv | Must match appserv's own `DASHBOARD_USER_HMAC_KEY`. Store in vault. |
 
 All 7 are required; the server exits on startup if any are missing (`DASHBOARD_USER_HMAC_KEY` is checked separately, at proxy module load).

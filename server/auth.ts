@@ -25,6 +25,15 @@ export const nowSeconds = () => Math.floor(Date.now() / 1000)
 // The sessions of the user were revoked after the sign-in that made this token.
 export class SessionRevokedError extends Error {}
 
+const keyRevoked = (username: string) => `mountos:revoked:${username}`
+
+// True when the sign-in at authTime is not later than the revoke mark. A mark that has no time
+// refuses every sign-in.
+export const isRevoked = (mark: string | null, authTime: number) =>
+  mark !== null && !(authTime > Number.parseInt(mark, 10))
+
+export const revokeTag = (mark: string | null) => mark?.split(':')[1]
+
 // Redis did not store that the sessions of a user have ended, so they can still be valid. The
 // server answers 503.
 export class SessionRevokeError extends Error {}
@@ -350,10 +359,14 @@ class DashboardAuth {
   }
 
   // Ends all sessions of a user, or throws SessionRevokeError. The mark comes first, because it
-  // alone refuses every session and refresh token.
-  async revokeUserSessions(username: string): Promise<number> {
+  // alone refuses every session and refresh token. It holds the time and the tag of the caller.
+  // previousMark is the mark that this one replaced.
+  async revokeUserSessions(username: string, tag = ''): Promise<{ refreshTokens: number; previousMark: string | null }> {
     try {
-      await this.redis.set(`mountos:revoked:${username}`, String(nowSeconds()), 'EX', Math.max(this.config.sessionTTL, this.config.refreshTTL) + REVOKE_MARGIN)
+      const previousMark = await this.redis.set(
+        keyRevoked(username), `${nowSeconds()}:${tag}`,
+        'EX', Math.max(this.config.sessionTTL, this.config.refreshTTL) + REVOKE_MARGIN, 'GET',
+      )
 
       const setKey = `mountos:user-refresh:${username}`
       const jtis = await this.redis.smembers(setKey)
@@ -363,7 +376,7 @@ class DashboardAuth {
       // exec resolves also when a command failed.
       const failed = (await pipeline.exec())?.find(([err]) => err)
       if (failed) throw failed[0]
-      return jtis.length
+      return { refreshTokens: jtis.length, previousMark }
     } catch (err) {
       throw new SessionRevokeError('session revoke failed', { cause: err })
     }
@@ -373,11 +386,13 @@ class DashboardAuth {
   // password reset or a 2FA rotation does not lock the user out.
   async refuseRevoked(username: string | undefined, authTime: number): Promise<void> {
     if (!username) return
-    const revokedAt = await this.redis.get(`mountos:revoked:${username}`).catch((err: unknown) => {
+    if (isRevoked(await this.revokeMark(username), authTime)) throw new SessionRevokedError('session revoked')
+  }
+
+  async revokeMark(username: string): Promise<string | null> {
+    return this.redis.get(keyRevoked(username)).catch((err: unknown) => {
       throw new UserLookupError('revocation lookup failed', { cause: err })
     })
-    if (revokedAt === null) return
-    if (authTime <= Number(revokedAt)) throw new SessionRevokedError('session revoked')
   }
 }
 

@@ -334,7 +334,7 @@ describe.skipIf(!hasRedis)('passkeys', () => {
       ]
       const res = await local('totp/enroll/verify', { code })
       spies.forEach(s => s.mockRestore())
-      expect([res.status, res.body.backupCodes?.length, typeof res.body.token]).toEqual([200, 10, 'string'])
+      expect([res.status, res.body.backupCodes?.length, res.body.token]).toEqual([200, 10, undefined])
       expect(res.body.warning).toContain('may still be open')
       expect((await options(portal)).status).toBe(401)
     })
@@ -354,6 +354,32 @@ describe.skipIf(!hasRedis)('passkeys', () => {
       expect([res.status, res.body.backupCodes.length, res.body.warning]).toEqual([200, 10, undefined])
       expect([await status(old), await status(res.body.token)]).toEqual([401, 200])
       expect(transaction).toEqual(['BEGIN', 'UPDATE portal_users SET', 'DELETE FROM portal_backup_codes', 'INSERT INTO portal_backup_codes', 'COMMIT'])
+    })
+
+    // The rotation makes four revokes: two session names before the change and two after it.
+    const revokeCaller = (revoke: (name: string) => Promise<unknown>) => revoke(portal.username!)
+    it.each<[string, number, number, (revoke: (name: string) => Promise<unknown>) => unknown]>([
+      ['a revoke by another person before its first revoke', 0, 401, revokeCaller],
+      ['a revoke by another person before the change', 2, 200, revokeCaller],
+      ['a revoke by another person after its last revoke', 4, 200, revokeCaller],
+      ['a deactivation', 4, 200, () => { portalRow!.status = 'disabled' }],
+      ['a role change', 4, 200, () => { portalRow!.role = ROLE.l2admin }],
+      ['a password change', 4, 200, () => { portalRow!.password_hash = 'other' }],
+    ])('%s leaves the caller of a rotation without a session', async (_, moment, status, act) => {
+      const { secretBase32 } = (await local('totp/enroll/start', { currentCode: 'BACKUP' })).body
+      const revoke = dashboardAuth.revokeUserSessions.bind(dashboardAuth)
+      const other = async () => act(revoke)
+      let done = 0
+      let first: Promise<unknown> | undefined
+      const spy = vi.spyOn(dashboardAuth, 'revokeUserSessions').mockImplementation(async (name, tag) => {
+        if (moment === 0) await (first ??= other())
+        const result = await revoke(name, tag)
+        if (++done === moment) await other()
+        return result
+      })
+      const res = await local('totp/enroll/verify', { code: totp(secretBase32) })
+      spy.mockRestore()
+      expect([res.status, res.body.token, res.body.backupCodes?.length, writes.length]).toEqual(status === 200 ? [200, undefined, 10, 1] : [401, undefined, undefined, 0])
     })
 
     it('a correct backup code is accepted when the removal of its try fails', async () => {

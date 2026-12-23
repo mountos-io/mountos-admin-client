@@ -167,7 +167,7 @@ export function createRevokeRoute(webauthnManager: WebAuthnManager, localLogin =
       names.push(username!, ...portalUsers.flatMap(portalSessionKeys))
     }
     const counts = await Promise.all(names.map((name) => dashboardAuth.revokeUserSessions(name)))
-    return c.json({ status: 'success', revokedRefreshTokens: counts.reduce((a, b) => a + b, 0) })
+    return c.json({ status: 'success', revokedRefreshTokens: counts.reduce((sum, r) => sum + r.refreshTokens, 0) })
   })
   return app
 }
