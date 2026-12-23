@@ -2,6 +2,22 @@ import type { MiddlewareHandler, Context } from 'hono'
 import type Redis from 'ioredis'
 import type { RateLimitRule } from './types'
 import { rateLimitHitsTotal } from './metrics'
+import { NO_REDIS_ANSWER } from './redis'
+
+// The strict paths check a password, a code, a passkey, a one-time link or a provider token. With
+// no count, a caller could try without a limit.
+export const RATE_LIMIT_RULES: RateLimitRule[] = [
+  { prefix: '/api/me', limit: 100, window: 1 },
+  { prefix: '/api/auth/exchange', limit: 30, window: 60, strict: true },
+  { prefix: '/api/auth/refresh', limit: 20, window: 60 },
+  { prefix: '/api/webauthn', limit: 15, window: 60, strict: true },
+  { prefix: '/api/auth/local/login', limit: 10, window: 60, strict: true },
+  { prefix: '/api/auth/local/mfa', limit: 10, window: 60, strict: true },
+  { prefix: '/api/auth/local/password', limit: 5, window: 60, strict: true },
+  { prefix: '/api/auth/local/invite', limit: 20, window: 60, strict: true },
+  { prefix: '/api/auth/local/totp', limit: 10, window: 60, strict: true },
+  { prefix: '/api/auth/local/config', limit: 100, window: 60 },
+]
 
 export interface RateLimitConfig {
   rules: RateLimitRule[]
@@ -62,8 +78,12 @@ export function createRateLimiter(redis: Redis, config: RateLimitConfig): Middle
       [allowed, count, limit] = await redis.eval(
         LUA_SLIDE, 1, key, now, rule.window * 1000, rule.limit, uid,
       ) as [number, number, number]
-    } catch {
-      return next()
+    } catch (err) {
+      // Each rule of the path counts here, so a provider rule does not make a path less strict.
+      const strict = c.req.method !== 'GET' && rules.some(r => r.strict && c.req.path.startsWith(r.prefix))
+      if (!strict) return next()
+      console.error(`ratelimit: cannot count ${c.req.method} ${c.req.path}, request refused:`, err)
+      return c.json({ status: 'failure', message: NO_REDIS_ANSWER }, 503)
     }
 
     c.header('X-RateLimit-Limit', String(limit))

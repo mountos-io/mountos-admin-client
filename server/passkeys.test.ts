@@ -17,6 +17,7 @@ import { handleError } from './errors'
 import { auth } from './middleware'
 import { createPasskeyRoutes } from './passkeyroutes'
 import { createRevokeRoute, createSessionRoutes } from './sessionroutes'
+import { createRateLimiter, RATE_LIMIT_RULES } from './ratelimit'
 import { createStepUpMiddleware } from './stepup'
 import { WebAuthnManager } from './webauthn'
 import { createLocalAuthRoutes } from './localauth/routes'
@@ -573,6 +574,33 @@ describe.skipIf(!hasRedis)('passkeys', () => {
     for (const [name, { method, path }] of routes) {
       expect([name, ...await held(root, path, {}, { method })]).toEqual([name, ...refused])
     }
+  })
+
+  it('without a count, each check of a secret is refused before it starts, and the other paths work', async () => {
+    const find = vi.spyOn(PortalStore.prototype, 'findByEmail')
+    const limited = new Hono()
+    limited.use(createRateLimiter({ eval: async () => { throw new Error('Command timed out') } } as never, {
+      rules: RATE_LIMIT_RULES,
+      providerRules: [{ prefix: '/api/auth/local/login', limit: 99, window: 1 }],
+    }))
+    limited.route('/', app)
+    const ask = async (path: string, body?: object) => {
+      const res = await limited.request(path, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      return [res.status, await res.text()]
+    }
+    const answer = [503, JSON.stringify({ status: 'failure', message: 'the session store does not answer, try again' })]
+    const paths = app.routes.filter(r => r.method === 'POST' && /^\/api\/(webauthn|auth\/(exchange|local\/(?!admin)))/.test(r.path)).map(r => r.path)
+    expect(paths.length).toBeGreaterThan(15)
+    for (const path of paths) expect([path, ...await ask(path, {})]).toEqual([path, ...answer])
+    for (const email of ['e@example.com', 'unknown@example.com']) {
+      expect(await ask('/api/auth/local/login', { email, password: 'pw' })).toEqual(answer)
+      expect(await ask('/api/auth/local/password/forgot', { email })).toEqual(answer)
+    }
+    expect(find).not.toHaveBeenCalled()
+    find.mockRestore()
+    expect((await ask('/api/auth/local/config'))[0]).toBe(200)
+    expect((await ask('/api/me'))[0]).toBe(401)
+    expect((await ask('/api/auth/logout', {}))[0]).not.toBe(503)
   })
 
   it('a sign-out while the body of a request is open stops the request', async () => {

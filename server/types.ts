@@ -66,6 +66,8 @@ export interface RateLimitRule {
   prefix: string
   limit: number
   window: number
+  /** Refuses a request that is not a GET when the limiter cannot count it. */
+  strict?: boolean
 }
 
 export interface ThrottleConfig {

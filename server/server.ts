@@ -21,7 +21,7 @@ import { WebAuthnManager } from './webauthn'
 import { createPasskeyRoutes } from './passkeyroutes'
 import { createStepUpMiddleware } from './stepup'
 import { getReleases } from './releases'
-import { createRateLimiter } from './ratelimit'
+import { createRateLimiter, RATE_LIMIT_RULES } from './ratelimit'
 import { createThrottle } from './throttle'
 import { registry, metricsMiddleware } from './metrics'
 import { createRevokeRoute, createSessionRoutes } from './sessionroutes'
@@ -122,18 +122,7 @@ app.use('/api/*', async (c, next) => {
 })
 
 const rateLimiter = createRateLimiter(dashboardAuth.redisClient, {
-  rules: [
-    { prefix: '/api/me', limit: 100, window: 1 },
-    { prefix: '/api/auth/exchange', limit: 30, window: 60 },
-    { prefix: '/api/auth/refresh', limit: 20, window: 60 },
-    { prefix: '/api/webauthn', limit: 15, window: 60 },
-    { prefix: '/api/auth/local/login', limit: 10, window: 60 },
-    { prefix: '/api/auth/local/mfa', limit: 10, window: 60 },
-    { prefix: '/api/auth/local/password', limit: 5, window: 60 },
-    { prefix: '/api/auth/local/invite', limit: 20, window: 60 },
-    { prefix: '/api/auth/local/totp', limit: 10, window: 60 },
-    { prefix: '/api/auth/local/config', limit: 100, window: 60 },
-  ],
+  rules: RATE_LIMIT_RULES,
   providerRules: providerRateLimitRules,
 })
 app.use('/api/*', rateLimiter)
