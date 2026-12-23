@@ -110,20 +110,29 @@ export function createSessionRoutes({ webauthnManager }: { webauthnManager: WebA
   return app
 }
 
-// Ends all sessions of one appserv user. It runs after the auth and step-up middleware. A portal
-// user has its own session names, so userId finds the portal records of the appserv user.
+// Ends all sessions of one appserv user, or of the portal user with the given email. It runs after
+// the auth and step-up middleware. A portal user has its own session names, so userId finds the
+// portal records of the appserv user. A portal admin has no appserv user, so only its email finds it.
 export function createRevokeRoute(localLogin = LOCAL_LOGIN_ENABLED) {
   const app = new Hono()
   app.post('/api/auth/revoke-user', async (c) => {
     const caller = c.get('mountosUser')
     if (caller.role !== ROLE.superadmin) return c.json({ status: 'failure', message: 'forbidden' }, 403)
-    const { username, userId } = await c.req.json<{ username: string; userId: number }>()
-    if (!username || !Number.isSafeInteger(userId)) {
+    const { username, userId, email } = await c.req.json<{ username?: string; userId?: number; email?: string }>()
+    const byEmail = localLogin && typeof email === 'string' && email.trim() !== ''
+    if (!byEmail && (!username || !Number.isSafeInteger(userId))) {
       return c.json({ status: 'failure', message: 'username and userId required' }, 400)
     }
     await dashboardAuth.requireActive(caller)
-    const portalUsers = localLogin ? await new PortalStore(portalDb()).findByAppservUserId(userId) : []
-    const names = [username, ...portalUsers.flatMap(portalSessionKeys)]
+    const names: string[] = []
+    if (byEmail) {
+      const portalUser = await new PortalStore(portalDb()).findByEmail(email.trim().toLowerCase())
+      if (!portalUser) return c.json({ status: 'failure', message: 'no portal account exists for this email' }, 404)
+      names.push(...portalSessionKeys(portalUser))
+    } else {
+      const portalUsers = localLogin ? await new PortalStore(portalDb()).findByAppservUserId(userId!) : []
+      names.push(username!, ...portalUsers.flatMap(portalSessionKeys))
+    }
     const counts = await Promise.all(names.map((name) => dashboardAuth.revokeUserSessions(name)))
     return c.json({ status: 'success', revokedRefreshTokens: counts.reduce((a, b) => a + b, 0) })
   })

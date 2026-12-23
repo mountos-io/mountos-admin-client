@@ -302,7 +302,7 @@
                     'Revoke Admin Sessions',
                     `Revoke all admin dashboard sessions for "${(user!).username}"? They will be signed out immediately.`,
                     async () => {
-                      await store.revokeAdminSessions((user!).username!, (user!).id);
+                      await store.revokeAdminSessions({ username: (user!).username!, userId: (user!).id });
                       showSuccessToast('Admin sessions revoked');
                     },
                     'destructive'

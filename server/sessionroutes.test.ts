@@ -238,10 +238,18 @@ describe('session routes and the state of the user', () => {
     it.each([
       ['a change of its role', '/api/auth/local/admin/role', { email: 'e@example.com', role: ROLE.l2admin }],
       ['Revoke Sessions of its appserv user', '/api/auth/revoke-user', { username: 'appserv-name', userId: 7 }],
+      ['Revoke Sessions of its email', '/api/auth/revoke-user', { email: ' E@example.com ' }],
     ])('end at %s', async (_, path, body) => {
       const headers = { authorization: `Bearer ${await dashboardAuth.signSessionToken(root)}` }
       expect((await app.request(path, { method: 'POST', headers, body: JSON.stringify(body) })).status).toBe(200)
       expect((await read(portalSession)).status).toBe(401)
+    })
+
+    it('do not end at Revoke Sessions of a lower admin', async () => {
+      const headers = { authorization: `Bearer ${await dashboardAuth.signSessionToken({ ...root, role: ROLE.l1admin })}` }
+      const res = await app.request('/api/auth/revoke-user', { method: 'POST', headers, body: JSON.stringify({ email: 'e@example.com' }) })
+      expect(res.status).toBe(403)
+      expect((await read(portalSession)).status).toBe(200)
     })
   })
 

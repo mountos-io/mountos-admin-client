@@ -2,6 +2,7 @@
   import { usePreferences, type Theme, type FontSize } from '#lib/stores/preferences.svelte.js'
   import { presetsForMode, type SkinMode } from '#lib/core/themes.js'
   import { ACCENT_PRESETS, MIN_ACCENT_CHROMA, MAX_ACCENT_CHROMA, DEFAULT_ACCENT_CHROMA, accentHueLabel, accentSwatchColor, defaultAccentHue, type AccentMode } from '#lib/core/accent-palette.js'
+  import { useConfirmDialog } from '#lib/stores/confirm-dialog.svelte.js'
   import { useSettingsModal, type SettingsTab } from '#lib/stores/settings-modal.svelte.js'
   import { useAccounts } from '#lib/core/stores/accounts.svelte.js'
   import { providerSettingsTabs, providerSettingsModalSize } from '#provider/config/settings.js'
@@ -25,12 +26,14 @@
   import KeyRound from '@lucide/svelte/icons/key-round'
   import UserPlus from '@lucide/svelte/icons/user-plus'
   import { useAuth } from '#lib/core/stores/auth.svelte.js'
+  import { useUsers } from '#lib/core/stores/users.svelte.js'
   import { ROLE } from '#lib/core/auth/adapter.js'
   import { useLicense } from '#lib/core/stores/license.svelte.js'
   import { useReleases, severityClass, severityLabel, semverLess, type ReleaseUnit } from '#lib/core/stores/releases.svelte.js'
   import { Badge } from '#lib/components/ui/badge/index.js'
   import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '#lib/components/ui/table/index.js'
   import EmptyState from '#lib/components/shared/EmptyState.svelte'
+  import ConfirmDialog from '#lib/components/shared/ConfirmDialog.svelte'
   import { formatDate, formatRelative } from '#lib/core/utils/format.js'
   import { localAuthApi, fetchLocalLoginEnabled, type TotpStatus } from '#lib/core/api/localauth.js'
   import { useWebAuthn } from '#lib/core/stores/webauthn.svelte.js'
@@ -44,6 +47,7 @@
   const modal = useSettingsModal()
   const accountStore = useAccounts()
   const auth = useAuth()
+  const users = useUsers()
   const licenseStore = useLicense()
   const releases = useReleases()
   const webauthn = useWebAuthn()
@@ -280,6 +284,22 @@
     } finally {
       switchSubmitting = false
     }
+  }
+
+  const revokeDialog = useConfirmDialog()
+
+  function confirmRevokeSessions() {
+    const email = switchEmail.trim()
+    revokeDialog.confirm(
+      'Revoke Sessions',
+      `Revoke all dashboard sessions for "${email}"? They will be signed out immediately.`,
+      async () => {
+        await users.revokeAdminSessions({ email })
+        showSuccessToast(`Sessions of ${email} revoked`)
+        switchEmail = ''
+      },
+      'destructive',
+    )
   }
 
   // A release unit covers the binaries that must never drift apart (dataserv and gcserv
@@ -1211,10 +1231,10 @@
             </form>
 
             <div class="space-y-1 border-t border-border pt-5">
-              <h3 class="text-sm font-medium">Switch an Existing Account to Admin</h3>
+              <h3 class="text-sm font-medium">Manage an Existing Account</h3>
               <p class="text-xs text-muted-foreground">
                 Grants or changes admin-role access for an email that already has a portal account
-                (invited or active). This does not create a new account.
+                (invited or active), or signs that account out everywhere. This does not create a new account.
               </p>
             </div>
             <form onsubmit={handleSwitchRole} class="space-y-4">
@@ -1235,9 +1255,14 @@
                   ]}
                 />
               </div>
-              <Button variant="outline" type="submit" size="sm" disabled={switchSubmitting || !switchEmail.trim()}>
-                {switchSubmitting ? 'Updating...' : 'Switch Role'}
-              </Button>
+              <div class="flex gap-2">
+                <Button variant="outline" type="submit" size="sm" disabled={switchSubmitting || !switchEmail.trim()}>
+                  {switchSubmitting ? 'Updating...' : 'Switch Role'}
+                </Button>
+                <Button variant="outline" type="button" size="sm" onclick={confirmRevokeSessions} disabled={switchSubmitting || !switchEmail.trim()}>
+                  Revoke Sessions
+                </Button>
+              </div>
             </form>
           </div>
 
@@ -1269,6 +1294,8 @@
     </div>
   </Dialog.DialogContent>
 </Dialog.Dialog>
+
+<ConfirmDialog bind:open={revokeDialog.open} title={revokeDialog.title} description={revokeDialog.desc} variant={revokeDialog.variant} onConfirm={revokeDialog.action} />
 
 <style>
   .skin-swatch {
