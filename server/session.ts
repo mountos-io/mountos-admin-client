@@ -55,15 +55,16 @@ export async function enrichUserResponse(webauthnManager: WebAuthnManager, user:
 // method (provider exchange, local password+TOTP) uses to establish a session.
 // authTime is the time, in seconds, just before the first proof of identity (the password, not
 // the second factor), so a revoke during the sign-in stops it. A deactivated user gets no token.
-export async function issueSession(c: Context, webauthnManager: WebAuthnManager, user: AdminUser, authTime: number) {
-  await dashboardAuth.refuseRevoked(user.username, authTime)
+// sessionId continues a session: a sign-out of that session also ends the new tokens.
+export async function issueSession(c: Context, webauthnManager: WebAuthnManager, user: AdminUser, authTime: number, sessionId?: string) {
+  await dashboardAuth.refuseRevoked(user.username, authTime, sessionId)
   const account = await dashboardAuth.requireActive(user)
   // Each sign-in writes the record, so a failure does not stop this one.
   if (user.username && isAdmin(user.role)) {
     await webauthnManager.setAdminOwner(user.username, user.id)
       .catch((err: unknown) => console.error(`auth: cannot store the owner record of admin ${user.username}:`, err))
   }
-  const { token, refreshToken } = await dashboardAuth.signTokens(user, authTime)
+  const { token, refreshToken } = await dashboardAuth.signTokens(user, authTime, sessionId)
   setTokenCookies(c, token, refreshToken)
   return enrichUserResponse(webauthnManager, user, { token, refreshToken, account })
 }

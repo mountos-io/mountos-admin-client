@@ -143,9 +143,10 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
 
   const verifyFactor = (use: CodeUse, user: PortalUser, code: unknown) => verifyCurrentFactor(use, store, cfg, user, code)
 
-  // Gives the caller a new session after its own revoke with this mark. user is the row from before
-  // the revoke. Another revoke or a change of the account since then gives no session. The time of
-  // the session is taken before the checks, so a revoke that comes after them refuses it.
+  // Gives the caller new tokens after its own revoke with this mark. user is the row from before
+  // the revoke. Another revoke or a change of the account since then gives no tokens. The sign-in
+  // time is taken before the checks, so a revoke that comes after them refuses the tokens. The
+  // tokens keep the session id, so a sign-out of the caller at any moment ends them too.
   async function issueAfterRevoke(c: Context, user: PortalUser, mark: RevokeMark): Promise<object> {
     // A revoke refuses each sign-in of its own second, so the session starts in the next one. In
     // the extra 100 ms, a revoke that took its time in the last second gets to Redis.
@@ -154,7 +155,7 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
     if (!sameRevoke(await dashboardAuth.revokeMark(portalUsername(user)), mark)) return {}
     const now = await store.findById(user.id)
     if (now?.status !== PORTAL_STATUS.active || now.role !== user.role || now.passwordHash !== user.passwordHash) return {}
-    return issueSession(c, webauthnManager, portalUserToAdmin(now), authTime)
+    return issueSession(c, webauthnManager, portalUserToAdmin(now), authTime, c.get('mountosSessionId'))
   }
 
   const requireSession = sessionAuth({ cookie: true })

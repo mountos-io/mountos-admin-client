@@ -4,7 +4,7 @@ import { createHash, generateKeyPairSync, randomBytes, sign, type KeyObject } fr
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { Hono } from 'hono'
 import { serve } from '@hono/node-server'
 import Redis from 'ioredis'
@@ -419,6 +419,28 @@ describe.skipIf(!hasRedis)('passkeys', () => {
       const res = await local('totp/enroll/verify', { code: totp(secretBase32) })
       spy.mockRestore()
       expect([res.status, res.body.token, res.body.backupCodes?.length, writes.length]).toEqual(status === 200 ? [200, undefined, 10, 1] : [401, undefined, undefined, 0])
+    })
+
+    it.each([
+      ['before the checks for the new tokens', () => vi.spyOn(dashboardAuth, 'revokeMark'), false],
+      ['after these checks', () => vi.spyOn(manager, 'setAdminOwner'), true],
+    ] as const)('a sign-out during a rotation, %s, leaves no valid session', async (_, spyOn, given) => {
+      const { secretBase32 } = (await local('totp/enroll/start', { currentCode: 'BACKUP' })).body
+      const headers = { authorization: `Bearer ${await dashboardAuth.signSessionToken(portal, nowSeconds() - OLD)}` }
+      const post = (path: string, body: object) => app.request(path, { method: 'POST', headers, body: JSON.stringify(body) })
+      const spy = spyOn() as unknown as MockInstance<(...args: unknown[]) => Promise<unknown>>
+      const run = spy.getMockImplementation()!
+      spy.mockImplementationOnce(async function (this: unknown, ...args: unknown[]) {
+        expect((await post('/api/auth/logout', {})).status).toBe(200)
+        return run.apply(this, args)
+      })
+      const res = await post('/api/auth/local/totp/enroll/verify', { code: totp(secretBase32) })
+      spy.mockRestore()
+      const { token, refreshToken, backupCodes } = await res.json() as { token?: string; refreshToken?: string; backupCodes: string[] }
+      expect([res.status, backupCodes.length, !!token]).toEqual([200, 10, given])
+      if (!given) return
+      expect((await app.request('/api/me', { headers: { authorization: `Bearer ${token}` } })).status).toBe(401)
+      await expect(dashboardAuth.consumeRefreshToken(refreshToken!)).rejects.toThrow('session revoked')
     })
 
     it('a correct backup code is accepted when the removal of its try fails', async () => {
