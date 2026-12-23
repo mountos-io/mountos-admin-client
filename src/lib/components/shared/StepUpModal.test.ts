@@ -78,22 +78,16 @@ it.each(['passkey', 'code'])('a removal of a passkey takes the %s of the user as
   await removed
 })
 
-const layer = (el: Element) => Number(/(?:^|\s)z-\[?(\d+)/.exec(el.className)?.[1])
-
-// The dialog that asks for the proof mounts after this one, so equal layers hide the proof behind it.
+// The dialog that asks for the proof mounts after this one. Equal layers paint in page order.
 it('opens above a dialog that mounted after it', async () => {
   serve()
   render(StepUpModal)
   render(ConfirmDialog, { open: true, title: 'Below', description: 'Below', onConfirm: vi.fn() })
+  const below = screen.getByRole('dialog', { name: 'Below' })
   const added = useWebAuthn().registerCredential().catch(() => 'cancelled')
   const top = await waitFor(() => screen.getByRole('dialog', { name: 'Security Verification' }))
-  const below = document.querySelectorAll('[data-slot=dialog-content], [data-slot=dialog-overlay]')
-  const others = [...below].filter((el) => el !== top && el !== top.previousElementSibling)
-  expect(others.length).toBeGreaterThan(0)
-  for (const el of others) {
-    expect(layer(top)).toBeGreaterThan(layer(el))
-    expect(layer(top.previousElementSibling!)).toBeGreaterThan(layer(el))
-  }
+  expect(below.compareDocumentPosition(top.previousElementSibling!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(top.className).not.toMatch(/z-\[/)
   await fireEvent.click(within(top).getByText('Cancel'))
   expect(await added).toBe('cancelled')
 })

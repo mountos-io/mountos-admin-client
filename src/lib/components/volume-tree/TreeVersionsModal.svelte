@@ -59,7 +59,8 @@
       <Dialog.Description class="font-mono text-xs truncate" title={path}>{path}</Dialog.Description>
     </Dialog.Header>
 
-    <div class="min-h-[200px] max-h-[60vh] overflow-y-auto">
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <div class="min-h-[200px] max-h-[60vh] overflow-y-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" role="region" aria-label="File versions" tabindex="0">
       {#if loading && versions.length === 0}
         <div class="flex justify-center py-8"><LoadingSpinner /></div>
       {:else if error}

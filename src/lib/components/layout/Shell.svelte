@@ -119,7 +119,8 @@
 
     switch (e.key) {
       case ',':
-        e.preventDefault(); settingsModal.show()
+        e.preventDefault()
+        if (!settingsModal.open) settingsModal.show()
         break
       case 'b':
         e.preventDefault(); toggleSidebar()

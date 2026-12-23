@@ -55,7 +55,8 @@
   }
 
   function nav(href: string) {
-    run(() => goto(href))
+    // Settings stays open below the palette, and hides the page that opens.
+    run(() => { settingsModal.close(); return goto(href) })
   }
 </script>
 

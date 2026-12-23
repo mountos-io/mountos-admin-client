@@ -64,11 +64,9 @@
   }
 </script>
 
-<!-- Dialogs stack in mount order and this one mounts with the shell, so it needs a layer above the dialog that asks for the proof. -->
 <Dialog.Root open={request !== null} onOpenChange={handleOpenChange}>
   <Dialog.Content
-    class="z-[60] sm:max-w-md"
-    overlayClass="z-[60]"
+    class="sm:max-w-md"
     showCloseButton={!authenticating}
     onEscapeKeydown={(e) => { if (authenticating) e.preventDefault() }}
     onInteractOutside={(e) => { if (authenticating) e.preventDefault() }}

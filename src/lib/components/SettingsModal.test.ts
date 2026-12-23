@@ -98,3 +98,11 @@ it('puts the focus in the name field of a passkey, and back on Rename after Esca
   await waitFor(() => expect(screen.getByRole('button', { name: 'Rename Laptop' })).toHaveFocus())
   expect(screen.getByText('Application settings')).toBeInTheDocument()
 })
+
+it('lets the keyboard scroll the Shortcuts panel, which has no control', async () => {
+  useSettingsModal().show('shortcuts')
+  render(SettingsModal)
+  const panel = screen.getByRole('tabpanel', { name: 'Shortcuts' })
+  expect(panel.querySelector('button, input, select, textarea, a[href]')).toBeNull()
+  expect(panel.tabIndex).toBe(0)
+})

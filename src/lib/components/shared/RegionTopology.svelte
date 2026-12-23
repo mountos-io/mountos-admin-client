@@ -871,7 +871,8 @@
                   <span class="font-mono text-xs text-muted-foreground tabular-nums">{storageDetail.clustersCovered}/{storageDetail.clustersTotal} clusters</span>
                   {/if}
                 </div>
-                <div class="flex-1 overflow-auto p-3 space-y-2.5">
+                <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+                <div class="flex-1 overflow-auto p-3 space-y-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" role="region" aria-label="Nodes of {storageDetail.label}" tabindex="0">
                   {#each storageDetail.perCluster as pc (pc.cluster.id)}
                   <div class="rounded-sm border border-border/50 overflow-hidden">
                     <div class="flex items-center gap-2 px-3 py-1.5 border-b border-border/30 bg-foreground/[0.02]">

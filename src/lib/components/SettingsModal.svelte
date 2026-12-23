@@ -597,6 +597,7 @@
                 : 'text-muted-foreground hover:bg-accent/50'
             )}
             onclick={() => modal.tab = t.id}
+            onfocus={(e) => e.currentTarget.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })}
           >
             <Icon class="h-4 w-4 shrink-0" aria-hidden="true" />
             <span class="sr-only sm:not-sr-only">{t.label}</span>
@@ -608,8 +609,8 @@
         role="tabpanel"
         id="settings-panel-{modal.tab}"
         aria-labelledby="settings-tab-{modal.tab}"
-        tabindex={-1}
-        class="outline-none flex-1 min-w-0 min-h-0 p-4 sm:p-6 overflow-y-auto"
+        tabindex={0}
+        class="flex-1 min-w-0 min-h-0 p-4 sm:p-6 overflow-y-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring **:data-[slot=button]:h-auto **:data-[slot=button]:min-h-8 **:data-[slot=button]:max-w-full **:data-[slot=button]:py-1 **:data-[slot=button]:whitespace-normal"
       >
         {#if modal.tab === 'appearance'}
           <div class="space-y-6">
@@ -931,7 +932,7 @@
                     <Label for="rotate-code">Current authenticator or backup code</Label>
                     <Input id="rotate-code" bind:value={securityCode} required autocomplete="one-time-code" placeholder="123456" class="h-14 text-center text-2xl font-mono tracking-[0.3em]" />
                   </div>
-                  <div class="flex gap-2">
+                  <div class="flex flex-wrap gap-2">
                     <Button type="submit" size="sm" disabled={securitySubmitting}>{securitySubmitting ? 'Verifying...' : 'Continue'}</Button>
                     <Button type="button" variant="outline" size="sm" onclick={cancelSecurityStep}>Cancel</Button>
                   </div>
@@ -960,14 +961,14 @@
                   <p class="text-sm text-muted-foreground">
                     Regenerating invalidates every existing backup code. Store the new ones somewhere safe.
                   </p>
-                  <Button id="backup-action" variant="outline" size="sm" class="h-auto min-h-8 max-w-full whitespace-normal" onclick={startBackupRegenerate}>Regenerate backup codes</Button>
+                  <Button id="backup-action" variant="outline" size="sm" onclick={startBackupRegenerate}>Regenerate backup codes</Button>
                 {:else if backupStep === 'confirm'}
                   <form onsubmit={submitBackupRegenerate} class="space-y-3" data-escape="backup" {@attach editFocus('backup-action')}>
                     <div class="space-y-2">
                       <Label for="backup-code">Current authenticator or backup code</Label>
                       <Input id="backup-code" bind:value={backupCode} required autocomplete="one-time-code" placeholder="123456" class="h-14 text-center text-2xl font-mono tracking-[0.3em]" />
                     </div>
-                    <div class="flex gap-2">
+                    <div class="flex flex-wrap gap-2">
                       <Button type="submit" size="sm" disabled={backupSubmitting}>{backupSubmitting ? 'Verifying...' : 'Regenerate'}</Button>
                       <Button type="button" variant="outline" size="sm" onclick={() => backupStep = 'idle'}>Cancel</Button>
                     </div>

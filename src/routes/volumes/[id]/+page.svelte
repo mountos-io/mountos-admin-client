@@ -1795,7 +1795,8 @@
             {@const g = forkGraph}
             {@const svgW = G_LEFT + G_LABEL + G_TIMELINE + G_RIGHT}
             {@const svgH = G_TOP + g.totalRows * G_ROW + 8}
-            <div class="overflow-x-auto -mx-2">
+            <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+            <div class="overflow-x-auto -mx-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" role="region" aria-label="Fork graph" tabindex="0">
             <svg width={svgW} height={svgH} class="select-none" role="group" aria-label="Fork branch graph">
                 {#each g.rows as br}
                   {@const y = gRowY(br.row)}

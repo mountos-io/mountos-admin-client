@@ -1,11 +1,10 @@
 <script lang="ts">
-  // Side-drawer dialog. Uses bits-ui DialogPrimitive directly (not the
-  // project's $lib/components/ui/dialog wrapper) because the wrapper centers
-  // its Content and we need a right-side drawer. Focus trap, Esc, portal,
-  // and inert are still delegated to bits-ui; the divergence is positioning
-  // only. The Versions modal (centered) uses the wrapper.
+  // Side-drawer dialog. The root and the portal are the shared ones, which put
+  // the dialog that opened last on top. The Content comes from bits-ui, because
+  // the shared one is centered.
   import type { ForkEntryDetail } from '#lib/core/api/types.js'
   import { Dialog as DialogPrimitive } from 'bits-ui'
+  import * as Dialog from '#lib/components/ui/dialog/index.js'
   import { Button } from '#lib/components/ui/button/index.js'
   import { Badge } from '#lib/components/ui/badge/index.js'
   import { formatBytes, formatRelative, formatTzShort } from '#lib/core/utils/format.js'
@@ -86,10 +85,10 @@
   }
 </script>
 
-<DialogPrimitive.Root bind:open onOpenChange={handleOpenChange}>
-  <DialogPrimitive.Portal>
+<Dialog.Root bind:open onOpenChange={handleOpenChange}>
+  <Dialog.Portal>
     <DialogPrimitive.Overlay
-      class="fixed inset-0 z-40 bg-background/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 motion-reduce:animate-none" />
+      class="fixed inset-0 z-50 bg-background/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 motion-reduce:animate-none" />
 
     <DialogPrimitive.Content
       class="fixed right-0 top-0 z-50 h-full w-full sm:w-[420px] bg-background border-l border-border flex flex-col data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right motion-reduce:animate-none"
@@ -215,5 +214,5 @@
         {/if}
       </div>
     </DialogPrimitive.Content>
-  </DialogPrimitive.Portal>
-</DialogPrimitive.Root>
+  </Dialog.Portal>
+</Dialog.Root>

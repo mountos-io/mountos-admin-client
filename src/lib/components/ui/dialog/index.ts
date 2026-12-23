@@ -4,10 +4,10 @@ import Root from "./dialog.svelte";
 import Title from "./dialog-title.svelte";
 import Footer from "./dialog-footer.svelte";
 import Header from "./dialog-header.svelte";
+import Portal from "./dialog-portal.svelte";
 import Overlay from "./dialog-overlay.svelte";
 import Content from "./dialog-content.svelte";
 import Description from "./dialog-description.svelte";
-const Portal = DialogPrimitive.Portal;
 const Close = DialogPrimitive.Close;
 const Trigger = DialogPrimitive.Trigger;
 

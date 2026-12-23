@@ -120,7 +120,8 @@
                 <p class="text-sm text-muted-foreground">{log.description}</p>
               {/if}
               {#if log.data}
-                <pre class="text-xs font-mono bg-muted/50 rounded-sm p-2 overflow-x-auto max-h-48">{JSON.stringify(log.data, null, 2)}</pre>
+                <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+                <pre class="text-xs font-mono bg-muted/50 rounded-sm p-2 overflow-x-auto max-h-48 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" role="region" aria-label="{log.title} data" tabindex="0">{JSON.stringify(log.data, null, 2)}</pre>
               {/if}
             </div>
           {/if}

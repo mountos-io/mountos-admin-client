@@ -162,7 +162,7 @@
       style:left={`${panelPos.left}px`}
       style:width={`${panelPos.width}px`}
       style:transform={panelPos.openUp ? 'translateY(-100%)' : 'none'}
-      class="z-[60] rounded-sm border border-border/60 bg-popover shadow-md overflow-hidden">
+      class="z-50 rounded-sm border border-border/60 bg-popover shadow-md overflow-hidden">
       <div class="px-2 py-1.5 border-b border-border/40 text-xs uppercase tracking-wider text-muted-foreground">
         Fork <span class="text-muted-foreground normal-case">· {options.length} {options.length === 1 ? 'entry' : 'entries'}</span>
       </div>
