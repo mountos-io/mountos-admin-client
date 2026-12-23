@@ -151,7 +151,7 @@ export function severityClass(severity: Severity): string {
     case 'critical':
       return 'text-destructive'
     case 'recommended':
-      return 'text-amber-600 dark:text-amber-500'
+      return 'text-warning'
     default:
       return 'text-muted-foreground'
   }

@@ -192,7 +192,7 @@
         maxValue={maxDV}
       />
       <div class="flex items-center gap-0.5 border-t border-border px-3 py-2 text-xs">
-        <span class="text-muted-foreground/70 mr-2 uppercase tracking-wider">Jump</span>
+        <span class="text-muted-foreground mr-2 uppercase tracking-wider">Jump</span>
         <button
           type="button"
           disabled={!canJumpH}
@@ -219,7 +219,7 @@
       </div>
       <div class="flex items-center gap-2 border-t border-border px-3 py-2.5">
         <ClockIcon class="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />
-        <span class="text-xs uppercase tracking-wider text-muted-foreground/70">Time</span>
+        <span class="text-xs uppercase tracking-wider text-muted-foreground">Time</span>
         <div class="ml-auto inline-flex items-center gap-1.5">
           <div class={cn(
             'inline-flex items-stretch border rounded-sm overflow-hidden transition-colors',

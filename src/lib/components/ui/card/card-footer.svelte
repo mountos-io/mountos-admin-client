@@ -7,6 +7,6 @@
   }: WithElementRef<HTMLAttributes<HTMLDivElement>> = $props();
 </script>
 
-<div bind:this={ref} data-slot="card-footer" class={cn("[.border-t]:pt-6 flex items-center px-6", className)} {...restProps}>
+<div bind:this={ref} data-slot="card-footer" class={cn("[.border-t]:pt-6 flex flex-wrap items-center px-6", className)} {...restProps}>
   {@render children?.()}
 </div>

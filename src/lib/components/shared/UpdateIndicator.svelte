@@ -29,10 +29,10 @@
           type="button"
           onmouseenter={() => (open = true)}
           onmouseleave={() => (open = false)}
-          class={cn('relative z-10 inline-flex items-center', severityClass(status.severity), className)}
+          class={cn('hit-area relative z-10 inline-flex items-center', severityClass(status.severity), className)}
           aria-label={`${severityLabel(status.severity)}: ${running} to ${status.latest}`}
         >
-          <ArrowUpCircle class="h-3.5 w-3.5" />
+          <ArrowUpCircle class="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       {/snippet}
     </PopoverTrigger>

@@ -94,7 +94,7 @@
   }
 </script>
 
-<div class="flex h-screen items-center justify-center">
+<main class="flex flex-1 items-center justify-center p-4">
   <div class="w-full max-w-md space-y-3">
     {#if error}
       <div role="alert" class="flex items-start gap-2 rounded-sm border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
@@ -104,7 +104,7 @@
     {/if}
     <Card cornerBrackets class="w-full">
       <CardHeader>
-        <CardTitle>Sign in</CardTitle>
+        <CardTitle level="h1">Sign in</CardTitle>
         <CardDescription>
           {#if step === 'password'}mountOS Dashboard
           {:else if step === 'mfa'}Verify it's you
@@ -127,7 +127,7 @@
               {submitting ? 'Signing in...' : 'Sign in'}
             </Button>
             <div class="text-center">
-              <a href="/password/forgot" class="text-sm text-muted-foreground hover:underline">Forgot password?</a>
+              <a href="/password/forgot" class="tap-link text-sm text-muted-foreground underline-offset-4 hover:underline">Forgot password?</a>
             </div>
           </form>
         {:else if step === 'mfa'}
@@ -167,4 +167,4 @@
       </CardContent>
     </Card>
   </div>
-</div>
+</main>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cn } from '#lib/utils.js'
+  import { cn, isMacPlatform } from '#lib/utils.js'
   import { useAccounts } from '#lib/core/stores/accounts.svelte.js'
   import { useAuth } from '#lib/core/stores/auth.svelte.js'
   import { Button } from '#lib/components/ui/button/index.js'
@@ -13,6 +13,7 @@
 
   const store = useAccounts()
   const auth = useAuth()
+  const shortcutPrefix = isMacPlatform() ? '⌘⌥' : 'Ctrl+Alt+'
   let dialogOpen = $state(false)
   let search = $state('')
 
@@ -34,6 +35,7 @@
     {#if collapsed}
       {#if store.selectedAccount}
         <AccountIcon account={store.selectedAccount} size={24} />
+        <span class="sr-only">{store.selectedAccount.name}</span>
       {/if}
     {:else}
       <span class="flex items-center gap-2 truncate">
@@ -50,6 +52,7 @@
     class={cn("w-full justify-between text-left", collapsed && "justify-center px-0")}
     onclick={() => dialogOpen = true}
     aria-haspopup="dialog"
+    aria-label={collapsed ? `Account: ${store.selectedAccount?.name ?? 'none selected'}` : undefined}
   >
     {#if collapsed}
       {#if store.selectedAccount}
@@ -87,6 +90,8 @@
       <div class="max-h-[280px] overflow-y-auto px-2 pb-2">
         {#each filtered as account, i}
           <button
+            type="button"
+            aria-current={account.id === store.selectedAccountId || undefined}
             class={cn(
               'flex w-full items-center gap-3 rounded-sm px-3 py-2 text-sm transition-colors hover:bg-accent',
               account.id === store.selectedAccountId && 'bg-accent'
@@ -100,7 +105,7 @@
             {/if}
             {#if !search && i < 9}
               <kbd class="ml-auto rounded border bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
-                ⌘{i + 1}
+                {shortcutPrefix}{i + 1}
               </kbd>
             {/if}
           </button>

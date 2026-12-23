@@ -12,6 +12,7 @@
   import { startSession } from '#lib/core/auth/startsession.js';
   import { TokenAuthAdapter } from '#lib/core/auth/token.js';
   import Shell from '#lib/components/layout/Shell.svelte';
+  import { Button } from '#lib/components/ui/button/index.js';
   import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 
   // Toaster carries the heaviest dep (svelte-sonner) but is idle until a toast
@@ -119,13 +120,15 @@
 </script>
 
 <svelte:head>
+  <!-- A page sets its own title. This one names the screens of the sign-in gate. -->
+  <title>mountOS Admin</title>
   <link rel="icon" href={appConfig.faviconUrl} />
 </svelte:head>
 
 {#if exchanging}
-  <div class="flex h-screen items-center justify-center">
-    <div class="w-80 text-center">
-      <svg class="mx-auto h-10 w-10 animate-spin text-primary" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+  <main class="flex min-h-dvh items-center justify-center p-4">
+    <div class="w-80 text-center" role="status">
+      <svg class="mx-auto h-10 w-10 animate-spin text-primary" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
       </svg>
@@ -137,49 +140,49 @@
         ></div>
       </div>
     </div>
-  </div>
+  </main>
 {:else if exchangeError}
-  <div class="flex h-screen items-center justify-center">
-    <div class="text-center">
+  <main class="flex min-h-dvh items-center justify-center p-4">
+    <div class="text-center" role="alert">
       <h1 class="text-2xl font-bold text-destructive">{exchangeError}</h1>
       <p class="mt-2 text-muted-foreground">Please try again or contact your administrator.</p>
-      <button type="button" class="mt-4 rounded-md bg-primary px-4 py-2 text-primary-foreground" onclick={() => goto('/login')}>
+      <Button variant="primary" class="mt-4" onclick={() => goto('/login')}>
         Back to login
-      </button>
+      </Button>
     </div>
-  </div>
+  </main>
 {:else if CHROMELESS_ROUTES.has(page.url.pathname)}
   {#if children}
     {@render children()}
   {/if}
 {:else if auth.loading}
-  <div class="flex h-screen items-center justify-center" role="status" aria-busy="true" aria-label="Authenticating">
+  <main class="flex min-h-dvh items-center justify-center" aria-busy="true" aria-label="Authenticating">
     <div class="w-full max-w-sm space-y-3 px-6">
       <Skeleton class="h-8 w-2/3 mx-auto" />
       <Skeleton class="h-4 w-full" />
       <Skeleton class="h-4 w-5/6" />
     </div>
-  </div>
+  </main>
 {:else if auth.unavailable || bootFailed}
-  <div class="flex h-screen items-center justify-center" role="alert">
-    <div class="text-center">
+  <main class="flex min-h-dvh items-center justify-center p-4">
+    <div class="text-center" role="alert">
       <h1 class="text-2xl font-bold">Service is not available</h1>
       <p class="mt-2 text-muted-foreground">The dashboard cannot load your session. Please try again in a moment.</p>
-      <button type="button" class="mt-4 rounded-md bg-primary px-4 py-2 text-primary-foreground" onclick={bootstrap}>
+      <Button variant="primary" class="mt-4" onclick={bootstrap}>
         Try again
-      </button>
+      </Button>
     </div>
-  </div>
+  </main>
 {:else if !auth.authenticated}
-  <div class="flex h-screen items-center justify-center">
+  <main class="flex min-h-dvh items-center justify-center p-4">
     <div class="text-center">
       <h1 class="text-2xl font-bold">Sign in required</h1>
       <p class="mt-2 text-muted-foreground">Please sign in to continue.</p>
-      <button type="button" class="mt-4 rounded-md bg-primary px-4 py-2 text-primary-foreground" onclick={() => auth.signIn()}>
+      <Button variant="primary" class="mt-4" onclick={() => auth.signIn()}>
         Sign in
-      </button>
+      </Button>
     </div>
-  </div>
+  </main>
 {:else}
   <Shell>
     {#if children}{@render children()}{/if}

@@ -4,12 +4,13 @@
 
   let { account, size = 32 }: { account: Account; size?: number } = $props()
 
+  // Each place that shows the icon also shows or announces the account name.
   const src = $derived(account.iconUrl || generateIdenticon(account.id, size))
 </script>
 
 <img
   {src}
-  alt={account.name}
+  alt=""
   width={size}
   height={size}
   loading="lazy"

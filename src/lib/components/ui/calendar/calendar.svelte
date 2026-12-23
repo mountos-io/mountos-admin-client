@@ -54,7 +54,7 @@
             aria-label="Month"
             class="bg-transparent cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-ring hover:text-primary focus:text-primary appearance-none pl-2 pr-5 py-0.5 rounded-sm"
           />
-          <ChevronDown aria-hidden="true" class="pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground/70" />
+          <ChevronDown aria-hidden="true" class="pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
         </span>
         <span class="relative inline-flex items-center">
           <CalendarPrimitive.YearSelect
@@ -62,7 +62,7 @@
             aria-label="Year"
             class="bg-transparent tabular-nums cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-ring hover:text-primary focus:text-primary appearance-none pl-2 pr-5 py-0.5 rounded-sm"
           />
-          <ChevronDown aria-hidden="true" class="pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground/70" />
+          <ChevronDown aria-hidden="true" class="pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
         </span>
       </div>
       <CalendarPrimitive.NextButton class="inline-flex h-8 w-8 pointer-coarse:h-11 pointer-coarse:w-11 items-center justify-center rounded-sm border border-border text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-40 disabled:pointer-events-none transition-colors">
@@ -74,7 +74,7 @@
         <CalendarPrimitive.GridHead>
           <CalendarPrimitive.GridRow class="flex w-full">
             {#each weekdays as day}
-              <CalendarPrimitive.HeadCell class="flex-1 font-mono text-[0.7rem] uppercase tracking-wider font-medium text-muted-foreground/70 text-center pb-1">
+              <CalendarPrimitive.HeadCell class="flex-1 font-mono text-xs uppercase tracking-wider font-medium text-muted-foreground text-center pb-1">
                 {day.slice(0, 2)}
               </CalendarPrimitive.HeadCell>
             {/each}
@@ -90,7 +90,7 @@
                       'inline-flex h-9 w-9 pointer-coarse:h-10 pointer-coarse:w-10 items-center justify-center rounded-sm text-sm tabular-nums',
                       'text-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors',
                       'data-[selected]:bg-primary data-[selected]:text-primary-foreground data-[selected]:font-semibold',
-                      'data-[outside-month]:text-muted-foreground/40 data-[outside-month]:pointer-events-none',
+                      'data-[outside-month]:text-muted-foreground data-[outside-month]:pointer-events-none',
                       'data-[unavailable]:text-muted-foreground/30 data-[unavailable]:line-through data-[unavailable]:pointer-events-none',
                       'data-[disabled]:opacity-30 data-[disabled]:pointer-events-none',
                       'data-[today]:ring-1 data-[today]:ring-primary/60'

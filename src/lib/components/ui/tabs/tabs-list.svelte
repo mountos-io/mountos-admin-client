@@ -9,7 +9,7 @@
 
 <TabsPrimitive.List bind:ref data-slot="tabs-list"
   class={cn(
-    "bg-muted/50 text-muted-foreground inline-flex items-center justify-center gap-1 rounded-md border border-border/40 p-1 w-fit",
+    "bg-muted/50 text-muted-foreground inline-flex max-w-full flex-wrap items-center justify-center gap-1 rounded-md border border-border/40 p-1 w-fit",
     className
   )}
   {...restProps}>

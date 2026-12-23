@@ -25,6 +25,8 @@
   let listboxEl = $state<HTMLDivElement | null>(null)
   const selectedLabel = $derived(options.find(o => o.value === value)?.label ?? '')
   const selectedIndex = $derived(Math.max(0, options.findIndex(o => o.value === value)))
+  // The name of the button is the field label and the chosen value.
+  const valueId = $derived(id ? `${id}-value` : undefined)
   const listboxId = $derived(id ? `${id}-listbox` : undefined)
 
   // Roving-tabindex focus for the listbox keyboard contract. Reset to the selected
@@ -62,20 +64,20 @@
   <PopoverTrigger {disabled}>
     {#snippet child({ props })}
       <button {...props} {id} type="button"
-        aria-labelledby={ariaLabelledby}
+        aria-labelledby={ariaLabelledby && valueId ? `${ariaLabelledby} ${valueId}` : ariaLabelledby}
         aria-describedby={ariaDescribedby}
-        aria-label={ariaLabelledby ? undefined : (placeholder || 'Select option')}
+        aria-label={ariaLabelledby ? undefined : [placeholder || 'Select option', selectedLabel].filter(Boolean).join(': ')}
         aria-haspopup="listbox" aria-expanded={open}
         aria-controls={open ? listboxId : undefined}
         class={cn(
-          "border-input bg-background dark:bg-input/20 ring-offset-background flex h-9 min-h-[44px] sm:min-h-0 w-full items-center justify-between rounded-sm border px-3 py-1 text-base outline-none transition-[border-color] md:text-sm",
+          "border-input bg-background ring-offset-background flex h-9 min-h-[44px] sm:min-h-0 w-full items-center justify-between rounded-sm border px-3 py-1 text-base outline-none transition-[border-color] md:text-sm",
           "focus-visible:border-foreground/40 focus-visible:ring-2 focus-visible:ring-ring",
           "disabled:cursor-not-allowed disabled:opacity-50",
           !value && "text-muted-foreground",
           className
         )}>
-        <span class="truncate">{selectedLabel || placeholder || ''}</span>
-        <ChevronDown class="h-4 w-4 shrink-0 opacity-50" />
+        <span id={valueId} class="truncate">{selectedLabel || placeholder || ''}</span>
+        <ChevronDown class="h-4 w-4 shrink-0 opacity-50" aria-hidden="true" />
       </button>
     {/snippet}
   </PopoverTrigger>

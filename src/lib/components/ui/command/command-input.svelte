@@ -2,6 +2,7 @@
   import { Command as CommandPrimitive } from "bits-ui";
   import SearchIcon from "@lucide/svelte/icons/search";
   import { cn } from "#lib/utils.js";
+  import { commandListId } from "./command.svelte";
 
   let {
     ref = $bindable(null),
@@ -9,6 +10,8 @@
     value = $bindable(""),
     ...restProps
   }: CommandPrimitive.InputProps = $props();
+
+  const listId = commandListId();
 </script>
 
 <div class="flex h-9 items-center gap-2 px-3" data-slot="command-input-wrapper">
@@ -22,5 +25,10 @@
     bind:ref
     {...restProps}
     bind:value
-  />
+  >
+    <!-- The input controls the listbox. The primitive names the viewport inside it. -->
+    {#snippet child({ props })}
+      <input {...props} aria-controls={restProps["aria-controls"] ?? listId} bind:value />
+    {/snippet}
+  </CommandPrimitive.Input>
 </div>

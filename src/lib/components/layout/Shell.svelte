@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { goto } from '$app/navigation'
+  import { afterNavigate, goto } from '$app/navigation'
+  import { MediaQuery } from 'svelte/reactivity'
   import Sidebar from './Sidebar.svelte'
   import Header from './Header.svelte'
-  import CommandPalette from '#lib/components/CommandPalette.svelte'
-  import SettingsModal from '#lib/components/SettingsModal.svelte'
+  import LazyDialog from '#lib/components/shared/LazyDialog.svelte'
+  import * as Dialog from '#lib/components/ui/dialog/index.js'
   import StepUpModal from '#lib/components/shared/StepUpModal.svelte'
   import { usePreferences } from '#lib/stores/preferences.svelte.js'
   import { useSettingsModal } from '#lib/stores/settings-modal.svelte.js'
@@ -14,6 +15,7 @@
   import { features } from '#lib/config/features.js'
   import { visibleNavItems } from '#lib/config/navigation.js'
   import { isMacPlatform } from '#lib/utils.js'
+  import X from '@lucide/svelte/icons/x'
   import type { Snippet } from 'svelte'
 
   let { children }: { children?: Snippet } = $props()
@@ -28,12 +30,16 @@
   const visibleNav = $derived(visibleNavItems(auth, hasAccount))
   let commandOpen = $state(false)
   let mobileOpen = $state(false)
-  let sidebarToggleRef = $state<HTMLButtonElement | null>(null)
 
-  const isMobile = () => typeof window !== 'undefined' && window.innerWidth < 768
+  const mobile = new MediaQuery('width < 48rem')
+  const sidebarExpanded = $derived(mobile.current ? mobileOpen : !prefs.sidebarCollapsed)
+
+  // The menu closes when it has done its work: a page change or a dialog on top of it.
+  afterNavigate(() => { mobileOpen = false })
+  $effect(() => { if (settingsModal.open || commandOpen) mobileOpen = false })
 
   function toggleSidebar() {
-    if (isMobile()) mobileOpen = !mobileOpen
+    if (mobile.current) mobileOpen = !mobileOpen
     else prefs.sidebarCollapsed = !prefs.sidebarCollapsed
   }
 
@@ -126,28 +132,26 @@
 <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-sm focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground">
   Skip to main content
 </a>
-<div class="app-shell h-screen" class:sidebar-collapsed={prefs.sidebarCollapsed}>
+<div class="app-shell h-dvh" class:sidebar-collapsed={prefs.sidebarCollapsed}>
   <!-- Desktop sidebar -->
   <div class="hidden md:block overflow-hidden">
     <Sidebar collapsed={prefs.sidebarCollapsed} />
   </div>
-  <!-- Mobile sidebar overlay -->
-  {#if mobileOpen}
-    <div class="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu" tabindex={-1}
-      onkeydown={(e: KeyboardEvent) => { if (e.key === 'Escape') { mobileOpen = false; sidebarToggleRef?.focus() } }}>
-      <button type="button" class="absolute inset-0 bg-foreground/50 dark:bg-foreground/30" aria-label="Close navigation menu" onclick={() => { mobileOpen = false; sidebarToggleRef?.focus() }}></button>
-      <div class="relative z-10 h-full w-60" onfocusout={(e: FocusEvent) => {
-        const related = e.relatedTarget as Node | null
-        const container = e.currentTarget as HTMLElement
-        if (related && !container.contains(related)) { mobileOpen = false; sidebarToggleRef?.focus() }
-      }}>
-        <Sidebar collapsed={false} />
-      </div>
-    </div>
-  {/if}
+  <!-- Mobile sidebar -->
+  <Dialog.Root bind:open={() => mobileOpen && mobile.current, (v) => { mobileOpen = v }}>
+    <Dialog.Content showCloseButton={false}
+      class="left-0 top-0 flex h-dvh max-h-none w-60 max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 bg-sidebar p-0 sm:max-w-none sm:p-0 data-[state=open]:zoom-in-100 data-[state=closed]:zoom-out-100">
+      <Dialog.Title class="sr-only">Navigation menu</Dialog.Title>
+      <Dialog.Description class="sr-only">Accounts, pages and settings</Dialog.Description>
+      <div class="min-h-0 flex-1"><Sidebar collapsed={false} /></div>
+      <Dialog.Close class="order-first flex min-h-11 items-center justify-end gap-2 border-r px-4 text-sm font-medium text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring" aria-label="Close navigation menu">
+        <X class="size-4" aria-hidden="true" />
+      </Dialog.Close>
+    </Dialog.Content>
+  </Dialog.Root>
   <div class="flex flex-1 flex-col overflow-hidden min-w-0">
-    <Header onOpenCommandPalette={() => commandOpen = true} onToggleSidebar={toggleSidebar} bind:sidebarToggleRef />
-    <main id="main-content" class="relative flex-1 overflow-y-auto bg-background">
+    <Header onOpenCommandPalette={() => commandOpen = true} onToggleSidebar={toggleSidebar} {sidebarExpanded} />
+    <main id="main-content" tabindex="-1" class="relative outline-none flex-1 overflow-y-auto bg-background">
       <div class="bg-non-doodle pointer-events-none absolute inset-0 z-0" aria-hidden="true"></div>
       <div class="relative z-[1] p-3 sm:p-4 md:p-6">
         {#if children}{@render children()}{/if}
@@ -156,8 +160,12 @@
   </div>
 </div>
 
-<CommandPalette bind:open={commandOpen} />
-<SettingsModal />
+<LazyDialog open={commandOpen} load={() => import('#lib/components/CommandPalette.svelte')}>
+  {#snippet children(CommandPalette)}<CommandPalette bind:open={commandOpen} />{/snippet}
+</LazyDialog>
+<LazyDialog open={settingsModal.open} load={() => import('#lib/components/SettingsModal.svelte')}>
+  {#snippet children(SettingsModal)}<SettingsModal />{/snippet}
+</LazyDialog>
 <StepUpModal />
 
 <style>

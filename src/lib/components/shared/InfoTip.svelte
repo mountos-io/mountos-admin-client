@@ -1,6 +1,4 @@
 <script lang="ts" module>
-  let _counter = 0
-
   export type InlineSegment = { kind: 'text' | 'bold' | 'code'; value: string }
   export type Block = { kind: 'list'; items: InlineSegment[][] } | { kind: 'para'; lines: InlineSegment[][] }
 
@@ -43,85 +41,46 @@
 
 <script lang="ts">
   import Lightbulb from '@lucide/svelte/icons/lightbulb'
+  import { createTip, portal } from './tip.svelte.js'
 
-  let { text, width = 400 }: { text: string; width?: number } = $props()
+  // `label` is the subject of the tip. `labelledby` is the id of an element that shows it.
+  type Subject = { label: string; labelledby?: never } | { labelledby: string; label?: never }
+  let { text, width = 400, label, labelledby }: { text: string; width?: number } & Subject = $props()
 
-  let show = $state(false)
-  let pos = $state({ left: '0px', top: '0px', transform: 'translate(-50%, -100%)' })
-  let el: HTMLButtonElement | undefined = $state()
-  const tipId = `infotip-${++_counter}`
-
+  const tip = createTip(() => width, 160)
+  const uid = $props.id()
+  const tipId = `${uid}-tip`
   const blocks = $derived(parseBlocks(text))
-
-  function open(e: PointerEvent | FocusEvent) {
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
-    const vw = window.innerWidth
-    const pad = 12
-    const pw = Math.min(width, vw - pad * 2)
-    let left = r.left + r.width / 2
-    let top = r.top - 8
-    let transform = 'translate(-50%, -100%)'
-    if (left - pw / 2 < pad) left = pad + pw / 2
-    else if (left + pw / 2 > vw - pad) left = vw - pad - pw / 2
-    if (top - 160 < pad) { top = r.bottom + 8; transform = 'translate(-50%, 0)' }
-    pos = { left: `${left}px`, top: `${top}px`, transform }
-    show = true
-  }
-
-  function close() { show = false }
-
-  // Dismiss on Escape, scroll, or resize; WCAG 1.4.13 (Content on Hover or Focus).
-  $effect(() => {
-    if (!show) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
-    const onScrollOrResize = () => close()
-    window.addEventListener('keydown', onKey)
-    window.addEventListener('scroll', onScrollOrResize, true)
-    window.addEventListener('resize', onScrollOrResize)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      window.removeEventListener('scroll', onScrollOrResize, true)
-      window.removeEventListener('resize', onScrollOrResize)
-    }
-  })
-
-  // Portal the tooltip to document.body so `position: fixed` resolves to the
-  // viewport even when an ancestor has a transform (e.g. Dialog content).
-  function portal(node: HTMLElement) {
-    document.body.appendChild(node)
-    return {
-      destroy() {
-        if (node.parentNode) node.parentNode.removeChild(node)
-      },
-    }
-  }
 </script>
 
 <button
   type="button"
-  bind:this={el}
-  class="inline-flex cursor-help bg-transparent border-none px-1 py-2.5 pointer-coarse:p-2 pointer-coarse:-m-2 items-center justify-center focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-sm"
-  aria-label="More info"
-  aria-describedby={show ? tipId : undefined}
-  onpointerenter={open}
-  onpointerleave={close}
-  onfocus={open}
-  onblur={close}
+  id={uid}
+  class="hit-area inline-flex cursor-help bg-transparent border-none p-1 items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+  aria-label={label ? `More info: ${label}` : 'More info:'}
+  aria-labelledby={labelledby ? `${uid} ${labelledby}` : undefined}
+  aria-describedby={tip.show ? tipId : undefined}
+  onpointerenter={tip.open}
+  onpointerleave={tip.leave}
+  onfocus={tip.open}
+  onblur={tip.close}
 >
   <Lightbulb class="size-3.5 text-warning" aria-hidden="true" />
-  <span class="sr-only">More info</span>
 </button>
 
-{#if show}
+{#if tip.show}
   <div
     use:portal
     id={tipId}
     role="tooltip"
-    class="fixed z-50 pointer-events-none rounded-sm border border-border bg-card px-3.5 py-3"
-    style:left={pos.left}
-    style:top={pos.top}
-    style:transform={pos.transform}
+    class="fixed z-50 pointer-events-auto rounded-sm border border-border bg-card px-3.5 py-3"
+    style:left={tip.pos.left}
+    style:top={tip.pos.top}
+    style:transform={tip.pos.transform}
     style:max-width="min({width}px, calc(100vw - 1.5rem))"
+    onpointerenter={tip.keep}
+    onpointerleave={tip.leave}
+    onpointerdown={(e) => e.stopPropagation()}
   >
     <div class="grid gap-2 text-base leading-relaxed text-foreground">
       {#each blocks as block}

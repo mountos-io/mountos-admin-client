@@ -7,7 +7,7 @@
 
   let {
     options, value = $bindable(''), placeholder = 'Select...',
-    onchange, class: className, label, controls,
+    onchange, class: className, label,
   }: {
     options: readonly { value: string; label: string }[]
     value?: string
@@ -15,11 +15,28 @@
     onchange?: (value: string) => void
     class?: string
     label?: string
-    controls?: string
   } = $props()
 
+  const uid = $props.id()
   let open = $state(false)
-  const selectedLabel = $derived(options.find(o => o.value === value)?.label ?? '')
+  let listboxEl = $state<HTMLDivElement | null>(null)
+  const selectedIndex = $derived(options.findIndex(o => o.value === value))
+  const selectedLabel = $derived(options[selectedIndex]?.label ?? '')
+  const name = $derived(label ?? placeholder)
+
+  let activeIndex = $state(0)
+
+  function focusOption(index: number) {
+    activeIndex = Math.max(0, Math.min(index, options.length - 1))
+    listboxEl?.querySelectorAll<HTMLButtonElement>('[role="option"]')[activeIndex]?.focus()
+  }
+
+  function onOptionKeydown(e: KeyboardEvent) {
+    const target = { ArrowDown: activeIndex + 1, ArrowUp: activeIndex - 1, Home: 0, End: options.length - 1 }[e.key]
+    if (target === undefined) return
+    e.preventDefault()
+    focusOption(target)
+  }
 </script>
 
 <Popover bind:open>
@@ -28,8 +45,8 @@
       <Button {...props} variant="outline" size="sm"
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={label ?? placeholder}
-        aria-controls={controls}
+        aria-label={selectedLabel ? `${name}: ${selectedLabel}` : name}
+        aria-controls={open ? `${uid}-listbox` : undefined}
         class={cn(
           "justify-between gap-1.5 min-w-24 max-w-[12rem] min-h-[44px] sm:min-h-0",
           value ? "font-semibold" : "font-normal text-muted-foreground",
@@ -40,13 +57,15 @@
       </Button>
     {/snippet}
   </PopoverTrigger>
-  <PopoverContent class="w-[--bits-popover-anchor-width] min-w-36 p-1" align="start">
-    <div role="listbox" aria-label={label ?? placeholder}>
-      {#each options as opt (opt.value)}
+  <PopoverContent class="w-[--bits-popover-anchor-width] min-w-36 p-1" align="start"
+    onOpenAutoFocus={(e) => { e.preventDefault(); focusOption(selectedIndex) }}>
+    <div bind:this={listboxEl} id="{uid}-listbox" role="listbox" aria-label={name}>
+      {#each options as opt, i (opt.value)}
         <button
           type="button"
           role="option"
           aria-selected={opt.value === value}
+          tabindex={i === activeIndex ? 0 : -1}
           class={cn(
             "flex w-full items-center gap-2 rounded-sm px-2 py-2 text-sm outline-none cursor-pointer min-h-[44px] sm:min-h-0",
             "hover:bg-accent hover:text-accent-foreground",
@@ -54,14 +73,7 @@
             opt.value === value && "bg-accent/50"
           )}
           onclick={() => { value = opt.value; open = false; onchange?.(opt.value) }}
-          onkeydown={(e: KeyboardEvent) => {
-            const el = e.currentTarget as HTMLElement
-            if (e.key === 'ArrowDown') { e.preventDefault(); (el.nextElementSibling as HTMLElement | null)?.focus() }
-            else if (e.key === 'ArrowUp') { e.preventDefault(); (el.previousElementSibling as HTMLElement | null)?.focus() }
-            else if (e.key === 'Home') { e.preventDefault(); (el.parentElement?.firstElementChild as HTMLElement | null)?.focus() }
-            else if (e.key === 'End') { e.preventDefault(); (el.parentElement?.lastElementChild as HTMLElement | null)?.focus() }
-            else if (e.key === 'Escape') { e.preventDefault(); open = false }
-          }}
+          onkeydown={onOptionKeydown}
         >
           <Check class={cn("h-4 w-4 shrink-0", opt.value === value ? "opacity-100" : "opacity-0")} aria-hidden="true" />
           <span class="truncate">{opt.label}</span>

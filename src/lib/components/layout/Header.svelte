@@ -14,7 +14,6 @@
   import ShieldAlert from '@lucide/svelte/icons/shield-alert';
   import AlertOctagon from '@lucide/svelte/icons/alert-octagon';
   import ConfirmDialog from '#lib/components/shared/ConfirmDialog.svelte';
-  import { usePreferences } from '#lib/stores/preferences.svelte.js';
   import { useLicense } from '#lib/core/stores/license.svelte.js';
   import { useSettingsModal } from '#lib/stores/settings-modal.svelte.js';
   import { isMacPlatform } from '#lib/utils.js';
@@ -22,7 +21,6 @@
   const auth = useAuth();
   const accountStore = useAccounts();
   const regionStore = useRegions();
-  const prefs = usePreferences();
   const licenseStore = useLicense();
   const settingsModal = useSettingsModal();
   const modSymbol = isMacPlatform() ? '⌘' : 'Ctrl+';
@@ -80,19 +78,16 @@
     return s.charAt(0).toUpperCase() + s.slice(1)
   }
 
-  let { onOpenCommandPalette = () => {}, onToggleSidebar, sidebarToggleRef = $bindable(null) }: { onOpenCommandPalette?: () => void; onToggleSidebar?: () => void; sidebarToggleRef?: HTMLButtonElement | null } = $props()
+  let { onOpenCommandPalette, onToggleSidebar, sidebarExpanded }: { onOpenCommandPalette: () => void; onToggleSidebar: () => void; sidebarExpanded: boolean } = $props()
   let signOutOpen = $state(false)
 </script>
 
 <header class="sticky top-0 z-40 flex h-14 items-center gap-3 border-b bg-background px-4">
   <button
-    bind:this={sidebarToggleRef}
     class="flex h-9 w-9 min-h-[44px] min-w-[44px] sm:min-h-9 sm:min-w-9 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-    onclick={() => onToggleSidebar
-      ? onToggleSidebar()
-      : prefs.sidebarCollapsed = !prefs.sidebarCollapsed}
+    onclick={onToggleSidebar}
     aria-label="Toggle sidebar"
-    aria-expanded={!prefs.sidebarCollapsed}
+    aria-expanded={sidebarExpanded}
     title={`Toggle sidebar (${modSymbol}B)`}
   >
     <PanelLeft class="h-4 w-4" />
@@ -100,17 +95,17 @@
 
   <div class="h-4 w-px bg-border"></div>
 
-  <Breadcrumb.Breadcrumb class="min-w-0 flex-1 relative mask-breadcrumb">
-    <Breadcrumb.BreadcrumbList class="flex-nowrap overflow-x-auto scrollbar-none">
+  <Breadcrumb.Breadcrumb class="@container min-w-0 flex-1 relative">
+    <Breadcrumb.BreadcrumbList class="flex-nowrap">
       {#each crumbs as crumb, i}
         {#if i > 0}
-          <Breadcrumb.BreadcrumbSeparator />
+          <Breadcrumb.BreadcrumbSeparator class="hidden @md:block" />
         {/if}
-        <Breadcrumb.BreadcrumbItem>
+        <Breadcrumb.BreadcrumbItem class={i < crumbs.length - 1 ? 'hidden min-w-6 @md:inline-flex' : 'min-w-0'}>
           {#if crumb.href}
-            <Breadcrumb.BreadcrumbLink href={crumb.href}>{crumb.label}</Breadcrumb.BreadcrumbLink>
+            <Breadcrumb.BreadcrumbLink href={crumb.href} class="truncate">{crumb.label}</Breadcrumb.BreadcrumbLink>
           {:else}
-            <Breadcrumb.BreadcrumbPage>{crumb.label}</Breadcrumb.BreadcrumbPage>
+            <Breadcrumb.BreadcrumbPage class="truncate">{crumb.label}</Breadcrumb.BreadcrumbPage>
           {/if}
         </Breadcrumb.BreadcrumbItem>
       {/each}
@@ -122,13 +117,13 @@
       type="button"
       onclick={onOpenCommandPalette}
       aria-label="Open command palette"
-      class="flex items-center gap-2 rounded-sm border border-border bg-transparent px-2 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-w-[180px] md:px-3 justify-between"
+      class="flex items-center gap-2 rounded-sm border border-border bg-transparent min-h-[44px] min-w-[44px] sm:min-h-9 px-2 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-w-[180px] md:px-3 justify-between"
     >
       <div class="flex items-center gap-2">
         <Search class="h-4 w-4" aria-hidden="true" />
-        <span class="hidden sm:inline">Search</span>
+        <span class="hidden lg:inline">Search</span>
       </div>
-      <kbd class="pointer-events-none hidden sm:inline-flex h-5 select-none items-center gap-1 rounded border border-border bg-muted px-1.5 font-mono text-xs font-medium text-muted-foreground">
+      <kbd class="pointer-events-none hidden lg:inline-flex h-5 select-none items-center gap-1 rounded border border-border bg-muted px-1.5 font-mono text-xs font-medium text-muted-foreground">
         <span class="text-sm">{modSymbol}</span>K
       </kbd>
     </button>
@@ -179,7 +174,7 @@
     {/if}
     {#if auth.user}
       <span class="hidden lg:inline rounded-sm bg-muted px-1.5 py-0.5 text-sm font-medium text-muted-foreground" aria-label="Role: {auth.user.role}">{auth.user.role}</span>
-      <span class="hidden md:inline text-sm text-muted-foreground truncate max-w-[clamp(80px,15vw,200px)]" aria-label="User: {auth.user.name}">{auth.user.name}</span>
+      <span class="hidden lg:inline text-sm text-muted-foreground truncate max-w-[clamp(80px,15vw,200px)]" aria-label="User: {auth.user.name}">{auth.user.name}</span>
     {/if}
     <button
       type="button"
@@ -194,10 +189,3 @@
 </header>
 
 <ConfirmDialog bind:open={signOutOpen} title="Sign Out" description="Are you sure you want to sign out? Your session will be terminated." confirmLabel="Sign Out" icon={LogOut} onConfirm={() => auth.signOut()} />
-
-<style>
-  :global(.mask-breadcrumb) {
-    mask-image: linear-gradient(to right, black calc(100% - clamp(1rem, 5vw, 2rem)), transparent);
-    -webkit-mask-image: linear-gradient(to right, black calc(100% - clamp(1rem, 5vw, 2rem)), transparent);
-  }
-</style>

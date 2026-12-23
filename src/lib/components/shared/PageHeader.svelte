@@ -11,7 +11,7 @@
   } = $props()
 </script>
 
-<div class="flex items-center justify-between gap-3">
+<div class="flex flex-wrap items-center justify-between gap-3">
   <h1 class="text-2xl font-bold tracking-tight">{title}</h1>
   {#if children || action}
     <div class="flex flex-wrap items-center justify-end gap-2">

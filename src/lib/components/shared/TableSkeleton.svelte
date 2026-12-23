@@ -19,7 +19,7 @@
 </script>
 
 <div role="status" aria-busy="true" aria-label={caption}>
-  <Table>
+  <Table containerLabel={caption}>
     <caption class="sr-only">{caption}</caption>
     <TableHeader>
       {@render header()}

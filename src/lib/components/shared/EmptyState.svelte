@@ -4,11 +4,12 @@
     description?: string
     action?: { label: string; href: string }
   } = $props()
+  const uid = $props.id()
 </script>
 
-<section aria-labelledby="empty-heading" class="flex flex-col items-center justify-center py-8 sm:py-16 text-center">
+<section aria-labelledby={uid} class="flex flex-col items-center justify-center py-8 sm:py-16 text-center">
   <div class="empty-bracket relative px-10 py-6">
-    <h2 id="empty-heading" class="text-sm tracking-widest text-foreground/80 font-medium uppercase">[ {title.toLowerCase()} ]</h2>
+    <h2 id={uid} class="text-sm tracking-widest text-foreground font-medium uppercase">[ {title.toLowerCase()} ]</h2>
   </div>
   {#if description}
     <p class="mt-3 text-base text-muted-foreground max-w-xs">{description}</p>
@@ -16,7 +17,7 @@
   {#if action}
     <a
       href={action.href}
-      class="mt-4 inline-flex items-center gap-1.5 rounded-sm border border-primary/30 bg-primary/5 px-4 py-2 text-sm font-medium text-primary transition-colors hover:bg-primary/10"
+      class="mt-4 inline-flex items-center gap-1.5 rounded-sm border border-primary/30 bg-primary/5 px-4 py-2 pointer-coarse:min-h-11 text-sm font-medium text-primary transition-colors hover:bg-primary/10"
     >
       {action.label}
     </a>

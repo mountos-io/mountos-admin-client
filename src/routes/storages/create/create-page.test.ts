@@ -42,7 +42,7 @@ beforeEach(() => { vi.clearAllMocks() })
 describe('storages/create', () => {
   it('shows the copyset advisory notice for a block storage, with no member-drafting form', async () => {
     await renderPage()
-    await fireEvent.click(screen.getByRole('button', { name: 'Storage Type' }))
+    await fireEvent.click(screen.getByRole('button', { name: /^Storage Type/ }))
     await fireEvent.click(await screen.findByRole('option', { name: 'Block' }))
 
     expect(await screen.findByText(/This storage starts with no copyset servers/)).toBeInTheDocument()
@@ -52,7 +52,7 @@ describe('storages/create', () => {
 
   it('does not show the copyset advisory for an object storage', async () => {
     await renderPage()
-    await fireEvent.click(screen.getByRole('button', { name: 'Storage Type' }))
+    await fireEvent.click(screen.getByRole('button', { name: /^Storage Type/ }))
     await fireEvent.click(await screen.findByRole('option', { name: 'Object' }))
 
     expect(screen.queryByText(/This storage starts with no copyset servers/)).not.toBeInTheDocument()
@@ -60,7 +60,7 @@ describe('storages/create', () => {
 
   it('keeps Create Storage disabled until the bucket is verified, with no member fields to fill first', async () => {
     await renderPage()
-    await fireEvent.click(screen.getByRole('button', { name: 'Storage Type' }))
+    await fireEvent.click(screen.getByRole('button', { name: /^Storage Type/ }))
     await fireEvent.click(await screen.findByRole('option', { name: 'Block' }))
     await fireEvent.input(screen.getByLabelText('Name'), { target: { value: 'my-storage' } })
 

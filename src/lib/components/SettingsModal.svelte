@@ -575,7 +575,7 @@
                     {@const active = preset.name === 'mountOS Light' ? !prefs.skin || prefs.skin === 'mountOS Light' : prefs.skin === preset.name}
                     <button
                       class="skin-swatch {active ? 'ring-2 ring-primary' : ''}"
-                      style="--sw-bg: {preset.color('background')}; --sw-fg: {preset.color('primary')};"
+                      style="--sw-bg: {preset.color('background')}; --sw-fg: {preset.color('primary')}; --sw-text: {preset.color('foreground')};"
                       onclick={() => prefs.skin = preset.name === 'mountOS Light' ? '' : preset.name}
                       aria-label={preset.name === 'mountOS Light' ? 'mountOS (default)' : preset.name}
                       aria-pressed={active}
@@ -596,7 +596,7 @@
                     {@const active = preset.name === 'mountOS Dark' ? !prefs.skin || prefs.skin === 'mountOS Dark' : prefs.skin === preset.name}
                     <button
                       class="skin-swatch {active ? 'ring-2 ring-primary' : ''}"
-                      style="--sw-bg: {preset.color('background')}; --sw-fg: {preset.color('primary')};"
+                      style="--sw-bg: {preset.color('background')}; --sw-fg: {preset.color('primary')}; --sw-text: {preset.color('foreground')};"
                       onclick={() => prefs.skin = preset.name === 'mountOS Dark' ? '' : preset.name}
                       aria-label={preset.name === 'mountOS Dark' ? 'mountOS (default)' : preset.name}
                       aria-pressed={active}
@@ -640,7 +640,7 @@
                     }}
                     aria-label="Accent hue"
                     class="accent-strip w-full cursor-pointer"
-                    style="background: linear-gradient(to right, {gradient}); --aw-thumb: {accentSwatchColor(strandHue, chroma, mode)};"
+                    style="background-image: linear-gradient(to right, {gradient}); --aw-thumb: {accentSwatchColor(strandHue, chroma, mode)};"
                   />
                   <p class="text-xs text-muted-foreground">{activeHue === null ? 'Default' : accentHueLabel(strandHue)}</p>
                 </div>
@@ -948,7 +948,7 @@
                           <button
                             type="button"
                             onclick={() => startRenamePasskey(cred)}
-                            class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-8 sm:min-w-8 opacity-70 hover:opacity-100 hover:text-primary transition-opacity"
+                            class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-8 sm:min-w-8 text-muted-foreground hover:text-primary transition-opacity"
                             title="Rename"
                             aria-label={`Rename ${cred.label}`}
                           >
@@ -958,7 +958,7 @@
                             type="button"
                             onclick={() => confirmRemovePasskey(cred)}
                             disabled={removingPasskey}
-                            class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-8 sm:min-w-8 opacity-70 hover:opacity-100 hover:text-destructive transition-opacity"
+                            class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-8 sm:min-w-8 text-muted-foreground hover:text-destructive transition-opacity"
                             title="Remove"
                             aria-label={`Remove ${cred.label}`}
                           >
@@ -1184,12 +1184,12 @@
               </div>
 
               {#if releases.error}
-                <p class="text-sm text-amber-600 dark:text-amber-500">
+                <p class="text-sm text-warning">
                   Showing the last known data; the most recent check failed ({releases.error}).
                 </p>
               {/if}
 
-              <Table>
+              <Table containerLabel="Releases">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Release unit</TableHead>
@@ -1385,7 +1385,7 @@
   .sw-label {
     font-size: var(--text-xs);
     font-weight: 500;
-    color: var(--sw-fg);
+    color: var(--sw-text);
     white-space: nowrap;
   }
 
@@ -1435,7 +1435,10 @@
   .accent-strip {
     appearance: none;
     -webkit-appearance: none;
-    height: 10px;
+    /* The transparent border makes the target 24px high around a 10px track. */
+    height: 24px;
+    border-block: 7px solid transparent;
+    background-clip: padding-box;
     border-radius: var(--radius);
     outline: none;
   }
@@ -1483,6 +1486,11 @@
   }
 
   @media (pointer: coarse) {
+    .accent-strip {
+      height: 44px;
+      border-block-width: 17px;
+    }
+
     .accent-strip::-webkit-slider-thumb {
       width: 26px;
       height: 26px;
@@ -1497,10 +1505,19 @@
   .brightness-slider {
     appearance: none;
     -webkit-appearance: none;
-    height: 6px;
+    /* The transparent border makes the target 24px high around a 6px track. */
+    height: 24px;
+    border-block: 9px solid transparent;
     border-radius: 4px;
-    background: var(--border);
+    background: var(--input) padding-box;
     outline: none;
+  }
+
+  @media (pointer: coarse) {
+    .brightness-slider {
+      height: 44px;
+      border-block-width: 19px;
+    }
   }
 
   .brightness-slider:focus-visible {

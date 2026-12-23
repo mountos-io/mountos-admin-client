@@ -104,7 +104,7 @@
       <button
         type="button"
         onclick={copySecret}
-        class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-8 sm:min-w-8 opacity-70 hover:opacity-100 hover:text-primary transition-opacity"
+        class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-8 sm:min-w-8 text-muted-foreground hover:text-primary transition-opacity"
         title="Copy"
         aria-label="Copy secret key"
       >

@@ -12,15 +12,16 @@
     class?: string
     children: Snippet
   } = $props()
+  const uid = $props.id()
+  const labelId = $derived(id ?? uid)
 </script>
 
-<Label {id} for={forId} class={className}>
-  {#if tooltip}
-    <span class="inline-flex items-center gap-1">
-      {@render children()}
-      <InfoTip text={tooltip} />
-    </span>
-  {:else}
-    {@render children()}
-  {/if}
-</Label>
+<!-- The tip is a sibling of the label: a button inside a label adds its name to the name of the field. -->
+{#if tooltip}
+  <span class="inline-flex items-center gap-1">
+    <Label id={labelId} for={forId} class={className}>{@render children()}</Label>
+    <InfoTip text={tooltip} labelledby={labelId} />
+  </span>
+{:else}
+  <Label {id} for={forId} class={className}>{@render children()}</Label>
+{/if}

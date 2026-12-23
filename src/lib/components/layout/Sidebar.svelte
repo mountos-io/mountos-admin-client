@@ -79,11 +79,11 @@
     'flex h-full w-full flex-col border-r bg-sidebar',
   )}
 >
-  <div class={cn('p-4', collapsed && 'px-2')}><AccountSwitcher collapsed={collapsed} /></div>
+  <div class={cn('shrink-0 p-4', collapsed && 'px-2')}><AccountSwitcher collapsed={collapsed} /></div>
 
   <nav
     aria-label="Main navigation"
-    class={cn('flex-1 space-y-1 py-2', collapsed ? 'px-1.5' : 'px-3')}
+    class={cn('min-h-0 flex-1 space-y-1 overflow-y-auto py-2', collapsed ? 'px-1.5' : 'px-3')}
   >
     {#each visibleNav as item, i (item.href)}
       {@const Icon = item.iconComponent ?? iconMap[item.icon] ?? Box}
@@ -92,6 +92,7 @@
       {@const shortcut = navShortcut(i)}
       <a
         href={item.href}
+        data-slot="sidebar-link"
         title={collapsed ? item.label : undefined}
         aria-label={collapsed ? item.label : undefined}
         aria-current={active ? 'page' : undefined}
@@ -124,7 +125,7 @@
       </a>
     {/each}
   </nav>
-  <div class={cn('border-t border-sidebar-border', collapsed ? 'p-1.5' : 'p-3')}>
+  <div class={cn('shrink-0 border-t border-sidebar-border', collapsed ? 'p-1.5' : 'p-3')}>
     <button
       type="button"
       onclick={() => settingsModal.show()}
@@ -153,25 +154,22 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 18px;
-    height: 18px;
-    padding: 0 4px;
+    min-width: 1.5rem;
+    height: 1.5rem;
+    padding: 0 0.375rem;
     border-radius: var(--radius-xl);
     background: var(--destructive);
     color: var(--destructive-foreground);
-    font-size: 0.7rem;
+    font-size: 1rem;
     font-weight: 600;
     line-height: 1;
     font-variant-numeric: tabular-nums;
   }
 
   .collapsed-badge {
-    right: 2px;
-    top: 2px;
+    right: -0.125rem;
+    top: -0.25rem;
     transform: none;
-    min-width: 16px;
-    height: 16px;
-    font-size: 0.7rem;
   }
 
   .bell-ring {
