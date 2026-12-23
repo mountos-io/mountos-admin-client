@@ -54,36 +54,35 @@ export class TokenAuthAdapter implements AuthAdapter {
   }
 
   async getUser(): Promise<UserInfo | null> {
-    const token = sessionStorage.getItem(this.tokenKey)
-    if (!token) return this.bootstrapFromCookie()
-    try {
-      const res = await fetch(this.config.userEndpoint, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-      if (res.ok) {
-        const data = await res.json()
-        this.cacheBootstrapData(data)
-        return toUserInfo(data)
-      }
-      if (res.status === 401) return await this.tryRefresh()
-    } catch (e) {
-      console.warn('Failed to fetch user:', e)
-    }
-    return null
+    if (!sessionStorage.getItem(this.tokenKey)) return this.bootstrapFromCookie()
+    const user = await this.fetchUser()
+    if (user) return user
+    if (!await this.tryRefreshToken()) return null
+    const renewed = await this.fetchUser()
+    if (!renewed) this.clearTokens()
+    return renewed
   }
 
   private async bootstrapFromCookie(): Promise<UserInfo | null> {
-    try {
-      const res = await fetch(this.config.userEndpoint, { credentials: 'same-origin' })
-      if (!res.ok) return null
-      const data = await res.json()
-      if (data.token) this.storeTokens(data.token, data.refreshToken)
-      this.cacheBootstrapData(data)
-      return toUserInfo(data)
-    } catch (e) {
-      console.warn('Cookie bootstrap failed:', e)
-      return null
-    }
+    const data = await this.readUser({ credentials: 'same-origin' })
+    if (!data) return null
+    if (data.token) this.storeTokens(data.token as string, data.refreshToken as string | undefined)
+    return toUserInfo(data)
+  }
+
+  private async fetchUser(): Promise<UserInfo | null> {
+    const data = await this.readUser({ headers: await this.getRequestHeaders() })
+    return data && toUserInfo(data)
+  }
+
+  // Returns null on a 401 only. Any other failure throws, because the session can still be valid.
+  private async readUser(init: RequestInit): Promise<Record<string, unknown> | null> {
+    const res = await fetch(this.config.userEndpoint, init)
+    if (res.status === 401) return null
+    if (!res.ok) throw new ApiError(`session check failed (${res.status})`, res.status)
+    const data = await res.json() as Record<string, unknown>
+    this.cacheBootstrapData(data)
+    return data
   }
 
   async getRequestHeaders(): Promise<Record<string, string>> {
@@ -112,20 +111,5 @@ export class TokenAuthAdapter implements AuthAdapter {
     }
     this.storeTokens(data.token, data.refreshToken)
     return true
-  }
-
-  private async tryRefresh(): Promise<UserInfo | null> {
-    const refreshed = await this.tryRefreshToken()
-    if (!refreshed) return null
-    const res = await fetch(this.config.userEndpoint, {
-      headers: await this.getRequestHeaders(),
-    })
-    if (res.ok) {
-      const data = await res.json()
-      this.cacheBootstrapData(data)
-      return toUserInfo(data)
-    }
-    if (res.status === 401) this.clearTokens()
-    return null
   }
 }

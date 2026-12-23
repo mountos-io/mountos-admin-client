@@ -8,6 +8,7 @@
   import { useAuth } from '#lib/core/stores/auth.svelte.js';
   import { useAccounts } from '#lib/core/stores/accounts.svelte.js';
   import { usePreferences } from '#lib/stores/preferences.svelte.js';
+  import { ApiError } from '#lib/core/api/errors.js';
   import { TokenAuthAdapter } from '#lib/core/auth/token.js';
   import Shell from '#lib/components/layout/Shell.svelte';
   import { Skeleton } from '#lib/components/ui/skeleton/index.js';
@@ -32,6 +33,7 @@
   let exchangeError = $state('')
   let progress = $state(0)
   let bootDone = false
+  let bootFailed = $state(false) // the service gave no account list
   let attemptedToken: string | null = null
   let networkRetryUsed = false
 
@@ -87,6 +89,7 @@
         return
       }
       await accountStore.fetchAccounts()
+      bootFailed = false
       const accounts = accountStore.accounts
       if (accounts.length === 0) {
         goto('/accounts/create', { replaceState: true })
@@ -98,6 +101,7 @@
       accountStore.selectAccount((defaultAcct ?? accounts[0]).id);
     } catch(e) {
       bootDone = false;
+      bootFailed = !(e instanceof ApiError) || e.status >= 500;
       console.warn('Bootstrap failed:', e);
     }
   }
@@ -157,6 +161,16 @@
       <Skeleton class="h-8 w-2/3 mx-auto" />
       <Skeleton class="h-4 w-full" />
       <Skeleton class="h-4 w-5/6" />
+    </div>
+  </div>
+{:else if auth.unavailable || bootFailed}
+  <div class="flex h-screen items-center justify-center" role="alert">
+    <div class="text-center">
+      <h1 class="text-2xl font-bold">Service is not available</h1>
+      <p class="mt-2 text-muted-foreground">The dashboard cannot load your session. Please try again in a moment.</p>
+      <button type="button" class="mt-4 rounded-md bg-primary px-4 py-2 text-primary-foreground" onclick={bootstrap}>
+        Try again
+      </button>
     </div>
   </div>
 {:else if !auth.authenticated}

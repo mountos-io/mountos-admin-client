@@ -9,8 +9,11 @@ const webauthn = useWebAuthn()
 let user = $state<UserInfo | null>(null)
 let loading = $state(true)
 let initialized = $state(false)
+let checkFailed = $state(false)
 
 const authenticated = $derived(user !== null)
+// The server could not check the session, so it is not known if the user must sign in.
+const unavailable = $derived(checkFailed && user === null)
 const capabilities = $derived<Capabilities>(user?.capabilities ?? {})
 const isUserRole = $derived(user?.role === ROLE.user)
 const username = $derived(user?.username ?? null)
@@ -34,9 +37,14 @@ async function init() {
   try {
     user = await authAdapter.getUser()
     webauthn.setEnrollmentState(user?.webauthn)
+    checkFailed = false
+    initialized = true
+  } catch (e) {
+    // The next init asks again.
+    console.warn('Session check failed:', e)
+    checkFailed = true
   } finally {
     loading = false
-    initialized = true
   }
 }
 
@@ -54,6 +62,7 @@ export function useAuth() {
     get user() { return user },
     get loading() { return loading },
     get authenticated() { return authenticated },
+    get unavailable() { return unavailable },
     get capabilities() { return capabilities },
     get isUserRole() { return isUserRole },
     get username() { return username },

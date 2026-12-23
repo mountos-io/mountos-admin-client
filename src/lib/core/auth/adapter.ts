@@ -43,6 +43,7 @@ export interface AuthAdapter {
   isAuthenticated(): boolean
   signIn(): Promise<void>
   signOut(): Promise<void>
+  /** Returns null when there is no session or the server refuses it. Throws when the server cannot answer. */
   getUser(): Promise<UserInfo | null>
   getRequestHeaders(): Promise<Record<string, string>>
   /** Refreshes the session token. Returns false when the server refuses the session, and throws on any other failure. */
