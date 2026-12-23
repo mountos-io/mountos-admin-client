@@ -588,7 +588,7 @@ describe.skipIf(!hasRedis)('passkeys', () => {
       const res = await limited.request(path, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       return [res.status, await res.text()]
     }
-    const answer = [503, JSON.stringify({ status: 'failure', message: 'the session store does not answer, try again' })]
+    const answer = [503, JSON.stringify({ status: 'failure', message: 'the service does not answer, try again' })]
     const paths = app.routes.filter(r => r.method === 'POST' && /^\/api\/(webauthn|auth\/(exchange|local\/(?!admin)))/.test(r.path)).map(r => r.path)
     expect(paths.length).toBeGreaterThan(15)
     for (const path of paths) expect([path, ...await ask(path, {})]).toEqual([path, ...answer])

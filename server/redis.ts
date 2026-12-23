@@ -44,7 +44,7 @@ export async function openRedis(url: string): Promise<Redis> {
   return redis
 }
 
-export const NO_REDIS_ANSWER = 'the session store does not answer, try again'
+export const NO_REDIS_ANSWER = 'the service does not answer, try again'
 
 /** True for the error of a command that got no answer from Redis. */
 export const isRedisOutage = (err: unknown) =>
