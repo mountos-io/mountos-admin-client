@@ -1,11 +1,11 @@
 import { Hono } from 'hono'
 import { getCookie } from 'hono/cookie'
-import { dashboardAuth, nowSeconds, SessionInactiveError, SessionRevokedError, UserLookupError } from './auth'
+import { dashboardAuth, nowSeconds, SessionInactiveError, SessionRevokedError, UserLookupError, UserRefusedError } from './auth'
 import { authFailuresTotal } from './metrics'
 import { setTokenCookies, clearTokenCookies, enrichUserResponse, issueSession, COOKIE_SESSION, COOKIE_REFRESH } from './session'
 import { refuseRevokedSession } from './middleware'
 import type { WebAuthnManager } from './webauthn'
-import { ROLE, isAdmin } from './types'
+import { ROLE, isAdmin, type AdminUser } from './types'
 import { portalDb } from './localauth/db'
 import { LOCAL_LOGIN_ENABLED } from './localauth/config'
 import { PortalStore } from './localauth/store'
@@ -21,15 +21,24 @@ export function createSessionRoutes({ webauthnManager }: { webauthnManager: WebA
 
   // Provider token exchange (token in body, not URL)
   app.post('/api/auth/exchange', async (c) => {
+    const authTime = nowSeconds()
+    let user: AdminUser
     try {
-      const authTime = nowSeconds()
       const { token: providerToken } = await c.req.json<{ token: string }>()
-      const user = await dashboardAuth.validateProviderToken(providerToken)
+      user = await dashboardAuth.validateProviderToken(providerToken)
+    } catch (err) {
+      authFailuresTotal.inc({ type: 'provider_exchange' })
+      if (err instanceof UserLookupError || err instanceof UserRefusedError) throw err
+      return c.json({ status: 'failure', message: 'invalid provider token' }, 401)
+    }
+    try {
       return c.json(await issueSession(c, webauthnManager, user, authTime))
     } catch (err) {
       authFailuresTotal.inc({ type: 'provider_exchange' })
-      if (hasOwnAnswer(err)) throw err
-      return c.json({ status: 'failure', message: 'invalid provider token' }, 401)
+      if (err instanceof SessionInactiveError) {
+        throw new UserRefusedError(`user ${JSON.stringify(user.username)} or its account is inactive`)
+      }
+      throw err
     }
   })
 

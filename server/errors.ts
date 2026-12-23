@@ -1,6 +1,6 @@
 import type { Context } from 'hono'
 import { HTTPException } from 'hono/http-exception'
-import { SessionInactiveError, SessionRevokeError, SessionRevokedError, UserLookupError } from './auth'
+import { SessionInactiveError, SessionRevokeError, SessionRevokedError, UserLookupError, UserRefusedError } from './auth'
 import { CodeLimitError, WRONG_CODE_WINDOW } from './localauth/factor'
 import { clearTokenCookies, CookieTooLargeError } from './session'
 
@@ -26,6 +26,10 @@ export function handleError(err: Error, c: Context): Response {
   if (err instanceof SessionRevokeError) {
     console.error(`auth: ${err.message} for ${c.req.method} ${c.req.path}:`, err.cause)
     return c.json({ status: 'failure', message: 'cannot end the sessions of the user now, try again' }, 503)
+  }
+  if (err instanceof UserRefusedError) {
+    console.warn(`auth: sign-in refused for ${c.req.method} ${c.req.path}: ${err.message}`, err.cause ?? '')
+    return c.json({ status: 'failure', message: 'this user cannot sign in, contact your administrator' }, 403)
   }
   if (err instanceof UserLookupError) {
     console.error(`auth: ${err.message} for ${c.req.method} ${c.req.path}:`, err.cause)

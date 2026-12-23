@@ -60,6 +60,10 @@ export class SessionInactiveError extends Error {}
 // stays, so an outage does not sign out active users.
 export class UserLookupError extends Error {}
 
+// The provider token is valid, but its user is unknown or inactive in appserv. The server answers
+// 403 with one text for all these cases, so the answer does not tell which one it is.
+export class UserRefusedError extends Error {}
+
 const RESOURCES = ['accounts', 'users', 'regions', 'storages', 'volumes', 'auditLogs', 'serviceNodes', 'clientSessions', 'alerts', 'discover', 'vault', 'metrics', 'dashboard', 'license'] as const
 const allCaps = (v: number) => Object.fromEntries(RESOURCES.map(r => [r, v]))
 
@@ -170,6 +174,8 @@ class DashboardAuth {
     console.log('Auth: keys loaded, Redis connected')
   }
 
+  // Throws UserLookupError when appserv fails and UserRefusedError for an unknown or inactive user.
+  // Any other error means that the token is not valid.
   async validateProviderToken(token: string): Promise<AdminUser> {
     const payload = await verifyJwt(token, this.providerPub, {
       audience: AUD_DASHBOARD,
@@ -181,7 +187,7 @@ class DashboardAuth {
       if (user.role === ROLE.user) {
         if (user.accountId == null) throw new Error('user role requires account_id claim')
         const match = await this.findActiveUser(user.accountId, user.username)
-        if (!match) throw new Error('no active user found for account')
+        if (!match) throw new UserRefusedError(`no active user ${JSON.stringify(user.username)} in account ${user.accountId}`)
         user.userId = match.id
       } else {
         const match = await this.findOrCreateSystemUser(user)
@@ -333,9 +339,9 @@ class DashboardAuth {
   private async findActiveUser(accountId: number, username: string) {
     let items
     try {
-      ({ items } = await this.sdk.users.list({ accountId, search: username, page: 1, limit: 10 }))
+      ({ items } = await this.sdk.users.list({ accountId, search: username, page: 1, limit: 10 }, AbortSignal.timeout(ACTIVE_LOOKUP_TIMEOUT_MS)))
     } catch (err) {
-      throw new UserLookupError('user lookup failed', { cause: err })
+      throw new UserLookupError(`lookup of user ${JSON.stringify(username)} in account ${accountId} failed`, { cause: err })
     }
     return items.find(u => u.username === username && u.isActive) ?? null
   }
@@ -349,14 +355,15 @@ class DashboardAuth {
         username: user.username!,
         email: user.email ?? `${user.username}@${SYSTEM_EMAIL_DOMAIN}`,
         name: user.name,
-      })
+      }, AbortSignal.timeout(ACTIVE_LOOKUP_TIMEOUT_MS))
       return { id: res.id }
     } catch (err) {
       if (err instanceof MountOSError && err.status === 409) {
         const retry = await this.findActiveUser(SYSTEM_ACCOUNT_ID, user.username!)
         if (retry) return retry
+        throw new UserRefusedError(`system user ${JSON.stringify(user.username)} is inactive or its name or email is in use`, { cause: err })
       }
-      throw err
+      throw new UserLookupError(`creation of system user ${JSON.stringify(user.username)} failed`, { cause: err })
     }
   }
 

@@ -13,7 +13,7 @@ import { createStepUpMiddleware } from './stepup'
 import { createLocalAuthRoutes } from './localauth/routes'
 import { encryptTotpSecret, generateTotpSecret, hashPassword } from './localauth/crypto'
 import { ROLE, type AdminUser } from './types'
-import { parseSigningKey, parseVerifyKey } from '../src/lib/core/auth/jwt-keys'
+import { parseSigningKey, parseVerifyKey, signJwt } from '../src/lib/core/auth/jwt-keys'
 
 const portalQueries: string[] = []
 let portalUser: Record<string, unknown> | undefined // the one row of portal_users
@@ -76,6 +76,9 @@ type Row = { id: number; isActive: boolean } | Error
 let userRow: Row
 let accountRow: Row
 let lookups = 0
+type Item = { id: number; username: string; isActive: boolean }
+let listUsers: () => Promise<{ items: Item[] }>
+let addUser: () => Promise<{ id: number }>
 const answer = async (row: Row) => { lookups++; if (row instanceof Error) throw row; return row }
 
 const totpKey = Buffer.alloc(32, 1).toString('base64')
@@ -112,7 +115,8 @@ describe('session routes and the state of the user', () => {
       sessionKey: await parseSigningKey('K', 'mldsa44:' + Buffer.from(seed).toString('base64')),
       sessionPub: await parseVerifyKey('V', Buffer.from(ml_dsa44.keygen(seed).publicKey).toString('base64')),
       redis,
-      sdk: { users: { get: () => answer(userRow) }, accounts: { get: () => answer(accountRow) } },
+      providerPub: await parseVerifyKey('V', Buffer.from(ml_dsa44.keygen(seed).publicKey).toString('base64')),
+      sdk: { users: { get: () => answer(userRow), list: () => listUsers(), add: () => addUser() }, accounts: { get: () => answer(accountRow) } },
     })
     vi.spyOn(console, 'error').mockImplementation(() => {})
     for (const name of ['DATABASE_URL', 'PASSWORD_PEPPER', 'APP_URL']) vi.stubEnv(`MOUNTOS_PORTAL_${name}`, 'x')
@@ -299,6 +303,74 @@ describe('session routes and the state of the user', () => {
       const res = await app.request('/api/auth/revoke-user', { method: 'POST', headers, body: JSON.stringify({ email: 'e@example.com' }) })
       expect(res.status).toBe(403)
       expect((await read(portalSession)).status).toBe(200)
+    })
+  })
+
+  describe('a sign-in with a provider token', () => {
+    const exchange = async (claims: object, { ttlSeconds = 60 } = {}) => {
+      const key = await parseSigningKey('K', 'mldsa44:' + Buffer.from(new Uint8Array(32).fill(7)).toString('base64'))
+      const token = await signJwt(key, { name: 'n', ...claims }, { subject: 's1', audience: 'mountos/dashboard', ttlSeconds, jti: 'j' })
+      const log = [vi.spyOn(console, 'error'), vi.spyOn(console, 'warn')].map(spy => spy.mockReset().mockImplementation(() => {}))
+      const res = await app.request('/api/auth/exchange', { method: 'POST', body: JSON.stringify({ token }) })
+      const logged = log.flatMap(spy => spy.mock.calls.flat().map(String)).join(' ')
+      expect(logged).not.toContain(token)
+      return { answer: [res.status, (await res.json() as { message?: string }).message], logged }
+    }
+    const admin = { role: ROLE.superadmin, username: 'adm' }
+    const member = { role: ROLE.user, username: 'mem', account_id: 5 }
+    const refused = [403, 'this user cannot sign in, contact your administrator']
+    const unavailable = [503, 'cannot verify the user now, try again']
+
+    beforeEach(() => {
+      listUsers = async () => ({ items: [] })
+      addUser = async () => ({ id: 7 })
+    })
+
+    it('accepts an admin whose system user is new, and an active user', async () => {
+      expect((await exchange(admin)).answer).toEqual([200, undefined])
+      listUsers = async () => ({ items: [{ id: 7, username: 'mem', isActive: true }] })
+      expect((await exchange(member)).answer).toEqual([200, undefined])
+    })
+
+    it('refuses a token that is not valid with 401', async () => {
+      const invalid = [401, 'invalid provider token']
+      expect((await exchange(admin, { ttlSeconds: -120 })).answer).toEqual(invalid)
+      expect((await exchange({ role: ROLE.user, username: 'mem' })).answer).toEqual(invalid)
+      for (const body of ['', 'null', '{}', '{"token":7}', '{"token":"a.b.c"}']) {
+        const res = await app.request('/api/auth/exchange', { method: 'POST', body })
+        expect([body, res.status, (await res.json() as { message: string }).message]).toEqual([body, ...invalid])
+      }
+    })
+
+    it.each([
+      ['400', new MountOSError('bad accountId', 400)],
+      ['500', new MountOSError('appserv down', 500)],
+      ['no answer', new TypeError('fetch failed')],
+    ])('gives 503 and logs the cause when appserv gives %s', async (_, err) => {
+      addUser = () => Promise.reject(err)
+      const added = await exchange(admin)
+      expect(added.answer).toEqual(unavailable)
+      expect(added.logged).toContain('creation of system user "adm" failed for POST /api/auth/exchange')
+      expect(added.logged).toContain(err.message)
+      listUsers = () => Promise.reject(err)
+      for (const claims of [admin, member]) {
+        const { answer, logged } = await exchange(claims)
+        expect(answer).toEqual(unavailable)
+        expect(logged).toContain(err.message)
+      }
+    })
+
+    it('gives one text for an unknown user, an inactive user and an inactive account', async () => {
+      expect((await exchange(member)).answer).toEqual(refused)
+      listUsers = async () => ({ items: [{ id: 7, username: 'mem', isActive: false }] })
+      expect((await exchange(member)).answer).toEqual(refused)
+      listUsers = async () => ({ items: [{ id: 7, username: 'mem', isActive: true }] })
+      accountRow = { id: 5, isActive: false }
+      expect((await exchange(member)).answer).toEqual(refused)
+      addUser = () => Promise.reject(new MountOSError('username already exists in this account', 409))
+      const { answer, logged } = await exchange(admin)
+      expect(answer).toEqual(refused)
+      expect(logged).toContain('username already exists')
     })
   })
 
