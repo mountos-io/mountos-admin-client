@@ -33,12 +33,12 @@ export function cleanupNotes(choice: CleanupChoice, volume: CleanupVolume): stri
       : 'The cleanup can start immediately. After it starts, the volume cannot be activated.'
   ]
   if (on.meta && !on.storage) {
-    notes.push('The stored data stays, but mountOS cannot read it without its metadata.')
+    notes.push('The stored data stays, but its metadata is deleted. mountOS can never read this data again.')
   }
   if (on.vault) {
     notes.push('The API keys and shared links of this volume are deleted.')
     if (volume.encryption && !on.storage) {
-      notes.push('The stored data stays, but mountOS cannot read it without its encryption key.')
+      notes.push('The stored data stays, but its encryption key is deleted. This data can never be read again.')
     }
   }
   return notes

@@ -27,8 +27,8 @@ describe('cleanupNotes', () => {
   })
 
   it('warns about kept data without its metadata or its key', () => {
-    expect(cleanupNotes({ meta: true, storage: false, vault: false }, volume).join(' ')).toContain('without its metadata')
-    expect(cleanupNotes({ meta: false, storage: false, vault: true }, volume).join(' ')).toContain('without its encryption key')
+    expect(cleanupNotes({ meta: true, storage: false, vault: false }, volume).join(' ')).toContain('its metadata is deleted. mountOS can never read this data again')
+    expect(cleanupNotes({ meta: false, storage: false, vault: true }, volume).join(' ')).toContain('its encryption key is deleted. This data can never be read again')
     expect(cleanupNotes({ meta: false, storage: false, vault: true }, { ...volume, encryption: false }).join(' ')).not.toContain('encryption key')
   })
 })
