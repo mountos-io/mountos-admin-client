@@ -10,6 +10,11 @@ export class ApiError extends Error {
   }
 }
 
+/** The address names no object, for example an id that is not a number. */
+export const badAddress = () => new ApiError('not found', 404)
+
+export const isNotFoundError = (e: unknown): boolean => e instanceof ApiError && e.status === 404
+
 // Statuses the node live-stats proxy returns when it could not reach the node process:
 // 502 for a dial failure (the process is not listening, whether it just restarted or is
 // gone for good) and 404 for a node whose registry row is already deactivated or removed.

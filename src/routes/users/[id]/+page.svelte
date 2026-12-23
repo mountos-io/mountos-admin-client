@@ -10,9 +10,12 @@
   import Label from '#lib/components/ui/label/label.svelte';
   import { Badge } from '#lib/components/ui/badge/index.js';
   import StatusBadge from '#lib/components/shared/StatusBadge.svelte';
+  import LoadError from '#lib/components/shared/LoadError.svelte';
   import TextTooltip from '#lib/components/shared/TextTooltip.svelte';
   import ConfirmDialog from '#lib/components/shared/ConfirmDialog.svelte';
+  import DetailError from '#lib/components/shared/DetailError.svelte';
   import DetailSkeleton from '#lib/components/shared/DetailSkeleton.svelte';
+  import { badAddress } from '#lib/core/api/errors.js';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import PencilIcon from '@lucide/svelte/icons/pencil';
 
@@ -23,6 +26,8 @@
     handleApiError
   } from '#lib/core/utils/toast.js';
 
+  import { editFocus } from '#lib/core/utils/focus.js';
+  import { errorText } from '#lib/core/utils/message.js';
   import { isUsernameValid, usernameErrorMessage } from '#lib/core/utils/validation.js';
   import { useConfirmDialog } from '#lib/stores/confirm-dialog.svelte.js';
   import type { User } from '#lib/core/api/types.js';
@@ -47,6 +52,8 @@
 
   let user = $state<User | null>(null);
   let loading = $state(true);
+  let loadError = $state.raw<unknown>(null);
+  let attempt = $state(0); // Retry adds one, which loads the page again
   const dialog = useConfirmDialog();
   let localLoginEnabled = $state(false);
   let inviteStatus = $state<PortalInviteStatus | null>(null);
@@ -55,24 +62,30 @@
   let inviteTotpEnabled = $state(false);
   let inviteSubmitting = $state(false);
 
-  fetchLocalLoginEnabled().then((v) => {
-    localLoginEnabled = v;
-  });
+  let portalError = $state('');
+
+  $effect(() => {
+    if (user?.email && inviteStatus === null) void loadPortalLogin(user.email)
+  })
+
+  async function loadPortalLogin(email: string) {
+    portalError = ''
+    try {
+      localLoginEnabled = await fetchLocalLoginEnabled()
+      if (!localLoginEnabled) return
+      const r = await localAuthApi.inviteStatus(email)
+      inviteStatus = r.inviteStatus
+      inviteRole = r.role
+      inviteEmailVerified = r.emailVerified
+      inviteTotpEnabled = r.totpEnabled
+    } catch (err: unknown) {
+      portalError = errorText(err, 'Request failed')
+    }
+  }
 
   const portalRoleTooltip = $derived(
     inviteRole ? `This email's portal sign-in is a ${inviteRole} dashboard account, separate from this account-scoped user record. It no longer carries this account's data scope.` : '',
   )
-
-  $effect(() => {
-    if (localLoginEnabled && user?.email && inviteStatus === null) {
-      localAuthApi.inviteStatus(user.email).then((r) => {
-        inviteStatus = r.inviteStatus
-        inviteRole = r.role
-        inviteEmailVerified = r.emailVerified
-        inviteTotpEnabled = r.totpEnabled
-      }).catch(() => {})
-    }
-  })
 
   async function sendInvite() {
     if (!user) return
@@ -127,7 +140,7 @@
 
   function cancelEdit() {
     editing = false
-    if (editOnLoad) goto(`/users/${id}`, { replaceState: true })
+    if (editOnLoad) goto(`/users/${id}`, { replaceState: true, reset: false })
   }
 
   async function handleUpdate(e: Event) {
@@ -152,7 +165,10 @@
 
   let fetchCtrl: AbortController | undefined
   $effect(() => {
+    void attempt;
     if (Number.isNaN(id)) {
+      user = null;
+      loadError = badAddress();
       loading = false;
 
       return;
@@ -168,15 +184,23 @@
 
     store.getUser(id).then((u) => {
       if (!ctrl.signal.aborted) user = u;
-    }).catch(() => {
-      if (!ctrl.signal.aborted) user = null;
+    }).catch((e: unknown) => {
+      if (ctrl.signal.aborted) return;
+      user = null;
+      loadError = e;
     }).finally(() => {
       if (!ctrl.signal.aborted) loading = false;
     });
   });
 
+  // "?edit" opens the form one time. The address keeps it after Update.
+  let openedFor: number | null = null
   $effect(() => {
-    if (editOnLoad && user && !editing && auth.can('users', 'update')) startEdit()
+    if (!editOnLoad) openedFor = null
+    else if (user && openedFor !== user.id && auth.can('users', 'update')) {
+      openedFor = user.id
+      startEdit()
+    }
   })
 
   // The user is inactive, but some of its volume API keys are not deleted.
@@ -221,7 +245,7 @@
     <div class="grid gap-6 md:grid-cols-2">
       <Card cornerBrackets>
         {#if editing}
-          <form onsubmit={handleUpdate} class="flex flex-col gap-6">
+          <form onsubmit={handleUpdate} class="flex flex-col gap-6" {@attach editFocus('edit-user')}>
             <CardHeader>
               <CardTitle>Edit User</CardTitle>
             </CardHeader>
@@ -256,6 +280,7 @@
               {#if auth.can('users', 'update')}
                 <button
                   type="button"
+                  id="edit-user"
                   onclick={startEdit}
                   class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-6 sm:min-w-6 text-muted-foreground hover:text-primary transition-[color,opacity] focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-sm"
                   title="Edit user"
@@ -274,7 +299,7 @@
               </div>
               <div>
                 <dt class="text-sm font-medium text-muted-foreground">Email</dt>
-                <dd class="mt-1 text-sm">{user.email}</dd>
+                <dd class="mt-1 text-sm wrap-anywhere">{user.email}</dd>
               </div>
               <div>
                 <dt class="text-sm font-medium text-muted-foreground">Display Name</dt>
@@ -306,6 +331,9 @@
                 </div>
               {/if}
             </dl>
+            {#if portalError}
+              <LoadError message="The portal login of this user did not load. {portalError}" onRetry={() => user && loadPortalLogin(user.email)} />
+            {/if}
             {#if deactivateError}
               <div role="alert" class="mt-4 space-y-2 rounded-sm border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
                 <p>The deactivation is not complete: {deactivateError}</p>
@@ -373,7 +401,7 @@
       </Card>
     </div>
   {:else}
-    <p class="text-muted-foreground">User not found.</p>
+    <DetailError error={loadError} noun="User" onRetry={() => attempt++} />
   {/if}
 </div>
 

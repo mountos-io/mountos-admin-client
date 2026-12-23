@@ -2,6 +2,7 @@
   import { cn, isMacPlatform } from '#lib/utils.js'
   import { useAccounts } from '#lib/core/stores/accounts.svelte.js'
   import { useAuth } from '#lib/core/stores/auth.svelte.js'
+  import LoadError from '#lib/components/shared/LoadError.svelte'
   import { Button } from '#lib/components/ui/button/index.js'
   import * as Dialog from '#lib/components/ui/dialog/index.js'
   import Input from '#lib/components/ui/input/input.svelte'
@@ -110,8 +111,10 @@
             {/if}
           </button>
         {/each}
-        {#if filtered.length === 0}
-          <p class="px-3 py-4 text-center text-sm text-muted-foreground">{store.error ? 'The accounts did not load.' : 'No accounts found'}</p>
+        {#if store.error}
+          <div class="p-2"><LoadError compact message="The accounts did not load. {store.error}" onRetry={() => { store.fetchAccounts().catch(() => { /* the store has the error */ }) }} /></div>
+        {:else if filtered.length === 0}
+          <p class="px-3 py-4 text-center text-sm text-muted-foreground">No accounts found</p>
         {/if}
       </div>
       <div class="border-t p-2">

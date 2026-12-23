@@ -7,6 +7,7 @@
   import Label from '#lib/components/ui/label/label.svelte';
   import TotpSetupFlow from '#lib/components/auth/TotpSetupFlow.svelte';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+  import { errorText } from '#lib/core/utils/message.js';
   import { fetchMinPasswordLength, DEFAULT_MIN_PASSWORD_LENGTH } from '#lib/core/api/localauth.js';
 
   const token = page.url.searchParams.get('token') ?? '';
@@ -49,7 +50,7 @@
         startSession()
       }
     } catch (err: unknown) {
-      error = err instanceof Error ? err.message : 'Could not accept invite'
+      error = errorText(err, 'Could not accept invite')
     } finally {
       submitting = false
     }

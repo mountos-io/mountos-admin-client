@@ -9,6 +9,8 @@
   import { useAccounts } from '#lib/core/stores/accounts.svelte.js';
   import { usePreferences } from '#lib/stores/preferences.svelte.js';
   import { ApiError } from '#lib/core/api/errors.js';
+  import { guardFocus } from '#lib/core/utils/focus.js';
+  import { NO_ANSWER, sentence } from '#lib/core/utils/message.js';
   import { startSession } from '#lib/core/auth/startsession.js';
   import { TokenAuthAdapter } from '#lib/core/auth/token.js';
   import Shell from '#lib/components/layout/Shell.svelte';
@@ -18,6 +20,7 @@
   // Toaster carries the heaviest dep (svelte-sonner) but is idle until a toast
   // fires; load it after mount to keep it out of the layout's critical chunk.
   let Toaster = $state<Component | null>(null)
+  onMount(guardFocus)
   onMount(async () => {
     Toaster = (await import('#lib/components/ui/sonner/index.js')).Toaster as Component
   })
@@ -32,7 +35,9 @@
 
   let { children } = $props()
   let exchanging = $state(false)
-  let exchangeError = $state('')
+  // The server text of a failed exchange. retry is set when the server or the network failed, not the token.
+  let exchangeError = $state<{ message: string; retry: boolean } | null>(null)
+  let retrying = $state(false)
   let progress = $state(0)
   let bootDone = false
   let bootFailed = $state(false) // the service gave no account list
@@ -52,8 +57,11 @@
       progress = 60
       const data = await res.json().catch(() => null)
       if (!res.ok) {
-        exchangeError = data && typeof data.message === 'string' && data.message || 'Authentication failed';
-        return;
+        exchangeError = {
+          message: data && typeof data.message === 'string' && data.message || 'Authentication failed',
+          retry: res.status >= 500 || res.status === 429,
+        }
+        return
       }
       progress = 80
       startSession({ token: data.token, refreshToken: data.refreshToken })
@@ -62,13 +70,29 @@
       if (!networkRetryUsed) {
         networkRetryUsed = true
         attemptedToken = null
-        exchangeError = ''
       } else {
-        exchangeError = 'Authentication failed'
+        exchangeError = { message: NO_ANSWER, retry: true }
       }
     } finally {
       exchanging = false
     }
+  }
+
+  async function retryExchange() {
+    if (attemptedToken !== null && !exchanging) await exchangeToken(attemptedToken)
+  }
+
+  // The new address comes first. This screen stays until then, so the token page does not show again.
+  async function backToLogin() {
+    await goto('/login')
+    exchangeError = null
+  }
+
+  async function retryBootstrap() {
+    if (retrying) return
+    retrying = true
+    await bootstrap()
+    retrying = false
   }
 
   async function bootstrap() {
@@ -76,8 +100,9 @@
     bootDone = true
     try {
       await auth.init()
-      if (!auth.authenticated) { bootDone = false; return }
+      if (!auth.authenticated) { bootDone = false; bootFailed = false; return }
       if (auth.isUserRole) {
+        bootFailed = false
         const account = authAdapter instanceof TokenAuthAdapter ? authAdapter.getBootstrapAccount() : null;
         if (account) {
           accountStore.setFixedAccount(account)
@@ -125,7 +150,7 @@
   <link rel="icon" href={appConfig.faviconUrl} />
 </svelte:head>
 
-{#if exchanging}
+{#if exchanging && !exchangeError}
   <main class="flex min-h-dvh items-center justify-center p-4">
     <div class="w-80 text-center" role="status">
       <svg class="mx-auto h-10 w-10 animate-spin text-primary" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -144,33 +169,41 @@
 {:else if exchangeError}
   <main class="flex min-h-dvh items-center justify-center p-4">
     <div class="text-center" role="alert">
-      <h1 class="text-2xl font-bold text-destructive">{exchangeError}</h1>
+      <h1 class="text-2xl font-bold text-destructive">Sign-in failed</h1>
+      <p class="mt-2 wrap-anywhere">{sentence(exchangeError.message)}</p>
       <p class="mt-2 text-muted-foreground">Please try again or contact your administrator.</p>
-      <Button variant="primary" class="mt-4" onclick={() => goto('/login')}>
-        Back to login
-      </Button>
+      <div class="mt-4 flex flex-wrap justify-center gap-3">
+        {#if exchangeError.retry}
+          <Button variant="primary" onclick={retryExchange} disabled={exchanging}>
+            {exchanging ? 'Trying again...' : 'Try again'}
+          </Button>
+        {/if}
+        <Button variant={exchangeError.retry ? 'outline' : 'primary'} onclick={backToLogin} disabled={exchanging}>
+          Back to login
+        </Button>
+      </div>
     </div>
   </main>
 {:else if CHROMELESS_ROUTES.has(page.url.pathname)}
   {#if children}
     {@render children()}
   {/if}
+{:else if retrying || auth.unavailable || bootFailed}
+  <main class="flex min-h-dvh items-center justify-center p-4">
+    <div class="text-center" role="alert">
+      <h1 class="text-2xl font-bold">Service is not available</h1>
+      <p class="mt-2 text-muted-foreground">The dashboard cannot load your session. Please try again in a moment.</p>
+      <Button variant="primary" class="mt-4" onclick={retryBootstrap} disabled={retrying}>
+        {retrying ? 'Trying again...' : 'Try again'}
+      </Button>
+    </div>
+  </main>
 {:else if auth.loading}
   <main class="flex min-h-dvh items-center justify-center" aria-busy="true" aria-label="Authenticating">
     <div class="w-full max-w-sm space-y-3 px-6">
       <Skeleton class="h-8 w-2/3 mx-auto" />
       <Skeleton class="h-4 w-full" />
       <Skeleton class="h-4 w-5/6" />
-    </div>
-  </main>
-{:else if auth.unavailable || bootFailed}
-  <main class="flex min-h-dvh items-center justify-center p-4">
-    <div class="text-center" role="alert">
-      <h1 class="text-2xl font-bold">Service is not available</h1>
-      <p class="mt-2 text-muted-foreground">The dashboard cannot load your session. Please try again in a moment.</p>
-      <Button variant="primary" class="mt-4" onclick={bootstrap}>
-        Try again
-      </Button>
     </div>
   </main>
 {:else if !auth.authenticated}

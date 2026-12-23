@@ -43,6 +43,8 @@
   import TrashIcon from '@lucide/svelte/icons/trash-2'
   import PencilIcon from '@lucide/svelte/icons/pencil'
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert'
+  import { editFocus, focusById, takeFocus } from '#lib/core/utils/focus.js'
+  import { errorText } from '#lib/core/utils/message.js'
   import { showSuccessToast, showWarningToast, handleApiError } from '#lib/core/utils/toast.js'
   import TotpSetupFlow from '#lib/components/auth/TotpSetupFlow.svelte'
 
@@ -64,7 +66,6 @@
   // Whether the native-login extension is active at all. A cheap, unauthenticated
   // check, so it's fine to fire once at modal init rather than gate it on tab visits.
   let localLoginEnabled = $state(false)
-  fetchLocalLoginEnabled().then((v) => { localLoginEnabled = v })
 
   // Security tab: only once we know the extension is on, check whether THIS
   // signed-in identity is a portal account (a provider-JWT admin has no
@@ -90,21 +91,19 @@
   let backupSubmitting = $state(false)
   let newBackupCodes = $state<string[]>([])
 
-  // Fetched as soon as we know the extension is on (not lazily on tab-open):
-  // whether the tab itself should be offered depends on `isPortalUser`. After a failure the tab
-  // shows the error, and only its Retry asks again.
-  $effect(() => {
-    if (localLoginEnabled && totpStatus === null && !totpStatusLoading && !totpStatusError) loadTotpStatus()
-  })
+  // Fetched at once (not lazily on tab-open): whether the tab itself should be offered
+  // depends on `isPortalUser`. After a failure the tab shows the error, and only its Retry asks again.
+  void loadSecurity()
 
-  async function loadTotpStatus() {
+  async function loadSecurity() {
     totpStatusLoading = true
     try {
-      totpStatus = await localAuthApi.totpStatus()
+      localLoginEnabled = await fetchLocalLoginEnabled()
+      if (localLoginEnabled) totpStatus = await localAuthApi.totpStatus()
       totpStatusError = ''
-      if (!totpStatus.isPortalUser && modal.tab === 'security') modal.tab = 'appearance'
+      if (totpStatus && !totpStatus.isPortalUser && modal.tab === 'security') modal.tab = 'appearance'
     } catch (e: unknown) {
-      totpStatusError = e instanceof Error ? e.message : 'Request failed'
+      totpStatusError = errorText(e, 'Request failed')
     } finally {
       totpStatusLoading = false
     }
@@ -120,9 +119,25 @@
   $effect(() => {
     if (modal.tab === 'security' && !webauthnFetchStarted) {
       webauthnFetchStarted = true
-      webauthn.fetchCredentials().catch(() => { /* leaves the section empty; not fatal */ })
+      void loadPasskeys()
     }
   })
+
+  let passkeysError = $state('')
+
+  async function loadPasskeys() {
+    passkeysError = ''
+    try {
+      await webauthn.fetchCredentials()
+    } catch (e: unknown) {
+      passkeysError = errorText(e, 'The passkeys did not load.')
+    }
+  }
+
+  function retryPasskeys() {
+    void loadPasskeys()
+    void focusById('settings-panel-security')
+  }
 
   let addingPasskey = $state(false)
 
@@ -155,6 +170,7 @@
     try {
       await webauthn.deleteCredential(id)
       showSuccessToast('Passkey removed')
+      void focusById('add-passkey')
     } catch (e: unknown) {
       handleApiError(e, 'Could not remove passkey')
     } finally {
@@ -192,7 +208,7 @@
     securitySubmitting = true
     localAuthApi.totpEnrollStart()
       .then((res) => { pendingSecret = res.secretBase32; pendingUri = res.otpauthUri; securityStep = 'setup' })
-      .catch((e: unknown) => { securityError = e instanceof Error ? e.message : 'Failed to start enrollment' })
+      .catch((e: unknown) => { securityError = errorText(e, 'Failed to start enrollment') })
       .finally(() => { securitySubmitting = false })
   }
 
@@ -213,7 +229,7 @@
       pendingUri = res.otpauthUri
       securityStep = 'setup'
     } catch (e: unknown) {
-      securityError = e instanceof Error ? e.message : 'Invalid code'
+      securityError = errorText(e, 'Invalid code')
     } finally {
       securitySubmitting = false
     }
@@ -239,6 +255,7 @@
     }
     showSuccessToast(rotating ? 'Two-factor authentication updated' : 'Two-factor authentication enabled')
     totpStatus = { isPortalUser: true, totpEnabled: true }
+    void focusById('totp-action')
   }
 
   function cancelSecurityStep() {
@@ -261,7 +278,7 @@
       newBackupCodes = res.backupCodes
       backupStep = 'show'
     } catch (e: unknown) {
-      backupError = e instanceof Error ? e.message : 'Invalid code'
+      backupError = errorText(e, 'Invalid code')
     } finally {
       backupSubmitting = false
     }
@@ -270,6 +287,17 @@
   function finishBackupRegenerate() {
     backupStep = 'idle'
     newBackupCodes = []
+    void focusById('backup-action')
+  }
+
+  // Escape in a small form of the Security tab closes only that form. The event is a copy without a target.
+  function handleEscape(e: KeyboardEvent) {
+    const form = document.activeElement?.closest<HTMLElement>('[data-escape]')?.dataset.escape
+    if (!form) return
+    e.preventDefault()
+    if (form === 'passkey') renamingPasskey = null
+    else if (form === 'totp') cancelSecurityStep()
+    else backupStep = 'idle'
   }
 
   let inviteEmail = $state('')
@@ -403,7 +431,7 @@
       licenseUploaded = true
       licenseFiles = undefined
     } catch (e) {
-      licenseUploadError = (e as Error).message || 'Failed to load license'
+      licenseUploadError = errorText(e, 'Failed to load license')
     } finally {
       uploadingLicense = false
     }
@@ -419,7 +447,7 @@
       licenseUploaded = true
       licenseText = ''
     } catch (e) {
-      licenseUploadError = (e as Error).message || 'Failed to load license'
+      licenseUploadError = errorText(e, 'Failed to load license')
     } finally {
       pastingLicense = false
     }
@@ -536,7 +564,7 @@
 {/snippet}
 
 <Dialog.Dialog bind:open={modal.open}>
-  <Dialog.DialogContent class="p-0 gap-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden" style="max-width: {maxWidth}; height: min({modalHeight}, calc(100vh - 4rem)); max-height: calc(100vh - 4rem)">
+  <Dialog.DialogContent onEscapeKeydown={handleEscape} class="p-0 gap-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden" style="max-width: {maxWidth}; height: min({modalHeight}, calc(100vh - 4rem)); max-height: calc(100vh - 4rem)">
     <Dialog.DialogHeader class="px-6 pt-6 pb-4 border-b">
       <Dialog.DialogTitle>Settings</Dialog.DialogTitle>
       <Dialog.DialogDescription class="sr-only">Application settings</Dialog.DialogDescription>
@@ -580,7 +608,8 @@
         role="tabpanel"
         id="settings-panel-{modal.tab}"
         aria-labelledby="settings-tab-{modal.tab}"
-        class="flex-1 min-w-0 min-h-0 p-4 sm:p-6 overflow-y-auto"
+        tabindex={-1}
+        class="outline-none flex-1 min-w-0 min-h-0 p-4 sm:p-6 overflow-y-auto"
       >
         {#if modal.tab === 'appearance'}
           <div class="space-y-6">
@@ -859,7 +888,7 @@
               <TriangleAlert class="mt-0.5 size-4 shrink-0" />
               <span>Cannot load the security settings: {totpStatusError}</span>
             </div>
-            <Button variant="outline" size="sm" onclick={loadTotpStatus} disabled={totpStatusLoading}>
+            <Button variant="outline" size="sm" onclick={loadSecurity} disabled={totpStatusLoading}>
               {totpStatusLoading ? 'Loading...' : 'Retry'}
             </Button>
           </div>
@@ -889,15 +918,15 @@
                     Rotating replaces your current authenticator and backup codes, and ends your other
                     sessions. This tab stays signed in. You need your current code to confirm.
                   </p>
-                  <Button variant="outline" size="sm" onclick={startRotate} disabled={securitySubmitting}>Rotate 2FA</Button>
+                  <Button id="totp-action" variant="outline" size="sm" onclick={startRotate} disabled={securitySubmitting}>Rotate 2FA</Button>
                 {:else}
                   <p class="text-sm text-muted-foreground">Add an authenticator app as a second sign-in factor.</p>
-                  <Button variant="primary" size="sm" onclick={startEnroll} disabled={securitySubmitting}>
+                  <Button id="totp-action" variant="primary" size="sm" onclick={startEnroll} disabled={securitySubmitting}>
                     {securitySubmitting ? 'Starting...' : 'Enable two-factor authentication'}
                   </Button>
                 {/if}
               {:else if securityStep === 'confirm_current'}
-                <form onsubmit={submitCurrentCode} class="space-y-3">
+                <form onsubmit={submitCurrentCode} class="space-y-3" data-escape="totp" {@attach editFocus('totp-action')}>
                   <div class="space-y-2">
                     <Label for="rotate-code">Current authenticator or backup code</Label>
                     <Input id="rotate-code" bind:value={securityCode} required autocomplete="one-time-code" placeholder="123456" class="h-14 text-center text-2xl font-mono tracking-[0.3em]" />
@@ -931,9 +960,9 @@
                   <p class="text-sm text-muted-foreground">
                     Regenerating invalidates every existing backup code. Store the new ones somewhere safe.
                   </p>
-                  <Button variant="outline" size="sm" onclick={startBackupRegenerate}>Regenerate backup codes</Button>
+                  <Button id="backup-action" variant="outline" size="sm" onclick={startBackupRegenerate}>Regenerate backup codes</Button>
                 {:else if backupStep === 'confirm'}
-                  <form onsubmit={submitBackupRegenerate} class="space-y-3">
+                  <form onsubmit={submitBackupRegenerate} class="space-y-3" data-escape="backup" {@attach editFocus('backup-action')}>
                     <div class="space-y-2">
                       <Label for="backup-code">Current authenticator or backup code</Label>
                       <Input id="backup-code" bind:value={backupCode} required autocomplete="one-time-code" placeholder="123456" class="h-14 text-center text-2xl font-mono tracking-[0.3em]" />
@@ -944,7 +973,7 @@
                     </div>
                   </form>
                 {:else}
-                  <p class="text-sm text-muted-foreground">
+                  <p class="text-sm text-muted-foreground outline-none" {@attach takeFocus}>
                     These replace your old backup codes. They will not be shown again.
                   </p>
                   <ul class="grid grid-cols-2 gap-2 rounded-md border p-3 font-mono text-sm" aria-label="Backup codes">
@@ -960,12 +989,16 @@
               <p class="text-sm text-muted-foreground">
                 Sign in with a device passkey instead of an authenticator code. You can have up to {MAX_PASSKEYS} passkeys.
               </p>
-              {#if webauthn.credentials.length > 0}
+              {#if passkeysError}
+                <LoadError message={passkeysError} onRetry={retryPasskeys} />
+              {:else if webauthn.loading && webauthn.credentials.length === 0}
+                <p class="text-sm text-muted-foreground" role="status">Loading passkeys...</p>
+              {:else if webauthn.credentials.length > 0}
                 <ul class="space-y-2">
                   {#each webauthn.credentials as cred (cred.id)}
                     <li class="flex items-center justify-between gap-2 rounded-md border p-2.5">
                       {#if renamingPasskey === cred.id}
-                        <form onsubmit={submitRenamePasskey} class="flex w-full flex-wrap items-center gap-2">
+                        <form onsubmit={submitRenamePasskey} class="flex w-full flex-wrap items-center gap-2" data-escape="passkey" {@attach editFocus(`rename-${cred.id}`)}>
                           <Input bind:value={passkeyLabel} required maxlength={MAX_PASSKEY_LABEL} aria-label="Passkey name" class="min-w-40 flex-1" />
                           <Button type="submit" size="sm" disabled={savingPasskeyLabel || !passkeyLabel.trim()}>{savingPasskeyLabel ? 'Saving...' : 'Save'}</Button>
                           <Button type="button" variant="outline" size="sm" onclick={() => renamingPasskey = null}>Cancel</Button>
@@ -982,6 +1015,7 @@
                         <span class="flex shrink-0">
                           <button
                             type="button"
+                            id="rename-{cred.id}"
                             onclick={() => startRenamePasskey(cred)}
                             class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-8 sm:min-w-8 text-muted-foreground hover:text-primary transition-opacity"
                             title="Rename"
@@ -991,8 +1025,8 @@
                           </button>
                           <button
                             type="button"
-                            onclick={() => confirmRemovePasskey(cred)}
-                            disabled={removingPasskey}
+                            onclick={() => { if (!removingPasskey) confirmRemovePasskey(cred) }}
+                            aria-disabled={removingPasskey}
                             class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-8 sm:min-w-8 text-muted-foreground hover:text-destructive transition-opacity"
                             title="Remove"
                             aria-label={`Remove ${cred.label}`}
@@ -1005,7 +1039,7 @@
                   {/each}
                 </ul>
               {/if}
-              <Button variant="outline" size="sm" onclick={handleAddPasskey} disabled={addingPasskey || webauthn.credentials.length >= MAX_PASSKEYS}>
+              <Button id="add-passkey" variant="outline" size="sm" onclick={handleAddPasskey} disabled={addingPasskey || webauthn.credentials.length >= MAX_PASSKEYS}>
                 {addingPasskey ? 'Waiting for device...' : 'Add a passkey'}
               </Button>
               {#if webauthn.credentials.length >= MAX_PASSKEYS}
@@ -1143,10 +1177,7 @@
           {:else if licenseStore.loading}
             <p class="text-sm text-muted-foreground">Loading license...</p>
           {:else if licenseStore.error}
-            <div role="alert" class="flex items-start gap-2 rounded-sm border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
-              <TriangleAlert class="mt-0.5 size-4 shrink-0" />
-              <span>{licenseStore.error}</span>
-            </div>
+            <LoadError message={licenseStore.error} onRetry={() => { void licenseStore.fetchLicense(); void focusById('settings-panel-license') }} />
           {:else}
             <p class="text-sm text-muted-foreground">No license information available.</p>
           {/if}
@@ -1206,7 +1237,7 @@
             {:else if releases.loading && !releases.index}
               <p class="text-sm text-muted-foreground">Loading release information...</p>
             {:else if !releases.index}
-              <LoadError message={releases.error || 'The distribution service could not be reached.'} onRetry={releases.fetchReleases} />
+              <LoadError message={releases.error || 'The distribution service could not be reached.'} onRetry={() => { void releases.fetchReleases(); void focusById('settings-panel-updates') }} />
             {:else}
               <div class="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm text-muted-foreground">
                 <span>Release series <span class="font-mono text-foreground">{releases.index.suite}</span></span>

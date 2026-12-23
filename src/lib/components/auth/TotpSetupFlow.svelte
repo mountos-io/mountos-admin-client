@@ -1,5 +1,7 @@
 <script lang="ts">
   import qrcode from 'qrcode-generator'
+  import { editFocus, takeFocus } from '#lib/core/utils/focus.js'
+  import { errorText } from '#lib/core/utils/message.js'
   import { Button } from '#lib/components/ui/button/index.js'
   import Input from '#lib/components/ui/input/input.svelte'
   import Label from '#lib/components/ui/label/label.svelte'
@@ -68,7 +70,7 @@
       warning = result.warning ?? ''
       step = 'backup_codes'
     } catch (err: unknown) {
-      error = err instanceof Error ? err.message : 'Invalid code'
+      error = errorText(err, 'Invalid code')
     } finally {
       submitting = false
     }
@@ -76,7 +78,7 @@
 </script>
 
 {#if step === 'enter_code'}
-  <form onsubmit={handleSubmit} class="space-y-4">
+  <form onsubmit={handleSubmit} class="space-y-4" {@attach editFocus()}>
     {#if error}
       <div role="alert" class="flex items-start gap-2 rounded-sm border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
         <TriangleAlert class="mt-0.5 size-4 shrink-0" />
@@ -137,7 +139,7 @@
         <span>{warning}</span>
       </div>
     {/if}
-    <p class="text-sm text-muted-foreground">
+    <p class="text-sm text-muted-foreground outline-none" {@attach takeFocus}>
       Store these backup codes somewhere safe. Each one can be used once if you lose access to your
       authenticator app. They will not be shown again.
     </p>

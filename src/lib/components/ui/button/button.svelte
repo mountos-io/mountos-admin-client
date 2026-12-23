@@ -44,21 +44,42 @@
 </script>
 
 <script lang="ts">
+  import { untrack } from "svelte";
+
   let {
     class: className, variant = "default", size = "default",
-    ref = $bindable(null), href = undefined, type = "button", disabled, children, ...restProps
+    ref = $bindable(null), href = undefined, type = "button", disabled, onclick, onblur, children, ...restProps
   }: ButtonProps = $props();
+
+  // A browser takes the focus away from a control that gets the disabled attribute. A button that
+  // is disabled while it has the focus gets aria-disabled instead, until the focus leaves it.
+  let held = $derived(!!disabled && untrack(() => !!ref && document.activeElement === ref));
+
+  function handleClick(e: MouseEvent) {
+    if (held) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    (onclick as ((e: MouseEvent) => void) | null | undefined)?.(e);
+  }
+
+  function handleBlur(e: FocusEvent) {
+    held = false;
+    (onblur as ((e: FocusEvent) => void) | null | undefined)?.(e);
+  }
 </script>
 
 {#if href}
   <a bind:this={ref} data-slot="button" class={cn(buttonVariants({ variant, size }), className)}
     href={disabled ? undefined : href} aria-disabled={disabled}
-    tabindex={disabled ? -1 : undefined} {...restProps}>
+    tabindex={disabled ? -1 : undefined} {onclick} {onblur} {...restProps}>
     {@render children?.()}
   </a>
 {:else}
   <button bind:this={ref} data-slot="button" class={cn(buttonVariants({ variant, size }), className)}
-    {type} {disabled} {...restProps}>
+    {type} {...restProps} disabled={disabled && !held} aria-disabled={held || restProps["aria-disabled"]}
+    onclick={handleClick} onblur={handleBlur}>
     {@render children?.()}
   </button>
 {/if}

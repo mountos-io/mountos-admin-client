@@ -1,4 +1,5 @@
 import { toast } from 'svelte-sonner'
+import { errorText, sentence } from './message.js'
 
 export type ToastType = 'success' | 'error' | 'warning' | 'info' | 'loading'
 
@@ -14,7 +15,8 @@ const DURATIONS: Record<ToastType, number> = {
   success: 3000, error: 5000, warning: 4000, info: 3000, loading: Infinity,
 }
 
-function show(type: ToastType, message: string, options: ToastOptions = {}): string | number {
+function show(type: ToastType, text: string, options: ToastOptions = {}): string | number {
+  const message = type === 'error' ? sentence(text) : text
   // Equal errors use one toast, so requests that fail together give one message.
   const id = type === 'error' ? `error:${message}` : undefined
   const opts = { ...options, id, duration: options.duration ?? DURATIONS[type] }
@@ -50,7 +52,7 @@ export function updateToast(id: string | number, type: ToastType, message: strin
 
 export function handleApiError(error: unknown, fallback = 'An error occurred', options?: ToastOptions) {
   if (error instanceof Error && error.name === 'StepUpCancelledError') return
-  const message = error instanceof Error ? error.message : typeof error === 'string' ? error : fallback
+  const message = typeof error === 'string' ? error : errorText(error, fallback)
   return showErrorToast(message, options)
 }
 

@@ -70,9 +70,9 @@
 
   {#if accountId}
     <FilterPanel class="max-w-full text-base">
-      <div class="relative">
+      <div class="relative w-full sm:w-64">
         <Search class="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" aria-hidden="true" />
-        <Input class="pl-8 w-64 text-base" placeholder="Search users..." value={search} oninput={onSearchInput} aria-label="Search users" />
+        <Input class="pl-8 w-full text-base" placeholder="Search users..." value={search} oninput={onSearchInput} aria-label="Search users" />
       </div>
       <FilterSelect
         options={statusOptions}

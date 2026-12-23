@@ -2,6 +2,8 @@
   import { startAuthentication } from '@simplewebauthn/browser'
   import { passkeyDialog } from '#lib/core/auth/passkeys.js'
   import { startSession } from '#lib/core/auth/startsession.js'
+  import { editFocus } from '#lib/core/utils/focus.js'
+  import { errorText } from '#lib/core/utils/message.js'
   import { Button } from '#lib/components/ui/button/index.js'
   import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '#lib/components/ui/card/index.js'
   import Input from '#lib/components/ui/input/input.svelte'
@@ -58,7 +60,7 @@
         startSession()
       }
     } catch (err: unknown) {
-      error = err instanceof Error ? err.message : 'Sign in failed'
+      error = errorText(err, 'Sign in failed')
     } finally {
       submitting = false
     }
@@ -72,7 +74,7 @@
       await post('/api/auth/local/mfa/verify', { challengeId, code })
       startSession()
     } catch (err: unknown) {
-      error = err instanceof Error ? err.message : 'Invalid code'
+      error = errorText(err, 'Invalid code')
     } finally {
       submitting = false
     }
@@ -87,7 +89,7 @@
       await post('/api/auth/local/mfa/passkey/verify', { challengeId, response: assertion })
       startSession()
     } catch (err: unknown) {
-      error = err instanceof Error ? err.message : 'Passkey sign-in failed'
+      error = errorText(err, 'Passkey sign-in failed')
     } finally {
       passkeyPending = false
     }
@@ -131,7 +133,7 @@
             </div>
           </form>
         {:else if step === 'mfa'}
-          <div class="space-y-4">
+          <div class="space-y-4" {@attach editFocus()}>
             {#if hasPasskey}
               <Button variant="primary" class="w-full" onclick={handlePasskeyAuth} disabled={passkeyPending}>
                 {passkeyPending ? 'Waiting for passkey...' : 'Use a passkey'}

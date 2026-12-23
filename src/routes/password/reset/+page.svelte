@@ -6,6 +6,8 @@
   import Input from '#lib/components/ui/input/input.svelte';
   import Label from '#lib/components/ui/label/label.svelte';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+  import { takeFocus } from '#lib/core/utils/focus.js';
+  import { errorText } from '#lib/core/utils/message.js';
   import { fetchMinPasswordLength, DEFAULT_MIN_PASSWORD_LENGTH } from '#lib/core/api/localauth.js';
 
   const token = page.url.searchParams.get('token') ?? '';
@@ -33,7 +35,7 @@
       if (!res.ok) throw new Error(data.message || 'Reset failed')
       done = true
     } catch (err: unknown) {
-      error = err instanceof Error ? err.message : 'Reset failed'
+      error = errorText(err, 'Reset failed')
     } finally {
       submitting = false
     }
@@ -62,7 +64,7 @@
             <span>Missing or invalid reset link.</span>
           </div>
         {:else if done}
-          <p class="text-sm text-muted-foreground">Password updated. You can sign in now.</p>
+          <p class="text-sm text-muted-foreground outline-none" {@attach takeFocus}>Password updated. You can sign in now.</p>
           <Button variant="primary" class="mt-4 w-full" onclick={() => goto('/login')}>Back to sign in</Button>
         {:else}
           <form onsubmit={handleSubmit} class="space-y-4">

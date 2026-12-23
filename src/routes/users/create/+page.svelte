@@ -12,6 +12,8 @@
   import EmptyState from '#lib/components/shared/EmptyState.svelte'
   import { showSuccessToast, showErrorToast, showWarningToast, handleApiError } from '#lib/core/utils/toast.js'
   import { isUsernameValid, usernameErrorMessage } from '#lib/core/utils/validation.js'
+  import LoadError from '#lib/components/shared/LoadError.svelte'
+  import { errorText } from '#lib/core/utils/message.js'
   import { fetchLocalLoginEnabled, localAuthApi } from '#lib/core/api/localauth.js'
 
   const userStore = useUsers()
@@ -33,7 +35,17 @@
 
   let localLoginEnabled = $state(false)
   let sendPortalInvite = $state(true)
-  fetchLocalLoginEnabled().then((v) => { localLoginEnabled = v })
+  let portalError = $state('')
+
+  async function loadPortalLogin() {
+    portalError = ''
+    try {
+      localLoginEnabled = await fetchLocalLoginEnabled()
+    } catch (err: unknown) {
+      portalError = errorText(err, 'Request failed')
+    }
+  }
+  void loadPortalLogin()
 
   const usernameValid = $derived(isUsernameValid(username))
   const usernameError = $derived(usernameErrorMessage(username))
@@ -109,11 +121,13 @@
 
           {#if localLoginEnabled}
             <Checkbox bind:checked={sendPortalInvite} label="Send a portal sign-in invite to this email" />
+          {:else if portalError}
+            <LoadError compact message="The check for portal sign-in failed, so no invite can be sent. {portalError}" onRetry={loadPortalLogin} />
           {/if}
 
           <Separator />
 
-          <div class="flex gap-3 pt-2">
+          <div class="flex flex-wrap gap-3 pt-2">
             <Button variant="primary" type="submit" class="cyberpunk-skewed-sm" disabled={submitting || !usernameValid || !email.trim()}>
               {submitting ? 'Adding...' : 'Add User'}
             </Button>
