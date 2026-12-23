@@ -3,6 +3,7 @@
 // fetchWithStepUp with the same auth-header + cookie pattern used by revokeAdminSessions
 // in stores/users.svelte.ts.
 import { authAdapter } from '#lib/config/auth.js'
+import { TokenAuthAdapter } from '#lib/core/auth/token.js'
 import { fetchWithStepUp } from '#lib/core/stores/stepup.svelte.js'
 
 async function authHeaders(): Promise<Record<string, string>> {
@@ -69,8 +70,14 @@ export const localAuthApi = {
   totpStatus: () => req<TotpStatus>('/api/auth/local/totp/status', 'GET'),
   totpEnrollStart: (currentCode?: string) =>
     req<TotpEnrollStart>('/api/auth/local/totp/enroll/start', 'POST', currentCode ? { currentCode } : {}),
-  totpEnrollVerify: (code: string) =>
-    req<{ status: string; backupCodes: string[] }>('/api/auth/local/totp/enroll/verify', 'POST', { code }),
+  // A rotation ends every session and gives this tab a new one.
+  async totpEnrollVerify(code: string) {
+    const res = await req<{ status: string; backupCodes: string[]; warning?: string; token?: string; refreshToken?: string }>(
+      '/api/auth/local/totp/enroll/verify', 'POST', { code },
+    )
+    if (res.token && authAdapter instanceof TokenAuthAdapter) authAdapter.storeTokens(res.token, res.refreshToken)
+    return res
+  },
   regenerateBackupCodes: (currentCode: string) =>
     req<{ status: string; backupCodes: string[] }>('/api/auth/local/totp/backup-codes/regenerate', 'POST', { currentCode }),
   deletePasskey: (credentialId: string, code: string) =>

@@ -14,7 +14,7 @@
     secretBase32: string
     otpauthUri: string
     /** Verifies the 6-digit code against the pending secret and enables it server-side. */
-    onVerify: (code: string) => Promise<{ backupCodes: string[] }>
+    onVerify: (code: string) => Promise<{ backupCodes: string[]; warning?: string }>
     onComplete: () => void | Promise<void>
     /** True (default) for a mandatory first-time setup; false for voluntary self-service enrollment. */
     required?: boolean
@@ -26,6 +26,7 @@
   let error = $state('')
   let submitting = $state(false)
   let backupCodes = $state<string[]>([])
+  let warning = $state('')
 
   // Type 0 auto-sizes to the payload; M tolerates a phone camera's usual glare/angle
   // without the QR growing much past the code needed for an otpauth:// URI.
@@ -64,6 +65,7 @@
     try {
       const result = await onVerify(code)
       backupCodes = result.backupCodes
+      warning = result.warning ?? ''
       step = 'backup_codes'
     } catch (err: unknown) {
       error = err instanceof Error ? err.message : 'Invalid code'
@@ -129,6 +131,12 @@
   </form>
 {:else}
   <div class="space-y-4">
+    {#if warning}
+      <div role="alert" class="flex items-start gap-2 rounded-sm border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
+        <TriangleAlert class="mt-0.5 size-4 shrink-0" />
+        <span>{warning}</span>
+      </div>
+    {/if}
     <p class="text-sm text-muted-foreground">
       Store these backup codes somewhere safe. Each one can be used once if you lose access to your
       authenticator app. They will not be shown again.

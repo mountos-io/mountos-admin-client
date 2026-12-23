@@ -1,4 +1,4 @@
-import type { Pool } from 'pg'
+import type { Pool, PoolClient } from 'pg'
 import { PORTAL_STATUS, TOKEN_KIND, type PortalUser, type PortalStatus, type TokenKind } from './types'
 
 interface UserRow {
@@ -39,6 +39,11 @@ function mapUser(row: UserRow): PortalUser {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
+}
+
+async function writeBackupCodes(client: PoolClient, userId: string, codeHashes: string[]): Promise<void> {
+  await client.query('DELETE FROM portal_backup_codes WHERE user_id = $1', [userId])
+  await client.query('INSERT INTO portal_backup_codes (user_id, code_hash) SELECT $1::uuid, unnest($2::text[])', [userId, codeHashes])
 }
 
 export class PortalStore {
@@ -163,21 +168,26 @@ export class PortalStore {
     )
   }
 
-  async enableTotp(userId: string, totpSecretEnc: string): Promise<void> {
-    await this.pool.query(
-      `UPDATE portal_users SET totp_secret_enc = $2, totp_enabled_at = now(), totp_setup_required = false, updated_at = now() WHERE id = $1`,
-      [userId, totpSecretEnc],
-    )
+  // Stores the authenticator and its backup codes in one transaction.
+  async enableTotp(userId: string, totpSecretEnc: string, codeHashes: string[]): Promise<void> {
+    await this.transaction(async (client) => {
+      await client.query(
+        `UPDATE portal_users SET totp_secret_enc = $2, totp_enabled_at = now(), totp_setup_required = false, updated_at = now() WHERE id = $1`,
+        [userId, totpSecretEnc],
+      )
+      await writeBackupCodes(client, userId, codeHashes)
+    })
   }
 
   async replaceBackupCodes(userId: string, codeHashes: string[]): Promise<void> {
+    await this.transaction((client) => writeBackupCodes(client, userId, codeHashes))
+  }
+
+  private async transaction(work: (client: PoolClient) => Promise<void>): Promise<void> {
     const client = await this.pool.connect()
     try {
       await client.query('BEGIN')
-      await client.query('DELETE FROM portal_backup_codes WHERE user_id = $1', [userId])
-      for (const hash of codeHashes) {
-        await client.query('INSERT INTO portal_backup_codes (user_id, code_hash) VALUES ($1, $2)', [userId, hash])
-      }
+      await work(client)
       await client.query('COMMIT')
     } catch (e) {
       await client.query('ROLLBACK')

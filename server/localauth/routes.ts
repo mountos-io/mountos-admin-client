@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises'
 import { Hono, type Context, type MiddlewareHandler } from 'hono'
 import type { WebAuthnManager } from '../webauthn'
 import { dashboardAuth, nowSeconds } from '../auth'
@@ -40,6 +41,25 @@ async function changeAndRevoke<T>(user: PortalUser, change: () => Promise<T>): P
   const result = await change()
   await revokePortalSessions(user)
   return result
+}
+
+// Fails when the work takes longer than ms, so a slow Redis cannot hold back an answer.
+const within = <T>(ms: number, work: Promise<T>): Promise<T> =>
+  Promise.race([work, sleep(ms, undefined, { ref: false }).then(() => { throw new Error(`no answer in ${ms} ms`) })])
+
+// Ends the sessions of a sign-in that used the old authenticator during a rotation. Returns false
+// when Redis cannot store it, because the caller must still answer with the new backup codes.
+async function revokeAfterRotation(user: PortalUser): Promise<boolean> {
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      await within(2000, revokePortalSessions(user))
+      return true
+    } catch (err) {
+      console.error(`localauth: cannot end the sessions of user ${user.id} after a 2FA rotation, attempt ${attempt}:`, err)
+      await sleep(200)
+    }
+  }
+  return false
 }
 
 const CODE_REFUSED = 'The code is not correct or was already used.'
@@ -115,9 +135,10 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
   }
 
   async function finishTotpEnrollment(user: PortalUser, secretBase32: string): Promise<string[]> {
-    await store.enableTotp(user.id, encryptTotpSecret(secretBase32, cfg.totpEncKey))
     const backupCodes = generateBackupCodes()
-    await store.replaceBackupCodes(user.id, backupCodes.map((code) => hashBackupCode(code, cfg.passwordPepper)))
+    await store.enableTotp(
+      user.id, encryptTotpSecret(secretBase32, cfg.totpEncKey), backupCodes.map((code) => hashBackupCode(code, cfg.passwordPepper)),
+    )
     return backupCodes
   }
 
@@ -343,12 +364,24 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
     }
     // A rotation invalidates every session, including this one: the whole
     // point is to shut out anyone who rode a hijacked session to get here.
-    // Every step that can fail comes before the enrollment, because a failure
-    // after it would lose the backup codes, which show only once.
-    if (user.totpEnabledAt) await revokePortalSessions(user)
+    // A failure after the enrollment must not lose the backup codes, which
+    // show only once.
+    const rotation = !!user.totpEnabledAt
+    if (rotation) await revokePortalSessions(user)
     await redis.del(keyEnroll(caller.id))
     const backupCodes = await finishTotpEnrollment(user, pending.secretBase32)
-    return c.json({ status: 'ok', backupCodes })
+    if (!rotation) return c.json({ status: 'ok', backupCodes })
+
+    const ended = await revokeAfterRotation(user)
+    const warning = ended ? undefined : 'Other sessions of your account may still be open. Reset your password to end them.'
+    // The caller gets a new session. A revoke refuses each sign-in of its own second, so the new
+    // one starts in the next second.
+    await sleep(1000 - Date.now() % 1000)
+    const session = await within(5000, issueSession(c, webauthnManager, portalUserToAdmin(user), nowSeconds())).catch((err: unknown) => {
+      console.error(`localauth: no new session for user ${user.id} after a 2FA rotation:`, err)
+      return {}
+    })
+    return c.json({ ...session, status: 'ok', backupCodes, warning })
   })
 
   app.post('/api/auth/local/password/forgot', async (c) => {

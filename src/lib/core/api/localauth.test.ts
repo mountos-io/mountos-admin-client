@@ -19,3 +19,11 @@ it.each([
   const [first, second] = fetchMock.mock.calls
   expect([second[0], second[1].body]).toEqual([first[0], first[1].body])
 })
+
+it('a rotation of the authenticator replaces the tokens of the tab', async () => {
+  sessionStorage.setItem('mountos_token', 'old')
+  vi.stubGlobal('fetch', async () => new Response('{"status":"ok","backupCodes":["a"],"token":"new","refreshToken":"r"}'))
+  await localAuthApi.totpEnrollVerify('123456')
+  expect([sessionStorage.getItem('mountos_token'), sessionStorage.getItem('mountos_refresh')]).toEqual(['new', 'r'])
+  sessionStorage.clear()
+})

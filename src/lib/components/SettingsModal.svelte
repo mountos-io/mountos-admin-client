@@ -78,6 +78,7 @@
   let pendingSecret = $state('')
   let pendingUri = $state('')
   let rotating = false
+  let sessionRenewed = false
 
   type BackupStep = 'idle' | 'confirm' | 'show'
   let backupStep = $state<BackupStep>('idle')
@@ -196,19 +197,25 @@
     }
   }
 
+  async function verifyEnroll(code: string) {
+    const res = await localAuthApi.totpEnrollVerify(code)
+    sessionRenewed = !!res.token
+    return res
+  }
+
   async function finishEnroll() {
     securityStep = 'idle'
     pendingSecret = ''
     pendingUri = ''
-    if (rotating) {
-      // Rotation revokes every session, including this one, by design (see
-      // server/localauth/routes.ts) — sign out here rather than let the next
-      // API call surface as a confusing 401.
+    if (rotating && !sessionRenewed) {
+      // A rotation ends this session too, and the server could not give a new
+      // one. Sign out here rather than let the next API call surface as a
+      // confusing 401.
       showSuccessToast('Two-factor authentication updated. Please sign in again.')
       await auth.signOut()
       return
     }
-    showSuccessToast('Two-factor authentication enabled')
+    showSuccessToast(rotating ? 'Two-factor authentication updated' : 'Two-factor authentication enabled')
     totpStatus = { isPortalUser: true, totpEnabled: true }
   }
 
@@ -838,7 +845,7 @@
                   secretBase32={pendingSecret}
                   otpauthUri={pendingUri}
                   required={false}
-                  onVerify={(code) => localAuthApi.totpEnrollVerify(code)}
+                  onVerify={verifyEnroll}
                   onComplete={finishEnroll}
                 />
               {/if}

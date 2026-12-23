@@ -27,6 +27,7 @@ let portalRow: Record<string, unknown> | undefined // the one row of portal_user
 let backupHash = ''
 let writes: string[] = [] // the changes of portal_users
 const portalQuery = async (sql: string, args: unknown[] = []) => {
+  if (sql.includes('SET totp_secret_enc')) await beforeRotation()
   if (sql.includes('UPDATE portal_users')) writes.push(sql)
   if (sql.includes('UPDATE portal_backup_codes')) {
     const ok = args[1] === backupHash
@@ -35,7 +36,13 @@ const portalQuery = async (sql: string, args: unknown[] = []) => {
   }
   return { rows: sql.includes('FROM portal_users') && portalRow && (args[0] === portalRow.id || args[0] === portalRow.email) ? [portalRow] : [] }
 }
-const pool = { query: portalQuery, connect: async () => ({ query: portalQuery, release: () => {} }) } as never
+let beforeRotation = async () => {}
+let transaction: string[] = [] // the statements of the last pool client
+const connect = async () => {
+  transaction = []
+  return { release: () => {}, query: (sql: string, args?: unknown[]) => { transaction.push(sql.trim().split(' ').slice(0, 3).join(' ')); return portalQuery(sql, args) } }
+}
+const pool = { query: portalQuery, connect } as never
 vi.mock('./localauth/db', () => ({ initPortalDb: () => pool, portalDb: () => pool }))
 vi.mock('./localauth/email', () => ({ initEmailSender: async () => {} }))
 
@@ -327,8 +334,26 @@ describe.skipIf(!hasRedis)('passkeys', () => {
       ]
       const res = await local('totp/enroll/verify', { code })
       spies.forEach(s => s.mockRestore())
-      expect([res.status, res.body.backupCodes?.length]).toEqual([200, 10])
+      expect([res.status, res.body.backupCodes?.length, typeof res.body.token]).toEqual([200, 10, 'string'])
+      expect(res.body.warning).toContain('may still be open')
       expect((await options(portal)).status).toBe(401)
+    })
+
+    it('a rotation ends a sign-in that used the old authenticator before the change, and gives the caller a new session', async () => {
+      const { secretBase32 } = (await local('totp/enroll/start', { currentCode: 'BACKUP' })).body
+      const status = async (token: string) =>
+        (await app.request('/api/auth/local/totp/status', { headers: { authorization: `Bearer ${token}` } })).status
+      let old = ''
+      beforeRotation = async () => {
+        beforeRotation = async () => {}
+        await new Promise(r => setTimeout(r, 1100)) // later than the second of the first revoke
+        old = (await local('mfa/verify', { challengeId: (await login('pw')).body.challengeId, code: totp() })).body.token
+        expect(await status(old)).toBe(200)
+      }
+      const res = await local('totp/enroll/verify', { code: totp(secretBase32) })
+      expect([res.status, res.body.backupCodes.length, res.body.warning]).toEqual([200, 10, undefined])
+      expect([await status(old), await status(res.body.token)]).toEqual([401, 200])
+      expect(transaction).toEqual(['BEGIN', 'UPDATE portal_users SET', 'DELETE FROM portal_backup_codes', 'INSERT INTO portal_backup_codes', 'COMMIT'])
     })
 
     it('a correct backup code is accepted when the removal of its try fails', async () => {
