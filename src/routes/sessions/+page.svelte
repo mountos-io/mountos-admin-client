@@ -224,14 +224,14 @@
 
 <div class="space-y-6">
   <div class="flex flex-wrap items-center gap-3">
-    <h1 class="text-2xl font-bold tracking-tight">Sessions</h1>
+    <h1 class="min-w-0 text-2xl font-bold tracking-tight wrap-anywhere">Sessions</h1>
     {#if store.volumeIdFilter}
       <Badge variant="outline" class="gap-1">
         Volume #{store.volumeIdFilter} 
 
         <button
           type="button"
-          class="ml-1 inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-2 -m-1 hover:text-destructive"
+          class="ml-1 inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-6 sm:min-w-6 p-2 -m-1 hover:text-destructive"
           onclick={clearVolumeFilter}
           aria-label="Clear volume filter"
         >×</button>
@@ -312,7 +312,7 @@
 
     {#snippet headerRow()}
       <TableRow>
-        <TableHead class="w-8" />
+        <TableHead class="w-8"><span class="sr-only">Details</span></TableHead>
         <TableHead class="th-cyber">Host</TableHead>
         <TableHead class="th-cyber">Platform</TableHead>
         <TableHead class="th-cyber">Volume</TableHead>
@@ -360,7 +360,7 @@
         class:opacity-60={store.loading}
         aria-busy={store.loading}
         class="transition-opacity duration-200 [transition-timing-function:cubic-bezier(0.16,1,0.3,1)]">
-      <Table>
+      <Table containerLabel="Client sessions">
         <caption class="sr-only">Client sessions</caption>
         <TableHeader>
           {@render headerRow()}
@@ -378,7 +378,7 @@
                 <TableCell class="text-muted-foreground">
                   <button
                     type="button"
-                    class="inline-flex items-center justify-center p-2 -m-1 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    class="inline-flex items-center justify-center p-2 -m-1 min-h-[44px] min-w-[44px] sm:min-h-6 sm:min-w-6 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     aria-label="{store.expanded.has(session.id) ? 'Collapse' : 'Expand'} session {getFriendlyName(session) || session.hostname || session.ipAddr}"
                     aria-expanded={store.expanded.has(session.id)}
                   onclick={(e: MouseEvent) => { e.stopPropagation(); store.toggleExpanded(session.id) }}>
@@ -498,7 +498,7 @@
                           <div class="detail-label flex items-center gap-0.5">
                             Process Uptime
                             <span onclick={(e: MouseEvent) => e.stopPropagation()} role="presentation">
-                              <InfoTip text={"**Process Uptime:** how long the client process has run.\n**Session Age:** how long the server has tracked this session.\n\nDrift signals:\n\n• Uptime < Age → process restarted, session reused\n• Uptime > Age → late mount, warm process\n• Age frozen, Uptime advancing → heartbeats lost"} />
+                              <InfoTip label="Process Uptime" text={"**Process Uptime:** how long the client process has run.\n**Session Age:** how long the server has tracked this session.\n\nDrift signals:\n\n• Uptime < Age → process restarted, session reused\n• Uptime > Age → late mount, warm process\n• Age frozen, Uptime advancing → heartbeats lost"} />
                             </span>
                           </div>
                           <p class="text-sm">{m.uptimeSeconds != null ? formatUptime(m.uptimeSeconds) : '·'}</p>
@@ -835,11 +835,11 @@
   }
   .session-platform { border: 1px solid var(--primary); color: color-mix(in oklch, var(--primary) 80%, var(--foreground)); background: color-mix(in oklch, var(--primary) 15%, transparent); }
   :global(.dark) .session-platform { color: var(--primary); background: color-mix(in oklch, var(--primary) 10%, transparent); }
-  .session-os { border: 1px solid var(--foreground); color: var(--foreground); opacity: 0.75; }
+  .session-os { border: 1px solid var(--foreground); color: var(--foreground); }
   .session-region { border: 1px solid var(--border); color: var(--muted-foreground); }
   .session-cluster {
     border: 1px solid color-mix(in oklch, var(--pastel-region) 50%, var(--border));
-    color: color-mix(in oklch, var(--pastel-region) 80%, var(--foreground));
+    color: var(--pastel-region-text);
     text-decoration: none;
     transition: background 120ms cubic-bezier(0.16, 1, 0.3, 1);
   }
@@ -848,7 +848,6 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
-  :global(.dark) .session-cluster { color: color-mix(in oklch, var(--pastel-region) 90%, var(--foreground)); }
 
   .count-tag {
     display: inline-flex;

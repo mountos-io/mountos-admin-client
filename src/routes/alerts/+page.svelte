@@ -2,7 +2,7 @@
   import { goto } from '$app/navigation'
   import { untrack } from 'svelte'
   import { useAlerts, SEVERITY_LABELS } from '#lib/core/stores/alerts.svelte.js'
-  import { severityBadgeVariant, severityIcon, severityOptions, categoryOptions, timeOptions, handleTabKeydown } from '#lib/core/utils/alert.js'
+  import { severityBadgeVariant, severityIcon, severityOptions, categoryOptions, timeOptions } from '#lib/core/utils/alert.js'
   import { useAuth } from '#lib/core/stores/auth.svelte.js'
   import { Card, CardContent } from '#lib/components/ui/card/index.js'
   import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '#lib/components/ui/table/index.js'
@@ -60,7 +60,7 @@
 
 <div class="space-y-4">
   <div class="flex items-center gap-3">
-    <h1 class="text-2xl font-bold tracking-tight">Alerts</h1>
+    <h1 class="min-w-0 text-2xl font-bold tracking-tight wrap-anywhere">Alerts</h1>
     {#if store.activeCount > 0}
       <Badge variant="destructive" aria-live="polite">{store.activeCount} active</Badge>
     {/if}
@@ -91,22 +91,18 @@
     {#if store.severityFilter !== undefined || store.categoryFilter || store.sinceFilter !== '3d'}
       <Button variant="ghost" size="sm" onclick={() => store.clearFilters()}>Clear filters</Button>
     {/if}
-    <div class="ml-auto flex items-center rounded-md border border-border/50 p-0.5" role="tablist" aria-label="Alert status">
+    <div class="ml-auto flex items-center rounded-md border border-border/50 p-0.5" role="group" aria-label="Alert status">
       <button
-        role="tab"
-        aria-selected={store.activeFilter}
-        tabindex={store.activeFilter ? 0 : -1}
-        class="px-3 py-1 text-sm font-medium rounded transition-colors {store.activeFilter ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}"
+        type="button"
+        aria-pressed={store.activeFilter}
+        class="min-h-[44px] sm:min-h-8 px-3 py-1 text-sm font-medium rounded transition-colors {store.activeFilter ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}"
         onclick={() => store.setActiveFilter(true)}
-        onkeydown={handleTabKeydown}
       >Active</button>
       <button
-        role="tab"
-        aria-selected={!store.activeFilter}
-        tabindex={!store.activeFilter ? 0 : -1}
-        class="px-3 py-1 text-sm font-medium rounded transition-colors {!store.activeFilter ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}"
+        type="button"
+        aria-pressed={!store.activeFilter}
+        class="min-h-[44px] sm:min-h-8 px-3 py-1 text-sm font-medium rounded transition-colors {!store.activeFilter ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}"
         onclick={() => store.setActiveFilter(false)}
-        onkeydown={handleTabKeydown}
       >All</button>
     </div>
   </FilterPanel>
@@ -159,7 +155,7 @@
     <EmptyState title="No alerts" description="No alerts match your current filters" />
   {:else}
     <Card cornerPlus class="px-4">
-      <Table>
+      <Table containerLabel="Alerts">
         <caption class="sr-only">Service alerts</caption>
         <TableHeader>
           {@render headerRow()}

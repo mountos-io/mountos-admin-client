@@ -24,12 +24,12 @@
   }
 </script>
 
-<svelte:head><title>Forgot password · mountOS Dashboard</title></svelte:head>
+<svelte:head><title>Forgot password · mountOS Admin</title></svelte:head>
 
-<div class="flex h-screen items-center justify-center">
+<main class="flex min-h-dvh items-center justify-center p-4">
   <Card cornerBrackets class="w-full max-w-md">
     <CardHeader>
-      <CardTitle>Forgot password</CardTitle>
+      <CardTitle level="h1">Forgot password</CardTitle>
       <CardDescription>We’ll email you a reset link if an account exists.</CardDescription>
     </CardHeader>
     <CardContent aria-live="polite">
@@ -49,8 +49,8 @@
         </form>
       {/if}
       <div class="mt-4 text-center">
-        <a href="/login" class="text-sm text-muted-foreground hover:underline">Back to sign in</a>
+        <a href="/login" class="tap-link text-sm text-muted-foreground underline-offset-4 hover:underline">Back to sign in</a>
       </div>
     </CardContent>
   </Card>
-</div>
+</main>

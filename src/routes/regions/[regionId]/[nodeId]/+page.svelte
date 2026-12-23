@@ -17,6 +17,8 @@
   })
 </script>
 
+<svelte:head><title>Node {nodeId} · mountOS Admin</title></svelte:head>
+
 {#if auth.can('serviceNodes', 'read')}
   <NodeDetail
     regionId={regionId}

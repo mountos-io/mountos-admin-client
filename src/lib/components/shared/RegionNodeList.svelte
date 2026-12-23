@@ -46,7 +46,7 @@
 </script>
 
 {#snippet nodeTable()}
-  <Table class={embedded ? 'w-auto' : undefined}>
+  <Table containerLabel="Nodes" class={embedded ? 'w-auto' : undefined}>
     <caption class="sr-only">Region nodes</caption>
     <TableHeader>
       <TableRow>

@@ -460,7 +460,7 @@
     <div class="flex items-center justify-between gap-3 flex-wrap">
       <CardTitle class="text-base">Servers</CardTitle>
       {#if canUpdate}
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <HowItWorks topic="copyset" />
           <Button variant="outline" size="sm" class="gap-1.5" onclick={startBulkRegister}>
             <Layers class="size-4" aria-hidden="true" /> Add multiple
@@ -511,11 +511,11 @@
                 <TableCell>
                   <div class="flex items-center gap-1.5">
                     {#if row.slot}
-                      <span class="inline-flex items-center justify-center size-4 rounded-full border text-[10px] font-mono text-muted-foreground shrink-0" title={`Slot ${row.slot} of copyset ${row.copysetName ?? row.copysetId}`}>{row.slot}</span>
+                      <span class="inline-flex items-center justify-center size-6 rounded-full border text-xs font-mono text-muted-foreground shrink-0" title={`Slot ${row.slot} of copyset ${row.copysetName ?? row.copysetId}`}>{row.slot}</span>
                     {/if}
                     <span class="font-medium">{row.name}</span>
                     <button type="button" onclick={() => copyValue(row.id, 'Server ID')}
-                      class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 opacity-50 hover:opacity-100 hover:text-primary transition-opacity"
+                      class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-6 sm:min-w-6 text-muted-foreground hover:text-primary transition-opacity"
                       title="Copy BLOCK_VOLUME_ID" aria-label={`Copy ID for ${row.name}`}>
                       <CopyIcon class="size-3" aria-hidden="true" />
                     </button>
@@ -599,7 +599,7 @@
             <div class="flex items-center gap-1.5">
               <code class="flex-1 rounded-sm border bg-muted px-2 py-1.5 text-xs font-mono break-all">BLOCK_VOLUME_ID={m.id}</code>
               <button type="button" onclick={() => copyValue(`BLOCK_VOLUME_ID=${m.id}`, `${m.label}'s BLOCK_VOLUME_ID`)}
-                class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 opacity-70 hover:opacity-100 hover:text-primary transition-opacity"
+                class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-6 sm:min-w-6 text-muted-foreground hover:text-primary transition-opacity"
                 title="Copy" aria-label={`Copy BLOCK_VOLUME_ID for ${m.label}`}>
                 <CopyIcon class="size-3.5" aria-hidden="true" />
               </button>
@@ -669,7 +669,7 @@
               <div class="flex items-center gap-1.5">
                 <code class="flex-1 rounded-sm border bg-muted px-2 py-1 text-xs font-mono break-all">BLOCK_VOLUME_ID={m.id}</code>
                 <button type="button" onclick={() => copyValue(`BLOCK_VOLUME_ID=${m.id}`, `${m.label}'s BLOCK_VOLUME_ID`)}
-                  class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 opacity-70 hover:opacity-100 hover:text-primary transition-opacity"
+                  class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-6 sm:min-w-6 text-muted-foreground hover:text-primary transition-opacity"
                   title="Copy" aria-label={`Copy BLOCK_VOLUME_ID for ${m.label}`}>
                   <CopyIcon class="size-3.5" aria-hidden="true" />
                 </button>

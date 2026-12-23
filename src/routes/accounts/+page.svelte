@@ -69,7 +69,7 @@
       <TableHead class="th-cyber">Name</TableHead>
       <TableHead class="th-cyber">Status</TableHead>
       <TableHead class="th-cyber">Created</TableHead>
-      <TableHead class="w-auto"></TableHead>
+      <TableHead class="w-auto"><span class="sr-only">Actions</span></TableHead>
     </TableRow>
   {/snippet}
 
@@ -89,7 +89,7 @@
   {:else if store.accounts.length === 0}
     <EmptyState title="No accounts" description={hasFilter ? 'No accounts match the current filter.' : 'No accounts have been created yet.'} action={!hasFilter && auth.can('accounts', 'create') ? { label: 'Create Account', href: '/accounts/create' } : undefined} />
   {:else}
-    <Table>
+    <Table containerLabel="Accounts">
       <caption class="sr-only">Accounts</caption>
       <TableHeader>
         {@render headerRow()}

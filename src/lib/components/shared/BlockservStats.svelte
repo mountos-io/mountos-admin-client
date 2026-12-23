@@ -113,7 +113,7 @@
       <div class="flex items-center justify-between gap-2">
         <span class="text-sm font-mono text-muted-foreground tracking-wider uppercase inline-flex items-center gap-1">
           Sync Backlog
-          <InfoTip text={"These are objects committed locally but not yet durable on the shared **S3 floor**.\n\nThe oldest age is the **durability lag**. Alert when it exceeds the ~5-10 min sync **SLA**. Held objects are replica-side copies until the owner uploads them to S3."} width={400} />
+          <InfoTip label="Sync Backlog" text={"These are objects committed locally but not yet durable on the shared **S3 floor**.\n\nThe oldest age is the **durability lag**. Alert when it exceeds the ~5-10 min sync **SLA**. Held objects are replica-side copies until the owner uploads them to S3."} width={400} />
         </span>
         <span class="text-sm font-mono tabular-nums font-medium" style="color: {durability.color}">
           {unsyncedObjects === 0 ? 'all synced' : `oldest ${formatUptime(oldestAgeSec)}`}
@@ -197,7 +197,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <span class="text-sm font-mono text-muted-foreground tracking-wider uppercase inline-flex items-center gap-1 whitespace-nowrap">
             Hedged Reads
-            <InfoTip text={"A slow read from object storage gets a second request. The first answer wins and the other request is cancelled.\n\n• **Hedged:** Share of reads that got a second request. The cap is set by `S3_HEDGE_PCT`.\n• **Won by hedge:** Share of second requests that finished first. A low value means the slow reads are not a storage stall.\n• **Budget-limited:** Slow reads that got no second request because the cap was reached.\n• **Extra egress:** Upper bound of the bytes the second requests asked for.\n\nIn **Shadow** mode no second request is sent.\n• **Would hedge:** Reads that would have got a second request, and their share of all reads.\n• **Would add egress:** Upper bound of the bytes those second requests would have asked for."} width={420} />
+            <InfoTip label="Hedged Reads" text={"A slow read from object storage gets a second request. The first answer wins and the other request is cancelled.\n\n• **Hedged:** Share of reads that got a second request. The cap is set by `S3_HEDGE_PCT`.\n• **Won by hedge:** Share of second requests that finished first. A low value means the slow reads are not a storage stall.\n• **Budget-limited:** Slow reads that got no second request because the cap was reached.\n• **Extra egress:** Upper bound of the bytes the second requests asked for.\n\nIn **Shadow** mode no second request is sent.\n• **Would hedge:** Reads that would have got a second request, and their share of all reads.\n• **Would add egress:** Upper bound of the bytes those second requests would have asked for."} width={420} />
           </span>
           <Badge variant={hedgeMode === 2 ? 'success' : 'secondary'}>
             {hedgeMode === 2 ? `On, cap ${hedgeCapPct}%` : hedgeMode === 1 ? `Shadow, cap ${hedgeCapPct}%` : 'Off'}
@@ -253,7 +253,7 @@
         <div class="flex items-center justify-between gap-2">
           <span class="text-sm font-mono text-muted-foreground tracking-wider uppercase inline-flex items-center gap-1">
             Replication
-            <InfoTip text={"Active-active HA health.\n\n• **Member Ready:** Discovery routes client reads to this member.\n• **HA Synced:** This member's history is on the shared S3 floor.\n• **Degraded:** A sibling replication link is down. Writes for its keys fall back to the S3 floor. This is the only durable domain until the link recovers."} width={420} />
+            <InfoTip label="Replication" text={"Active-active HA health.\n\n• **Member Ready:** Discovery routes client reads to this member.\n• **HA Synced:** This member's history is on the shared S3 floor.\n• **Degraded:** A sibling replication link is down. Writes for its keys fall back to the S3 floor. This is the only durable domain until the link recovers."} width={420} />
           </span>
           <Badge variant={replication.variant}>{replication.label}</Badge>
         </div>

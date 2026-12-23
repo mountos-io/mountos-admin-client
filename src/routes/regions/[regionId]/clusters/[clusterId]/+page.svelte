@@ -9,6 +9,7 @@
   import { Card, CardContent, CardHeader, CardTitle } from '#lib/components/ui/card/index.js';
   import Input from '#lib/components/ui/input/input.svelte';
   import Label from '#lib/components/ui/label/label.svelte';
+  import LoadError from '#lib/components/shared/LoadError.svelte';
   import EmptyState from '#lib/components/shared/EmptyState.svelte';
   import DetailSkeleton from '#lib/components/shared/DetailSkeleton.svelte';
   import DeactivateClusterDialog from '#lib/components/shared/DeactivateClusterDialog.svelte';
@@ -34,14 +35,19 @@
   const renameValid = $derived(isClusterNameValid(nameDraft));
   const renameUnchanged = $derived(!!cluster && nameDraft.trim() === cluster.name);
 
+  let loadError = $state('');
+
   async function load() {
     if (!regionId || !clusterId) return;
 
     loading = true;
+    loadError = '';
 
     try {
       cluster = await store.getCluster(regionId, clusterId)
       nameDraft = cluster.name
+    } catch (err: unknown) {
+      loadError = (err as Error).message || 'Failed to load the cluster'
     } finally {
       loading = false
     }
@@ -110,8 +116,11 @@
 <svelte:head><title>Cluster · mountOS Admin</title></svelte:head>
 
 <div class="mx-auto max-w-3xl space-y-4">
+  <h1 class="sr-only">{cluster ? `Cluster ${cluster.name}` : 'Cluster'}</h1>
   {#if loading && !cluster}
     <DetailSkeleton cards={[{ rows: 3, cols: 2 }]} />
+  {:else if loadError && !cluster}
+    <LoadError message={loadError} onRetry={load} />
   {:else if !cluster}
     <EmptyState title="Cluster not found" description="It may have been deactivated or never existed." />
   {:else}
@@ -181,7 +190,7 @@
               <button
                 type="button"
                 title="Copy Export ID" aria-label="Copy Export ID {cluster.exportId}"
-                class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-1.5 -m-1.5 text-muted-foreground hover:text-foreground transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-6 sm:min-w-6 p-1.5 -m-1.5 text-muted-foreground hover:text-foreground transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 onclick={async () => {
                   if (await copyText((cluster!).exportId)) showSuccessToast('Copied to clipboard'); else showErrorToast('Failed to copy');
                 }}

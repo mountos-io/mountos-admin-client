@@ -78,9 +78,12 @@
     return `${line} L${xFor(len - 1, len).toFixed(1)},${base} L${PX},${base} Z`
   }
 
+  // All tiles have the same width. A time label needs about 8rem of the axis.
+  let plotWidth = $state(0)
+  const maxTicks = $derived(Math.min(4, Math.max(1, Math.floor(plotWidth / 128))))
   function xTickIndexes(len: number): number[] {
     if (len === 0) return []
-    const count = Math.min(4, len)
+    const count = Math.min(maxTicks, len)
     const idxs = Array.from({ length: count }, (_, k) => Math.round((k * (len - 1)) / Math.max(1, count - 1)))
     return [...new Set(idxs)]
   }
@@ -508,12 +511,7 @@
           {/each}
           {#if ceiling && visible.length > 0}
             {@const cy = yFor(ceiling.value, min, max)}
-            <!-- Label sits below the line when the ceiling defines the plot
-                 top (its usual position, since it joins bounds()); above-line
-                 placement there would clip out of the viewBox. -->
-            {@const labelY = cy < PY + 14 ? cy + 12 : cy - 4}
             <line x1={PX} y1={cy} x2={PX + PW} y2={cy} stroke="currentColor" opacity="0.45" stroke-dasharray="6 4" />
-            <text x={PX + PW - 4} y={labelY} text-anchor="end" fill="currentColor" opacity="0.6" font-size="13" font-family="var(--font-mono, monospace)">{ceiling.label} {fmt(ceiling.value)}</text>
           {/if}
           {#each visible as s, si (si)}
             {@const d = pathFor(s.values, min, max)}
@@ -527,6 +525,13 @@
             {/each}
           {/if}
         </svg>
+        {#if ceiling && visible.length > 0}
+          {@const cy = yFor(ceiling.value, min, max)}
+          <!-- HTML, not SVG text, so the label keeps its size when the plot scales.
+               It goes below a line that is at the top of the plot. -->
+          <span class="pointer-events-none absolute right-1 font-mono text-xs leading-none text-muted-foreground {cy < PY + 24 ? 'translate-y-1' : '-translate-y-full'}"
+            style="top: {(cy / H) * 100}%" aria-hidden="true">{ceiling.label} {fmt(ceiling.value)}</span>
+        {/if}
         {#if visible.length === 0}
           <div class="absolute inset-0 flex items-center justify-center text-xs font-mono text-muted-foreground">all series hidden</div>
         {/if}
@@ -550,7 +555,7 @@
       <!-- x axis: time ticks + name, aligned under the plot -->
       <div></div>
       <div class="space-y-1">
-        <div class="relative h-5 text-xs leading-none font-mono tabular-nums text-muted-foreground">
+        <div class="relative h-5 text-xs leading-none font-mono tabular-nums text-muted-foreground" bind:clientWidth={plotWidth}>
           {#each xTickIndexes(len) as ti (ti)}
             {@const pct = (xFor(ti, len) / W) * 100}
             <span class="absolute top-0 whitespace-nowrap {ti === 0 ? '' : ti === len - 1 ? '-translate-x-full' : '-translate-x-1/2'}"
@@ -563,7 +568,7 @@
     {#if series.length > 1}
       <div class="flex flex-wrap gap-2">
         {#each series as s, si (si)}
-          <button type="button" class="series-chip min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0" class:series-dimmed={disabled.has(s.label)}
+          <button type="button" class="series-chip min-h-[44px] min-w-[44px] sm:min-h-6 sm:min-w-6" class:series-dimmed={disabled.has(s.label)}
             style="--chip-accent: {s.color}" onclick={() => toggleSeries(tile, s.label)} aria-pressed={!disabled.has(s.label)}>
             <span class="inline-block h-2 w-2 rounded-sm" style="background: {s.color}"></span>
             {s.label}
@@ -606,7 +611,7 @@
         <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Visible metrics">
           {#each tiles as t, i (t.tile)}
             {@const active = !hiddenTiles.has(t.tile)}
-            <button type="button" class="series-chip min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0" class:series-dimmed={!active}
+            <button type="button" class="series-chip min-h-[44px] min-w-[44px] sm:min-h-6 sm:min-w-6" class:series-dimmed={!active}
               style="--chip-accent: var(--fork-{i % 8})"
               onclick={() => toggleTile(t.tile)} aria-pressed={active}>
               {t.title}
@@ -719,7 +724,7 @@
     color: inherit;
     transition: opacity 0.15s;
   }
-  .series-dimmed { opacity: 0.35; }
+  .series-dimmed { color: var(--muted-foreground); border-style: dashed; border-color: var(--input); filter: grayscale(1); }
 
   /* The panel mounts fresh for every scrub session, so these arrival
      animations play once per session, not once per sample. */

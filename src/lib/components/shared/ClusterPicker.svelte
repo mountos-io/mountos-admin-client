@@ -74,7 +74,7 @@
 </script>
 
 {#if clusters.length >= 2}
-  <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Cluster filter">
+  <div class="flex flex-wrap max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:*:shrink-0 items-center gap-1.5" role="group" aria-label="Cluster filter">
     <Layers class="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
     <span class="mr-1 text-xs uppercase tracking-wider text-muted-foreground" aria-hidden="true">cluster</span>
 
@@ -82,7 +82,7 @@
       type="button"
       aria-pressed={value === null}
       aria-label="Show all clusters"
-      class="min-h-[44px] sm:min-h-0 rounded-sm border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {value === null ? 'border-primary bg-primary/15 text-foreground' : 'border-border/60 text-muted-foreground hover:text-foreground hover:border-border'}"
+      class="min-h-[44px] sm:min-h-6 rounded-sm border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {value === null ? 'border-primary bg-primary/15 text-foreground' : 'border-border/60 text-muted-foreground hover:text-foreground hover:border-border'}"
       onclick={() => select(null)}
     >All</button>
 
@@ -95,11 +95,11 @@
         aria-disabled={unselectable}
         title={unselectable ? (c.isActive ? 'Cluster is not ready; no nodes heartbeat here yet' : 'Cluster is deactivated') : undefined}
         disabled={unselectable}
-        class="min-h-[44px] sm:min-h-0 rounded-sm border px-3 py-1 text-xs font-medium transition-colors inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 {value === c.id ? 'border-primary bg-primary/15 text-foreground' : unselectable ? 'border-border/40 text-muted-foreground/60' : 'border-border/60 text-muted-foreground hover:text-foreground hover:border-border'}"
+        class="min-h-[44px] sm:min-h-6 rounded-sm border px-3 py-1 text-xs font-medium transition-colors inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 {value === c.id ? 'border-primary bg-primary/15 text-foreground' : unselectable ? 'border-border/40 text-muted-foreground' : 'border-border/60 text-muted-foreground hover:text-foreground hover:border-border'}"
         onclick={() => select(c.id)}
       >
         <span class="truncate max-w-[160px]">{c.name}</span>
-        {#if c.defaultCluster}<span aria-hidden="true" class="rounded-sm bg-muted px-1 text-xs uppercase tracking-wider opacity-80">default</span>{/if}
+        {#if c.defaultCluster}<span aria-hidden="true" class="rounded-sm bg-muted px-1 text-xs uppercase tracking-wider">default</span>{/if}
         {#if !c.isReady && c.isActive}<span aria-hidden="true" class="rounded-sm bg-warning/15 px-1 text-xs uppercase tracking-wider text-warning">prep</span>{/if}
         {#if !c.isActive}<span aria-hidden="true" class="rounded-sm bg-destructive/10 px-1 text-xs uppercase tracking-wider text-destructive">off</span>{/if}
       </button>
@@ -108,14 +108,14 @@
     {#if partitioned.overflow.length > 0}
       <button
         type="button"
-        class="min-h-[44px] sm:min-h-0 rounded-sm border border-dashed border-border/60 px-3 py-1 text-xs font-medium text-muted-foreground hover:text-foreground hover:border-border inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        class="min-h-[44px] sm:min-h-6 rounded-sm border border-dashed border-border/60 px-3 py-1 text-xs font-medium text-muted-foreground hover:text-foreground hover:border-border inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-label="Show {partitioned.overflow.length} more clusters"
         aria-haspopup="dialog"
         aria-expanded={overflowOpen}
         onclick={() => overflowOpen = true}
       >
         <span>+{partitioned.overflow.length} more</span>
-        <ChevronDown class="h-3 w-3 opacity-60" aria-hidden="true" />
+        <ChevronDown class="h-3 w-3" aria-hidden="true" />
       </button>
 
       <Dialog.Root bind:open={overflowOpen}>
@@ -130,7 +130,7 @@
               type="button"
               role="option"
               aria-selected={value === null}
-              class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 min-h-[44px] sm:min-h-0 text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none {value === null ? 'bg-accent/50' : ''}"
+              class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 min-h-[44px] sm:min-h-6 text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none {value === null ? 'bg-accent/50' : ''}"
               onclick={() => select(null)}
             >
               <Check class="h-3.5 w-3.5 shrink-0 {value === null ? 'opacity-100' : 'opacity-0'}" aria-hidden="true" />
@@ -146,7 +146,7 @@
                 aria-disabled={unselectable}
                 title={unselectable ? (c.isActive ? 'Cluster is not ready; no nodes heartbeat here yet' : 'Cluster is deactivated') : undefined}
                 disabled={unselectable}
-                class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 min-h-[44px] sm:min-h-0 text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 {value === c.id ? 'bg-accent/50' : ''}"
+                class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 min-h-[44px] sm:min-h-6 text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 {value === c.id ? 'bg-accent/50' : ''}"
                 onclick={() => select(c.id)}
               >
                 <Check class="h-3.5 w-3.5 shrink-0 {value === c.id ? 'opacity-100' : 'opacity-0'}" aria-hidden="true" />

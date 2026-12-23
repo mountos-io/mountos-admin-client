@@ -405,7 +405,7 @@
           {#snippet header()}
             <TableRow>
               <TableHead class="th-cyber">Disk</TableHead><TableHead class="th-cyber">Kind</TableHead><TableHead class="th-cyber">Size</TableHead>
-              <TableHead class="th-cyber">Head</TableHead><TableHead class="th-cyber">Live session</TableHead><TableHead class="th-cyber"></TableHead>
+              <TableHead class="th-cyber">Head</TableHead><TableHead class="th-cyber">Live session</TableHead><TableHead class="th-cyber"><span class="sr-only">Actions</span></TableHead>
             </TableRow>
           {/snippet}
         </TableSkeleton>

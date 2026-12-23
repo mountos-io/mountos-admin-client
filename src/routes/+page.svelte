@@ -81,7 +81,7 @@
 
   $effect(() => {
     if (accountId && canReadAudit) {
-      auditStore.fetchLogs({ accountId, limit: 200, reset: true })
+      auditStore.fetchLogs({ accountId, limit: 200, reset: true }).catch(() => { /* the store has the error */ })
     } else {
       auditStore.reset()
     }
@@ -93,13 +93,14 @@
 
 <div class="flex flex-1 flex-col gap-6">
   {#if !account}
+    <h1 class="sr-only">Dashboard</h1>
     <EmptyState title="No account selected" description="Select an account to view dashboard" />
   {:else}
-    <div class="flex items-center gap-3">
+    <div class="flex flex-wrap items-center gap-3">
       <AccountIcon {account} size={36} />
-      <div class="flex-1 min-w-0">
+      <div class="flex-1 basis-48 min-w-0">
         <div class="flex items-center gap-2">
-          <a href="/accounts/{account.id}" class="group flex items-center gap-1.5 hover:text-primary transition-colors">
+          <a href="/accounts/{account.id}" class="tap-link group flex min-w-0 items-center gap-1.5 hover:text-primary transition-colors">
             <h1 class="text-lg font-semibold truncate">{account.name}</h1>
             <ExternalLinkIcon class="size-3.5 text-muted-foreground/0 group-hover:text-primary transition-colors shrink-0" />
           </a>
@@ -220,7 +221,7 @@
                   <ShieldAlertIcon class="h-4 w-4 {alertStore.activeCount > 0 ? 'text-destructive' : 'text-muted-foreground'}" />
                   Active Alerts
                 </CardTitle>
-                <a href="/alerts" class="text-sm text-primary hover:underline">View All &rarr;</a>
+                <a href="/alerts" class="tap-link text-sm text-primary hover:underline">View All &rarr;</a>
               </div>
             </CardHeader>
             <CardContent>
@@ -251,7 +252,7 @@
             <CardHeader>
               <div class="flex items-center justify-between">
                 <CardTitle>Sessions Summary</CardTitle>
-                <a href="/sessions" class="text-sm text-primary hover:underline">View All &rarr;</a>
+                <a href="/sessions" class="tap-link text-sm text-primary hover:underline">View All &rarr;</a>
               </div>
             </CardHeader>
             <CardContent>
@@ -269,7 +270,7 @@
               <CardTitle>Recent Activity</CardTitle>
               <div class="relative border border-border/30 rounded-sm px-3 py-2 w-fit">
                 <div class="tech-grid absolute inset-0 pointer-events-none"></div>
-                <div class="relative flex items-center gap-1.5">
+                <div class="relative flex flex-wrap items-center gap-1.5">
                   <Button variant={activityDays === 'auto' ? 'primary' : 'ghost'} size="sm"
                     class="h-7 w-12 min-h-[44px] sm:min-h-0 text-xs justify-center"
                     onclick={() => activityDays = 'auto'}>Auto</Button>

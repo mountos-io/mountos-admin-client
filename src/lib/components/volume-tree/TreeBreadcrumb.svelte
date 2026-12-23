@@ -21,7 +21,7 @@
     <HomeIcon class="h-3.5 w-3.5" aria-hidden="true" />
   </button>
   {#each segments as seg, i (seg.path)}
-    <ChevronRight class="h-3.5 w-3.5 text-muted-foreground/40 shrink-0" aria-hidden="true" />
+    <ChevronRight class="h-3.5 w-3.5 text-muted-foreground shrink-0" aria-hidden="true" />
     {#if i === segments.length - 1}
       <span class="px-2 h-9 min-h-[44px] sm:min-h-9 inline-flex items-center text-foreground truncate" aria-current="page">{seg.name}</span>
     {:else}

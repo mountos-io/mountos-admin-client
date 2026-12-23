@@ -40,9 +40,9 @@
   }
 </script>
 
-<svelte:head><title>Reset password · mountOS Dashboard</title></svelte:head>
+<svelte:head><title>Reset password · mountOS Admin</title></svelte:head>
 
-<div class="flex h-screen items-center justify-center">
+<main class="flex min-h-dvh items-center justify-center p-4">
   <div class="w-full max-w-md space-y-3">
     {#if error}
       <div role="alert" class="flex items-start gap-2 rounded-sm border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
@@ -52,7 +52,7 @@
     {/if}
     <Card cornerBrackets class="w-full">
       <CardHeader>
-        <CardTitle>Reset password</CardTitle>
+        <CardTitle level="h1">Reset password</CardTitle>
         <CardDescription>Choose a new password.</CardDescription>
       </CardHeader>
       <CardContent aria-live="polite">
@@ -79,4 +79,4 @@
       </CardContent>
     </Card>
   </div>
-</div>
+</main>

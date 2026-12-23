@@ -312,13 +312,13 @@
 <div class="space-y-5">
   <div class="flex items-center gap-3">
     <Button variant="ghost" size="sm" href={`/storages/${storageId}`}
-      class="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0" aria-label="Back to storage">
+      class="min-h-[44px] min-w-[44px] sm:min-h-6 sm:min-w-6" aria-label="Back to storage">
       <ArrowLeft class="h-4 w-4" />
     </Button>
-    <div>
+    <div class="min-w-0">
       <h1 class="text-xl font-bold tracking-tight">Copyset</h1>
       {#if storage}
-        <a href={`/storages/${storageId}`} class="text-sm text-muted-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm">{storage.name}</a>
+        <a href={`/storages/${storageId}`} class="tap-link inline-block max-w-full truncate text-sm text-muted-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm">{storage.name}</a>
       {/if}
     </div>
   </div>
@@ -333,8 +333,8 @@
   {:else}
     <Card cornerBrackets>
       <CardHeader>
-        <div class="flex items-center gap-3">
-          <CardTitle class="min-w-0 flex-1 truncate" title={copyset.name}>{copyset.name}</CardTitle>
+        <div class="flex flex-wrap items-center gap-3">
+          <CardTitle class="min-w-0 flex-1" title={copyset.name}>{copyset.name}</CardTitle>
           {#if commitMismatch}
             <Badge variant="warning" class="gap-1 shrink-0"
               title={`Member A is on commit ${commitA}, Member B is on commit ${commitB}. These two servers are running different builds; replication between them needs matching versions.`}>
@@ -402,8 +402,8 @@
     {#if storage}
       <Tabs.Root bind:value={activeTab}>
         <Tabs.List>
-          <Tabs.Trigger value="a">Member A{memberA?.name ? ` · ${memberA.name}` : ''}</Tabs.Trigger>
-          <Tabs.Trigger value="b">Member B{memberB?.name ? ` · ${memberB.name}` : ''}</Tabs.Trigger>
+          <Tabs.Trigger value="a" class="min-w-0 max-w-full"><span class="truncate">Member A{memberA?.name ? ` · ${memberA.name}` : ''}</span></Tabs.Trigger>
+          <Tabs.Trigger value="b" class="min-w-0 max-w-full"><span class="truncate">Member B{memberB?.name ? ` · ${memberB.name}` : ''}</span></Tabs.Trigger>
         </Tabs.List>
         <Tabs.Content value="a">
           {#if activeTab === 'a'}

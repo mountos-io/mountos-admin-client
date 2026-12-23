@@ -558,21 +558,21 @@
 <div class="space-y-6">
   <!-- Header -->
   <div class="flex items-center gap-3 flex-wrap">
-    <a href="/sessions" class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-2 rounded-sm hover:bg-muted/50 text-muted-foreground hover:text-foreground transition-colors focus-visible:ring-2 focus-visible:ring-ring" aria-label="Back to sessions">
+    <a href="/sessions" class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-9 sm:min-w-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11 p-2 rounded-sm hover:bg-muted/50 text-muted-foreground hover:text-foreground transition-colors focus-visible:ring-2 focus-visible:ring-ring" aria-label="Back to sessions">
       <ArrowLeft class="h-5 w-5" />
     </a>
-    <h1 class="text-2xl font-bold tracking-tight">Session #{isNaN(id) ? 'Invalid' : id}</h1>
+    <h1 class="min-w-0 text-2xl font-bold tracking-tight wrap-anywhere">Session #{isNaN(id) ? 'Invalid' : id}</h1>
     {#if session}
       <Badge variant={statusVariant(session.status)}>{session.status}</Badge>
       {#if session.metadataCluster}
         <a
           href="/regions/{session.region.id}?cluster={session.metadataCluster.id}"
-          class="session-cluster-chip"
+          class="session-cluster-chip pointer-coarse:min-h-11"
           aria-label="View region {session.region.name} scoped to cluster {session.metadataCluster.name}"
           title="Cluster {session.metadataCluster.name} in region {session.region.name}"
         >
           <Layers class="h-3.5 w-3.5" aria-hidden="true" />
-          <span class="font-mono">{session.metadataCluster.name}</span>
+          <span class="truncate font-mono">{session.metadataCluster.name}</span>
         </a>
       {/if}
     {/if}
@@ -632,13 +632,13 @@
               {/if}{session.ipAddr}
             </p>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
+          <div class="flex min-w-0 flex-wrap items-center gap-2">
             {#if getPlatform(session)}<Badge variant="primary" class="text-sm px-3 py-1">{formatPlatform(getPlatform(session))}</Badge>{/if}
             <Badge variant="secondary" class="text-sm px-3 py-1">{formatOs(session.osName)}</Badge>
-            <Badge class="text-sm px-3 py-1">{session.region.name}</Badge>
+            <Badge class="text-sm px-3 py-1" title={session.region.name}><span class="truncate">{session.region.name}</span></Badge>
             {#if session.volume.type}<VolumeTypeBadge type={session.volume.type} class="text-sm px-3 py-1" />{/if}
             {#if session.mountMode && (role === 'mount' || role === 'gateway' || role === 'utility')}<Badge variant={isReadOnlyMountMode(session.mountMode) ? 'outline' : 'default'} title={isReadOnlyMountMode(session.mountMode) ? 'Read-only mount' : 'Read-write mount'} class="text-sm px-3 py-1">{session.mountMode}</Badge>{/if}
-            {#if session.forkName}<Badge variant="outline" class="text-sm px-3 py-1">{session.forkName}</Badge>{#if session.isTemporaryFork}<Badge variant="warning" class="text-sm px-3 py-1">Temporary</Badge>{/if}{/if}
+            {#if session.forkName}<Badge variant="outline" class="text-sm px-3 py-1" title={session.forkName}><span class="truncate">{session.forkName}</span></Badge>{#if session.isTemporaryFork}<Badge variant="warning" class="text-sm px-3 py-1">Temporary</Badge>{/if}{/if}
             {#if role !== 'mount'}<Badge variant={spec.variant} class="text-sm px-3 py-1" title={spec.title}>{spec.label}</Badge>{/if}
             {#if tj?.state}<Badge variant={treeJobStateVariant(tj.state)} class="text-sm px-3 py-1 font-mono" title="Job state">{tj.state}</Badge>{/if}
             <Badge variant="secondary" class="text-sm px-3 py-1">{session.clientType}</Badge>
@@ -648,7 +648,7 @@
         <div class="border-t border-border/40"></div>
 
         <!-- Detail grid -->
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-4">
+        <div class="grid grid-cols-2 lg:grid-cols-4 *:min-w-0 gap-x-6 gap-y-4">
           <div><p class="detail-label">Account</p><a href="/accounts/{session.account.id}" class="detail-link text-sm">{session.account.name}</a></div>
           <div><p class="detail-label">Volume</p><a href="/volumes/{session.volume.id}" class="detail-link text-sm">{session.volume.name || `#${session.volume.id}`}</a></div>
           {#if role === 'mount' || role === 'gateway' || role === 'utility'}
@@ -656,12 +656,12 @@
           {/if}
           <div><p class="detail-label">OS / Arch</p><p class="text-sm font-mono">{session.osVersion ?? session.osName}</p></div>
           {#if session.forkName}
-            <div><p class="detail-label">Fork</p><span class="inline-flex items-center gap-1.5"><Badge variant="outline">{session.forkName}</Badge>{#if session.isTemporaryFork}<Badge variant="warning">Temporary</Badge>{/if}</span></div>
+            <div><p class="detail-label">Fork</p><span class="flex min-w-0 flex-wrap items-center gap-1.5"><Badge variant="outline" title={session.forkName}><span class="truncate">{session.forkName}</span></Badge>{#if session.isTemporaryFork}<Badge variant="warning">Temporary</Badge>{/if}</span></div>
           {/if}
           <div>
             <div class="detail-label flex items-center gap-0.5">
               Process Uptime
-              <InfoTip text={"**Process Uptime:** how long the client process has run.\n**Session Age:** how long the server has tracked this session.\n\nDrift signals:\n\n• Uptime < Age → process restarted, session reused\n• Uptime > Age → late mount, warm process\n• Age frozen, Uptime advancing → heartbeats lost\n\nCheck Hot Upgrades before you assume a crash. A hot upgrade also resets Process Uptime."} />
+              <InfoTip label="Process Uptime" text={"**Process Uptime:** how long the client process has run.\n**Session Age:** how long the server has tracked this session.\n\nDrift signals:\n\n• Uptime < Age → process restarted, session reused\n• Uptime > Age → late mount, warm process\n• Age frozen, Uptime advancing → heartbeats lost\n\nCheck Hot Upgrades before you assume a crash. A hot upgrade also resets Process Uptime."} />
             </div>
             <p class="text-sm">{m.uptimeSeconds != null ? formatUptime(m.uptimeSeconds) : '·'}</p>
           </div>
@@ -672,15 +672,15 @@
               <p class="text-sm">{formatNum(m.upgradeCount)}{#if m.lastUpgradeSeconds != null}<span class="text-muted-foreground"> (last {formatUptime(m.lastUpgradeSeconds)} ago)</span>{/if}</p>
             </div>
           {/if}
-          <div><p class="detail-label">Connected</p><p class="text-sm flex items-center gap-0.5">{session.connectedAt ? formatRelative(session.connectedAt) : '·'}{#if session.connectedAt}<InfoTip text={formatDate(session.connectedAt)} />{/if}</p></div>
-          <div><p class="detail-label">Last Heartbeat</p><p class="text-sm flex items-center gap-0.5">{session.lastHeartbeat ? formatRelative(session.lastHeartbeat) : '·'}{#if session.lastHeartbeat}<InfoTip text={formatDate(session.lastHeartbeat)} />{/if}</p></div>
+          <div><p class="detail-label">Connected</p><p class="text-sm flex items-center gap-0.5">{session.connectedAt ? formatRelative(session.connectedAt) : '·'}{#if session.connectedAt}<InfoTip label="Connected" text={formatDate(session.connectedAt)} />{/if}</p></div>
+          <div><p class="detail-label">Last Heartbeat</p><p class="text-sm flex items-center gap-0.5">{session.lastHeartbeat ? formatRelative(session.lastHeartbeat) : '·'}{#if session.lastHeartbeat}<InfoTip label="Last Heartbeat" text={formatDate(session.lastHeartbeat)} />{/if}</p></div>
           {#if session.disconnectedAt}
-            <div><p class="detail-label">Disconnected</p><p class="text-sm flex items-center gap-0.5">{formatRelative(session.disconnectedAt)}<InfoTip text={formatDate(session.disconnectedAt)} /></p></div>
+            <div><p class="detail-label">Disconnected</p><p class="text-sm flex items-center gap-0.5">{formatRelative(session.disconnectedAt)}<InfoTip label="Disconnected" text={formatDate(session.disconnectedAt)} /></p></div>
           {/if}
         </div>
 
         <!-- IDs -->
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-3">
+        <div class="grid grid-cols-2 lg:grid-cols-4 *:min-w-0 gap-x-6 gap-y-3">
           <div class="min-w-0"><p class="detail-label">User</p>{#if session.user}<a href="/users/{session.user.id}" class="detail-link text-sm font-mono truncate" title={session.user.name}>{session.user.name || `#${session.user.id}`}</a>{:else}<p class="text-sm font-mono">·</p>{/if}</div>
           {#if session.appVersion}
             <div><p class="detail-label">App Version</p><p class="text-sm font-mono">{session.appVersion}</p></div>
@@ -841,7 +841,7 @@
                   >
                     <span class="inline-flex items-center gap-0.5">
                       Retrying
-                      <InfoTip text="The job retries this file after a temporary error (quota, volume lock, or read failure). It clears on its own." />
+                      <InfoTip label="Retrying" text="The job retries this file after a temporary error (quota, volume lock, or read failure). It clears on its own." />
                     </span>
                     <span>{formatNum(dl.counts.retrying ?? 0)}</span>
                   </div>
@@ -851,7 +851,7 @@
                   >
                     <span class="inline-flex items-center gap-0.5">
                       Failed
-                      <InfoTip text="This status does not clear on its own. The job stopped retrying this path. Fix the cause, then use Retry failed, or accept the loss." />
+                      <InfoTip label="Failed" text="This status does not clear on its own. The job stopped retrying this path. Fix the cause, then use Retry failed, or accept the loss." />
                     </span>
                     <span>{formatNum(dl.counts.failed ?? 0)}</span>
                   </div>
@@ -939,7 +939,7 @@
                   <span class="inline-flex items-center gap-0.5">
                     Lag (segments)
 
-                    <InfoTip
+                    <InfoTip label="Lag (segments)"
                       text="Segments behind the live edge. A rising count means the sink falls behind."
                     />
                   </span>
@@ -951,7 +951,7 @@
                   <span class="inline-flex items-center gap-0.5">
                     Lag (time)
 
-                    <InfoTip
+                    <InfoTip label="Lag (time)"
                       text="Time behind the live edge, in wall-clock time."
                     />
                   </span>
@@ -963,7 +963,7 @@
                   <span class="inline-flex items-center gap-0.5">
                     Buffered Bytes
 
-                    <InfoTip
+                    <InfoTip label="Buffered Bytes"
                       text="Local buffer of segments not yet uploaded. A rising value means uploads fall behind or fail."
                     />
                   </span>
@@ -1045,7 +1045,7 @@
 
                     <span class="inline-flex items-center gap-0.5">
                       {formatRelative(sk.lastCommitAt)}
-                      <InfoTip text={formatDate(sk.lastCommitAt)} />
+                      <InfoTip label="Last Commit" text={formatDate(sk.lastCommitAt)} />
                     </span>
                   </div>
                 {/if}
@@ -1056,7 +1056,7 @@
 
                     <span class="inline-flex items-center gap-0.5">
                       {formatRelative(sk.lastSegmentAt)}
-                      <InfoTip text={formatDate(sk.lastSegmentAt)} />
+                      <InfoTip label="Last Segment" text={formatDate(sk.lastSegmentAt)} />
                     </span>
                   </div>
                 {/if}
@@ -1074,7 +1074,7 @@
         <div class="tech-grid absolute inset-0 pointer-events-none"></div>
         <div class="relative p-5">
           <h2 class="text-lg font-semibold mb-4">Cache Configuration</h2>
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-4">
+          <div class="grid grid-cols-2 lg:grid-cols-4 *:min-w-0 gap-x-6 gap-y-4">
             {#if cacheCfg.bufferSize}
               <div><p class="detail-label">Buffer Size</p><p class="text-sm font-mono">{cacheCfg.bufferSize}</p></div>
             {/if}
@@ -1212,9 +1212,9 @@
                     <span>Current Route</span>
                     <span class={blockDegraded ? 'text-destructive' : ''}>{blockDegraded ? 'Object' : 'Block'}</span>
                   </div>
-                  <div class="metric-row"><span class="inline-flex items-center gap-0.5">Ops Served Degraded<InfoTip text="Ops served while this mount was switched away from blockserv, due to a persistent connectivity issue. It switches back automatically within seconds of blockserv becoming reachable again." /></span><span class="metric-value-pop">{formatNum(m.blockAutoDegradeOps ?? 0)}</span></div>
+                  <div class="metric-row"><span class="inline-flex items-center gap-0.5">Ops Served Degraded<InfoTip label="Ops Served Degraded" text="Ops served while this mount was switched away from blockserv, due to a persistent connectivity issue. It switches back automatically within seconds of blockserv becoming reachable again." /></span><span class="metric-value-pop">{formatNum(m.blockAutoDegradeOps ?? 0)}</span></div>
                 {/if}
-                <div class="metric-row"><span class="inline-flex items-center gap-0.5">Direct S3 Fallback Ops<InfoTip text="A brief, normal blip. One read had not synced to S3 yet, so it was served from blockserv instead. Not a sign of a problem." /></span><span class="metric-value-pop">{formatNum(m.blockDirectFallbackOps ?? 0)}</span></div>
+                <div class="metric-row"><span class="inline-flex items-center gap-0.5">Direct S3 Fallback Ops<InfoTip label="Direct S3 Fallback Ops" text="A brief, normal blip. One read had not synced to S3 yet, so it was served from blockserv instead. Not a sign of a problem." /></span><span class="metric-value-pop">{formatNum(m.blockDirectFallbackOps ?? 0)}</span></div>
               </div>
             {/if}
             {#if m.metaArenaCapacityBytes != null}
@@ -1388,7 +1388,7 @@
                 <p class="detail-label">Driver</p>
                 {#if drv.notAnswering}
                   <div class="metric-row text-warning">
-                    <span class="inline-flex items-center gap-0.5">Status<InfoTip text="The driver is installed but did not reply in time. Its counters are unavailable." /></span>
+                    <span class="inline-flex items-center gap-0.5">Status<InfoTip label="Status" text="The driver is installed but did not reply in time. Its counters are unavailable." /></span>
                     <span><Badge variant="warning" class="font-mono text-xs">Not Answering</Badge></span>
                   </div>
                 {:else}
@@ -1450,7 +1450,7 @@
                   <div class="metric-row"><span>Reconnect Backoff</span><span>{node.reconnectBackoff}</span></div>
                 {/if}
                 {#if node.lastDownAt}
-                  <div class="metric-row"><span>Last Down</span><span class="inline-flex items-center gap-0.5">{formatRelative(node.lastDownAt)}<InfoTip text={formatDate(node.lastDownAt)} /></span></div>
+                  <div class="metric-row"><span>Last Down</span><span class="inline-flex items-center gap-0.5">{formatRelative(node.lastDownAt)}<InfoTip label="Last Down" text={formatDate(node.lastDownAt)} /></span></div>
                 {/if}
               </div>
             {/each}
@@ -1459,13 +1459,13 @@
                 <p class="detail-label">Network Tuning</p>
                 {#if netTuning.supported}
                   <div class="metric-row {netTuning.tuned === false ? 'text-warning' : ''}">
-                    <span class="inline-flex items-center gap-0.5">Tuned<InfoTip text="The target is a receive and send buffer maximum of 32 MB or more. On Linux, block data connections also use the bbr congestion control." /></span>
+                    <span class="inline-flex items-center gap-0.5">Tuned<InfoTip label="Tuned" text="The target is a receive and send buffer maximum of 32 MB or more. On Linux, block data connections also use the bbr congestion control." /></span>
                     <span>{netTuning.tuned === undefined ? 'not reported' : netTuning.tuned ? 'yes' : 'below target'}</span>
                   </div>
                   {#if netTuning.os === 'linux'}
                     <div class="metric-row {ccFailsTarget(netTuning) ? 'text-warning' : ''}">
                       {#if netTuning.ccOverride}
-                        <span class="inline-flex items-center gap-0.5">Congestion Control<InfoTip text="This client process does not set bbr on its block data connections. They use another algorithm, or the system default." /></span>
+                        <span class="inline-flex items-center gap-0.5">Congestion Control<InfoTip label="Congestion Control" text="This client process does not set bbr on its block data connections. They use another algorithm, or the system default." /></span>
                       {:else}
                         <span>Congestion Control</span>
                       {/if}
@@ -1576,7 +1576,7 @@
             <span class="text-sm text-muted-foreground font-mono">{entries.length} {labels.items}</span>
             <span class="text-sm text-muted-foreground font-mono">{formatNum(totalHits)} hits</span>
             <span class="text-sm text-muted-foreground font-mono">{formatTotalTime(totalTimeSec)} total</span>
-            <div class="flex items-center gap-1.5 ml-auto">
+            <div class="flex flex-wrap items-center gap-1.5 ml-auto">
               {#each bands as { band, count } (band.label)}
                 <Badge variant={band.variant} class="font-mono text-xs">{band.label}: {count}</Badge>
               {/each}
@@ -1595,7 +1595,7 @@
               <caption class="sr-only">{title} breakdown</caption>
               <thead>
                 <tr>
-                    {#if hasBuckets}<th scope="col" class="w-6"></th>{/if}
+                    {#if hasBuckets}<th scope="col" class="w-6"><span class="sr-only">Histogram</span></th>{/if}
                   <th scope="col" class="text-left">{labels.column}</th>
                   <th scope="col" class="text-right">Count</th>
                   <th scope="col" class="text-right">Ops/s</th>
@@ -1605,7 +1605,7 @@
                     <th scope="col" class="text-right">Avg Bytes/op</th>
                     <th scope="col" class="text-right">Throughput</th>
                   {/if}
-                    {#if hasBuckets}<th scope="col" class="text-right"><span class="inline-flex items-center justify-end gap-0.5">σ/μ<InfoTip text={CV_TOOLTIP_TEXT} width={420} /></span></th>{/if}
+                    {#if hasBuckets}<th scope="col" class="text-right"><span class="inline-flex items-center justify-end gap-0.5">σ/μ<InfoTip label="σ/μ" text={CV_TOOLTIP_TEXT} width={420} /></span></th>{/if}
                   {#if mode === 'minMax'}
                     <th scope="col" class="text-right">Min</th>
                     <th scope="col" class="text-right">Max</th>
@@ -1633,7 +1633,7 @@
                       <td class="w-6">
                         {#if bkts.length > 0}
                             <button type="button"
-                            class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
+                            class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-6 sm:min-w-6"
                               onclick={(e) => { e.stopPropagation(); toggleExpand(method) }}
                               aria-expanded={isOpen} aria-label={`${isOpen ? 'Collapse' : 'Expand'} ${method} latency buckets`}>
                               <ChevronRight class="h-3.5 w-3.5 text-muted-foreground transition-transform duration-200 {isOpen ? 'rotate-90' : ''}" aria-hidden="true" />
@@ -1758,8 +1758,8 @@
     color: var(--muted-foreground);
     transition: color 0.15s, background 0.15s;
   }
-  @media (min-width: 640px) {
-    .rpc-toggle-btn { min-height: 0; }
+  @media (min-width: 640px) and (pointer: fine) {
+    .rpc-toggle-btn { min-height: 32px; }
   }
   .rpc-toggle-active {
     color: var(--foreground);
@@ -1779,6 +1779,8 @@
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
+    min-width: 0;
+    max-width: 100%;
     padding: 0.125rem 0.5rem 0.125rem 0.375rem;
     font-size: 1rem;
     color: var(--muted-foreground);

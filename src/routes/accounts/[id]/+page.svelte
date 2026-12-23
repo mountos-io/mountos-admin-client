@@ -164,7 +164,7 @@
 
   $effect(() => {
     if (!Number.isNaN(id) && auth.can('auditLogs', 'read')) {
-      auditStore.fetchLogs({ accountId: id, reset: true })
+      auditStore.fetchLogs({ accountId: id, reset: true }).catch(() => { /* the store has the error */ })
     }
   })
 
@@ -219,8 +219,8 @@
 
 <div class="space-y-6">
   <div class="flex flex-wrap items-center gap-4">
-    <Button variant="ghost" size="sm" href="/accounts" class="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0" aria-label="Back to accounts"><ArrowLeft class="h-4 w-4" /></Button>
-    <h1 class="text-2xl font-bold tracking-tight">{account?.name ?? 'Account'}</h1>
+    <Button variant="ghost" size="sm" href="/accounts" class="min-h-[44px] min-w-[44px] sm:min-h-6 sm:min-w-6" aria-label="Back to accounts"><ArrowLeft class="h-4 w-4" /></Button>
+    <h1 class="min-w-0 text-2xl font-bold tracking-tight wrap-anywhere">{account?.name ?? 'Account'}</h1>
     {#if account}
       <Badge variant="outline" style="border-color: var(--pastel-account); color: var(--pastel-account-text)">Account</Badge>
       <Badge variant="outline" class="font-mono text-xs bg-muted/50" title="Sum of all live files across volumes in this account. Can exceed Total due to clones, hard links, and sparse files.">Live: {formatBytes(account.liveVolume)}</Badge>
@@ -283,7 +283,7 @@
                 <button
                   type="button"
                   onclick={startEdit}
-                  class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 opacity-60 hover:opacity-100 hover:text-primary transition-[color,opacity] focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-sm"
+                  class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-6 sm:min-w-6 text-muted-foreground hover:text-primary transition-[color,opacity] focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-sm"
                   title="Edit account" aria-label="Edit account"
                 >
                   <PencilIcon class="size-4" aria-hidden="true" />
@@ -321,7 +321,7 @@
                     <button
                       type="button"
                       onclick={startQuotaEdit}
-                      class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 opacity-60 hover:opacity-100 hover:text-primary transition-[color,opacity] focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-sm"
+                      class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-6 sm:min-w-6 text-muted-foreground hover:text-primary transition-[color,opacity] focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-sm"
                       title="Edit quota" aria-label="Edit account quota"
                     >
                       <PencilIcon class="size-3.5" aria-hidden="true" />
@@ -331,11 +331,11 @@
                 <dd class="mt-1 font-mono text-sm">{formatQuota(account.totalVolume, account.quotaLimit)}</dd>
                 {#if account.quotaLimit > 0}
                   {@const pct = quotaPercent(account.totalVolume, account.quotaLimit)}
-                  <div class="mt-2 h-1.5 w-full rounded-sm bg-muted overflow-hidden" role="progressbar"
+                  <dd class="mt-2"><div class="h-1.5 w-full rounded-sm bg-muted overflow-hidden" role="progressbar"
                     aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}
                     aria-label="Account quota usage {pct}%">
                     <div class="h-full rounded-sm transition-transform origin-left {pct > 90 ? 'bg-destructive' : pct > 70 ? 'bg-warning' : 'bg-primary'}" style="transform: scaleX({pct / 100})"></div>
-                  </div>
+                  </div></dd>
                 {/if}
               </div>
             </dl>
@@ -388,7 +388,7 @@
               loading={auditStore.loading}
               error={auditStore.error}
               hasMore={auditStore.hasMore}
-              onLoadMore={() => auditStore.fetchLogs({ accountId: id })}
+              onLoadMore={() => auditStore.fetchLogs({ accountId: id }).catch(() => { /* the store has the error */ })}
             />
           </CardContent>
         </Card>
@@ -408,17 +408,21 @@
     </Dialog.Header>
     <form onsubmit={handleQuotaUpdate} class="space-y-5">
       <div class="space-y-2">
-        <Label for="edit-quota-limit" class="inline-flex items-center gap-1">
-          Quota Limit (GB)
-          <InfoTip text="This sets the hard storage cap for the account, in GB, across all volumes. **0** means **unlimited**. The cap applies to total usage, not per-volume quotas." />
-        </Label>
+        <div class="flex items-center gap-1">
+          <Label for="edit-quota-limit">
+            Quota Limit (GB)
+          </Label>
+          <InfoTip label="Quota Limit (GB)" text="This sets the hard storage cap for the account, in GB, across all volumes. **0** means **unlimited**. The cap applies to total usage, not per-volume quotas." />
+        </div>
         <Input id="edit-quota-limit" bind:ref={quotaLimitInputEl} type="number" bind:value={editQuotaGb} placeholder="0 = unlimited" min="0" step="0.01" />
       </div>
       <div class="space-y-2">
-        <Label for="edit-excess-pct" class="inline-flex items-center gap-1">
-          Excess Allowed (%)
-          <InfoTip text="This percentage sets the headroom above the limit before writes stop. **0** means **no excess**. The hard cap equals the limit." />
-        </Label>
+        <div class="flex items-center gap-1">
+          <Label for="edit-excess-pct">
+            Excess Allowed (%)
+          </Label>
+          <InfoTip label="Excess Allowed (%)" text="This percentage sets the headroom above the limit before writes stop. **0** means **no excess**. The hard cap equals the limit." />
+        </div>
         <Input id="edit-excess-pct" type="number" bind:value={editExcessPct} placeholder="0" min="0" max="1000" step="1" />
       </div>
       <Dialog.Footer class="gap-2">

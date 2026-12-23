@@ -452,7 +452,7 @@
         onclick={toggleSearch}>
         <SearchIcon class="h-3.5 w-3.5" aria-hidden="true" />
         Search
-        <kbd class="ml-1 text-[0.7rem] opacity-70 font-mono">/</kbd>
+        <kbd class="ml-1 text-xs font-mono">/</kbd>
       </Button>
     </div>
   </CardHeader>

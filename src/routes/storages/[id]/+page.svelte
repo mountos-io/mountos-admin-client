@@ -258,9 +258,9 @@
 <svelte:head><title>{storage?.name ?? 'Storage'} · mountOS Admin</title></svelte:head>
 
 <div class="space-y-6">
-  <div class="flex items-center gap-4">
-    <Button variant="ghost" size="sm" href="/storages" class="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0" aria-label="Back to storages"><ArrowLeft class="h-4 w-4" /></Button>
-    <h1 class="text-2xl font-bold tracking-tight">{storage?.name ?? 'Storage'}</h1>
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <Button variant="ghost" size="sm" href="/storages" class="min-h-[44px] min-w-[44px] sm:min-h-6 sm:min-w-6" aria-label="Back to storages"><ArrowLeft class="h-4 w-4" /></Button>
+    <h1 class="min-w-0 text-2xl font-bold tracking-tight wrap-anywhere">{storage?.name ?? 'Storage'}</h1>
     {#if storage}<Badge variant="outline" style="border-color: var(--pastel-storage); color: var(--pastel-storage-text)">Storage</Badge>{/if}
     {#if maintenanceOn}
       <Badge variant="warning" title="blockserv is bypassed; the backing object store is accessed directly">
@@ -282,7 +282,7 @@
             </div>
 
             {#if locationLocked}
-              <div class="grid gap-4 md:grid-cols-2">
+              <div class="grid gap-4 *:min-w-0 md:grid-cols-2">
                 <div>
                   <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">Block Size</span>
                   <p class="mt-1 text-sm font-mono">{storage.blockSize ? formatBytes(storage.blockSize) : 'Default'}</p>
@@ -310,7 +310,7 @@
               <p id="edit-endpoint-help" class="text-xs text-muted-foreground" aria-live="polite">{locationHelp}</p>
             </div>
             {#if storage.bucket || storage.region || storage.base}
-              <div class="grid gap-4 md:grid-cols-2">
+              <div class="grid gap-4 *:min-w-0 md:grid-cols-2">
                 {#if storage.bucket}
                   <div>
                     <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">{editBucketLabel}</span>
@@ -339,7 +339,7 @@
 
             <p class="text-sm font-medium">Update Credentials</p>
             <p class="text-xs text-muted-foreground">Leave blank to keep current credentials.</p>
-            <div class="grid gap-4 md:grid-cols-2">
+            <div class="grid gap-4 *:min-w-0 md:grid-cols-2">
               <div class="space-y-2">
                 <Label for="edit-accessKey">{editAccessKeyLabel}</Label>
                 <Input id="edit-accessKey" bind:value={editAccessKey} placeholder={`New ${editAccessKeyLabel.toLowerCase()}`} autocomplete="off" />
@@ -379,7 +379,7 @@
             <CardTitle class="min-w-0 flex-1 truncate" title={storage.name}>{storage.name}</CardTitle>
             {#if auth.can('storages', 'update')}
               <button type="button" onclick={startEdit}
-                class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 opacity-60 hover:opacity-100 hover:text-primary transition-[color,opacity] focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-sm"
+                class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-6 sm:min-w-6 text-muted-foreground hover:text-primary transition-[color,opacity] focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-sm"
                 title="Edit storage" aria-label="Edit storage">
                 <PencilIcon class="size-4" aria-hidden="true" />
               </button>
@@ -387,7 +387,7 @@
           </div>
         </CardHeader>
         <CardContent class="space-y-4">
-          <div class="grid gap-4 md:grid-cols-2">
+          <div class="grid gap-4 *:min-w-0 md:grid-cols-2">
             <div>
               <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">Status</span>
               <div class="mt-1"><StatusBadge active={storage.isActive} /></div>
@@ -411,7 +411,7 @@
             </div>
           {/if}
 
-          <div class="grid gap-4 md:grid-cols-2">
+          <div class="grid gap-4 *:min-w-0 md:grid-cols-2">
             {#if storage.description}
               <div>
                 <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">Description</span>
@@ -434,14 +434,14 @@
             </div>
           </div>
 
-          <div class="grid gap-4 md:grid-cols-2">
+          <div class="grid gap-4 *:min-w-0 md:grid-cols-2">
             <div>
               <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">Region</span>
               <div class="mt-1 text-sm">
                 <a
                   href="/regions/{storage.regionInfo.id}"
                   aria-label="View region {storage.regionInfo.name}"
-                  class="hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                  class="tap-link inline-block hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
                 >{storage.regionInfo.name}</a>
               </div>
             </div>
@@ -478,7 +478,7 @@
                   <button
                     type="button"
                     onclick={() => copyFingerprint((storage!).physicalFingerprint!)}
-                    class="shrink-0 inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 opacity-60 hover:opacity-100 hover:text-primary focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring rounded-sm transition-[color,opacity]"
+                    class="shrink-0 inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-6 sm:min-w-6 text-muted-foreground hover:text-primary focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring rounded-sm transition-[color,opacity]"
                     title="Copy full fingerprint" aria-label="Copy full physical fingerprint">
                     {#if fingerprintCopied}<CheckIcon class="size-3.5 text-primary" aria-hidden="true" />{:else}<CopyIcon class="size-3.5" aria-hidden="true" />{/if}
                   </button>

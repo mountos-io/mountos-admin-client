@@ -68,10 +68,10 @@
     </div>
   </div>
 {:else}
-  <Table>
+  <Table containerLabel="Folder contents">
     <TableHeader>
       <TableRow>
-        <TableHead class="th-cyber w-[28px]"></TableHead>
+        <TableHead class="th-cyber w-[28px]"><span class="sr-only">Type</span></TableHead>
         <TableHead class="th-cyber min-w-[50ch]">Name</TableHead>
         <TableHead class="th-cyber hidden md:table-cell w-[120px] text-right">Size</TableHead>
         <TableHead class="th-cyber hidden xl:table-cell w-[180px]">Created</TableHead>
@@ -107,7 +107,7 @@
             {#if e.ctime}
               <div class="leading-tight">
                 <div class="text-foreground">{formatTzShort(e.ctime / 1_000_000, tz.value)}</div>
-                <div class="text-muted-foreground/70">{formatRelative(e.ctime / 1_000_000)}</div>
+                <div class="text-muted-foreground">{formatRelative(e.ctime / 1_000_000)}</div>
               </div>
             {/if}
           </TableCell>
@@ -126,7 +126,7 @@
             {#if e.mtime}
               <div class="leading-tight">
                 <div class="text-foreground">{formatTzShort(e.mtime / 1_000_000, tz.value)}</div>
-                <div class="text-muted-foreground/70">{formatRelative(e.mtime / 1_000_000)}</div>
+                <div class="text-muted-foreground">{formatRelative(e.mtime / 1_000_000)}</div>
               </div>
             {/if}
           </TableCell>

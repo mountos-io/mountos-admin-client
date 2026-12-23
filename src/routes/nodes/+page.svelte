@@ -27,11 +27,11 @@
   import Network from '@lucide/svelte/icons/network'
 
   const SERVICE_COLORS: Record<string, string> = {
-    hub:       'var(--pastel-region)',
-    dataserv:  'var(--pastel-user)',
-    gcserv:    'var(--pastel-role)',
-    blockserv: 'var(--pastel-storage)',
-    mfuse:     'var(--pastel-mount)',
+    hub:       '--pastel-region',
+    dataserv:  '--pastel-user',
+    gcserv:    '--pastel-role',
+    blockserv: '--pastel-storage',
+    mfuse:     '--pastel-mount',
   }
 
   function loadColor(v: number): string {
@@ -211,7 +211,7 @@
 <svelte:head><title>Nodes · mountOS Admin</title></svelte:head>
 
 <div class="space-y-4">
-  <h1 class="text-2xl font-bold tracking-tight">Nodes</h1>
+  <h1 class="min-w-0 text-2xl font-bold tracking-tight wrap-anywhere">Nodes</h1>
 
   <FilterPanel class="max-w-full text-base">
     <FilterSelect class="text-base"
@@ -306,7 +306,7 @@
   {:else if nodeStore.nodes.length === 0}
     <EmptyState title="No nodes" description="No nodes found matching the current filters." />
   {:else}
-    <Table>
+    <Table containerLabel="Nodes">
       <caption class="sr-only">Service nodes</caption>
       <TableHeader>
         {@render headerRow()}
@@ -338,7 +338,7 @@
               {:else if node.metadataClusterId}
                 <a
                   href="/regions/{node.regionId}?cluster={node.metadataClusterId}"
-                  class="relative z-10 text-sm font-mono hover:underline rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  class="relative z-10 inline-block min-w-6 text-sm font-mono hover:underline rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {clusterNameMap.get(`${node.regionId}:${node.metadataClusterId}`) ?? `#${node.metadataClusterId}`}
                 </a>
@@ -347,7 +347,7 @@
               {/if}
             </TableCell>
             <TableCell>
-              <Badge variant="outline" class="font-mono text-xs" style="color: {SERVICE_COLORS[node.serviceType] ?? 'inherit'}; border-color: {SERVICE_COLORS[node.serviceType] ?? 'var(--border)'};">{node.serviceType}</Badge>
+              <Badge variant="outline" class="font-mono text-xs" style={SERVICE_COLORS[node.serviceType] && `color: var(${SERVICE_COLORS[node.serviceType]}-text); border-color: var(${SERVICE_COLORS[node.serviceType]})`}>{node.serviceType}</Badge>
             </TableCell>
             <TableCell class="font-mono text-sm text-muted-foreground hidden md:table-cell">{node.advertiseAddr}</TableCell>
             <TableCell class="font-mono text-sm text-muted-foreground hidden xl:table-cell max-w-40">

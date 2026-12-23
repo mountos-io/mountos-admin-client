@@ -174,18 +174,18 @@
       <TableHead class="th-cyber hidden md:table-cell">
         <span class="inline-flex items-center gap-1">
           Live
-          <InfoTip text="Total live files across volumes in this region" />
+          <InfoTip label="Live" text="Total live files across volumes in this region" />
         </span>
       </TableHead>
       <TableHead class="th-cyber hidden md:table-cell">
         <span class="inline-flex items-center gap-1">
           Total
-          <InfoTip text="Storage used across volumes in this region" />
+          <InfoTip label="Total" text="Storage used across volumes in this region" />
         </span>
       </TableHead>
       <TableHead class="th-cyber">Status</TableHead>
       <TableHead class="th-cyber">Created</TableHead>
-      <TableHead class="w-24"></TableHead>
+      <TableHead class="w-24"><span class="sr-only">Actions</span></TableHead>
     </TableRow>
   {/snippet}
 
@@ -208,7 +208,7 @@
   {:else if filteredRegions.length === 0}
     <EmptyState title="No regions" description={hasFilter ? 'No regions match the current filters.' : undefined} action={!hasFilter && auth.can('regions', 'create') ? { label: 'Create Region', href: '/regions/create' } : undefined} />
   {:else}
-    <Table>
+    <Table containerLabel="Regions">
       <caption class="sr-only">Regions</caption>
       <TableHeader>
         {@render headerRow()}

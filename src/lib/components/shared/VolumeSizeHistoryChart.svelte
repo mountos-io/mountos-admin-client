@@ -22,8 +22,12 @@
   // Floor the axis to 1 KiB so an empty/all-zero series shows a realistic
   // scale (0 B .. 1 KB) rather than collapsing to a few bytes.
   const Y_MIN = 1024
-  const W = 800, H = 240, PAD_L = 64, PAD_R = 16, PAD_T = 16, PAD_B = 28
-  const innerW = W - PAD_L - PAD_R
+  // The drawing width follows the box, so one unit is one CSS pixel and the
+  // labels keep their size at every width.
+  let boxWidth = $state(0)
+  const W = $derived(Math.max(boxWidth, 240))
+  const H = 260, PAD_L = 92, PAD_R = 28, PAD_T = 16, PAD_B = 36
+  const innerW = $derived(W - PAD_L - PAD_R)
   const innerH = H - PAD_T - PAD_B
 
   const sorted = $derived([...points].sort((a, b) => +new Date(a.bucketEnd) - +new Date(b.bucketEnd)))
@@ -68,7 +72,7 @@
   const xTicks = $derived.by(() => {
     if (!sorted.length) return []
     const [a, b] = xExtent
-    const n = Math.min(6, sorted.length)
+    const n = Math.min(6, sorted.length, Math.max(2, Math.floor(innerW / 90) + 1))
     if (n === 1) return [{ x: xScale(a), label: fmtDate(a) }]
     return Array.from({ length: n }, (_, i) => {
       const t = a + ((b - a) * i) / (n - 1)
@@ -118,16 +122,16 @@
   {#if !points.length}
     <p class="text-sm text-muted-foreground">No data yet. Size samples are recorded in 6-hour windows.</p>
   {:else}
-    <div class="relative border border-border rounded-sm overflow-hidden bg-background">
+    <div class="relative border border-border rounded-sm overflow-hidden bg-background" bind:clientWidth={boxWidth}>
       <div class="tech-grid absolute inset-0 pointer-events-none"></div>
       <p class="sr-only">{srSummary}</p>
-      <svg viewBox="0 0 {W} {H}" class="w-full h-auto select-none" onmousemove={onMove} onmouseleave={onLeave} role="img" aria-label="Volume size over time. {srSummary}">
+      <svg viewBox="0 0 {W} {H}" width="100%" height={H} class="block select-none" onmousemove={onMove} onmouseleave={onLeave} role="img" aria-label="Volume size over time. {srSummary}">
         {#each yTicks as t}
           <line x1={PAD_L} y1={t.y} x2={W - PAD_R} y2={t.y} stroke="currentColor" opacity="0.25" stroke-dasharray="2 4" />
-          <text x={PAD_L - 6} y={t.y} text-anchor="end" dominant-baseline="central" font-size="11.2" font-family="monospace" fill="currentColor" opacity="0.6">{t.label}</text>
+          <text x={PAD_L - 6} y={t.y} text-anchor="end" dominant-baseline="central" font-size="16" font-family="var(--font-mono)" fill="var(--muted-foreground)">{t.label}</text>
         {/each}
         {#each xTicks as t}
-          <text x={t.x} y={H - 8} text-anchor="middle" font-size="11.2" font-family="monospace" fill="currentColor" opacity="0.6">{t.label}</text>
+          <text x={t.x} y={H - 8} text-anchor="middle" font-size="16" font-family="var(--font-mono)" fill="var(--muted-foreground)">{t.label}</text>
         {/each}
         {#each seriesDefs as s}
           {#if !disabled.has(s.key)}
@@ -146,7 +150,7 @@
       {#if hover && hover.idx < sorted.length}
         {@const p = sorted[hover.idx]}
         {@const flip = hover.x / W > 0.65}
-        <div class="absolute pointer-events-none rounded-sm border border-border bg-popover px-2.5 py-1.5 text-[0.7rem] font-mono space-y-0.5 max-w-[16rem]"
+        <div class="absolute pointer-events-none rounded-sm border border-border bg-popover px-2.5 py-1.5 text-xs font-mono space-y-0.5 max-w-[16rem]"
           role="tooltip"
           style={flip
             ? `right: calc(${100 - (hover.x / W) * 100}% + 8px); top: 8px;`
@@ -190,5 +194,5 @@
     color: inherit;
     transition: opacity 0.15s;
   }
-  .series-dimmed { opacity: 0.35; }
+  .series-dimmed { color: var(--muted-foreground); border-style: dashed; border-color: var(--input); filter: grayscale(1); }
 </style>

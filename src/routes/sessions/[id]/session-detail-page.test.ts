@@ -63,9 +63,9 @@ describe('sessions/[id] block storage metrics', () => {
     expect(screen.getByText((56).toLocaleString())).toHaveClass('metric-value-pop')
 
     const degradedRow = screen.getByText('Ops Served Degraded').closest('.metric-row') as HTMLElement
-    expect(within(degradedRow).getByLabelText('More info')).toBeInTheDocument()
+    expect(within(degradedRow).getByRole('button', { name: /^More info/ })).toBeInTheDocument()
     const fallbackRow = screen.getByText('Direct S3 Fallback Ops').closest('.metric-row') as HTMLElement
-    expect(within(fallbackRow).getByLabelText('More info')).toBeInTheDocument()
+    expect(within(fallbackRow).getByRole('button', { name: /^More info/ })).toBeInTheDocument()
   })
 
   it('shows a quiet normal state and still reports the fallback count when the breaker is closed', async () => {
@@ -194,7 +194,7 @@ describe('sessions/[id] network tuning', () => {
     const row = screen.getByText(text).closest('.metric-row') as HTMLElement
     if (warns) expect(row).toHaveClass('text-warning')
     else expect(row).not.toHaveClass('text-warning')
-    expect(within(row).getByLabelText('More info')).toBeInTheDocument()
+    expect(within(row).getByRole('button', { name: /^More info/ })).toBeInTheDocument()
     expect(screen.queryByText(/per-socket override/)).not.toBeInTheDocument()
   })
 

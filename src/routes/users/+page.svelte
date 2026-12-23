@@ -111,7 +111,7 @@
   {:else if userStore.users.length === 0}
     <EmptyState title="No users" description={hasFilter ? 'No users match the current filters.' : 'No users found for this account.'} action={!hasFilter && auth.can('users', 'create') ? { label: 'Add User', href: '/users/create' } : undefined} />
   {:else}
-    <Table>
+    <Table containerLabel="Users">
       <caption class="sr-only">Users</caption>
       <TableHeader>
         {@render headerRow()}

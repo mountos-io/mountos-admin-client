@@ -6,6 +6,7 @@
   import { useAuth } from '#lib/core/stores/auth.svelte.js';
   import { Badge } from '#lib/components/ui/badge/index.js';
   import { Button } from '#lib/components/ui/button/index.js';
+  import { menuKeys } from '#lib/components/shared/menu.js';
   import { Card, CardHeader, CardTitle, CardContent } from '#lib/components/ui/card/index.js';
 
   import {
@@ -138,14 +139,14 @@
       <TableHead class="hidden lg:table-cell">
         <span class="inline-flex items-center gap-1">
           Export ID
-          <InfoTip text="Set `REGION_CLUSTER_ID` as an environment variable on a service instance to pin it to this cluster." />
+          <InfoTip label="Export ID" text="Set `REGION_CLUSTER_ID` as an environment variable on a service instance to pin it to this cluster." />
         </span>
       </TableHead>
       <TableHead>State</TableHead>
       <TableHead>Updated</TableHead>
 
       {#if !auth.isUserRole}
-        <TableHead class="w-12" />
+        <TableHead class="w-12"><span class="sr-only">Actions</span></TableHead>
       {/if}
     </TableRow>
   {/snippet}
@@ -153,10 +154,10 @@
   <Card cornerBrackets>
     <CardHeader class="flex flex-row items-center justify-between gap-4">
       <div>
-        <CardTitle>
+        <CardTitle level="h1">
             <span class="inline-flex items-center gap-1">
               Region Clusters
-              <InfoTip text="The cluster must be **ready** before you can assign volumes." />
+              <InfoTip label="Region Clusters" text="The cluster must be **ready** before you can assign volumes." />
             </span>
         </CardTitle>
         <p class="text-muted-foreground text-base">
@@ -186,7 +187,7 @@
       {:else if clusters.length === 0}
         <EmptyState title="No clusters" description="Create one to start grouping instances and volumes." />
       {:else}
-        <Table>
+        <Table containerLabel="Clusters">
           <TableHeader>
             {@render headerRow()}
           </TableHeader>
@@ -205,7 +206,7 @@
                     <button
                       type="button"
                       title="Copy Export ID" aria-label="Copy Export ID {c.exportId}"
-                      class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-1.5 -m-1.5 text-muted-foreground hover:text-foreground transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-6 sm:min-w-6 p-1.5 -m-1.5 text-muted-foreground hover:text-foreground transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       onclick={() => copyExportId(c.exportId)}
                     >
                       <Copy class="size-3.5" aria-hidden="true" />
@@ -221,7 +222,7 @@
                   {:else}
                     <Badge variant="warning">
                       not ready
-                      <InfoTip text="The cluster becomes **ready** automatically when any instance sends a heartbeat. Click `set-ready` to mark it ready manually." />
+                      <InfoTip label="not ready" text="The cluster becomes **ready** automatically when any instance sends a heartbeat. Click `set-ready` to mark it ready manually." />
                     </Badge>
                   {/if}
                   {#if !c.isActive}
@@ -240,7 +241,7 @@
                           <button
                             {...props}
                             type="button"
-                            aria-label="Cluster actions"
+                            aria-label="Actions for cluster {c.name}"
                             aria-haspopup="menu"
                             aria-expanded={openMenuId === c.id}
                             class="inline-flex h-9 w-9 min-h-[44px] min-w-[44px] sm:min-h-9 sm:min-w-9 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -250,7 +251,7 @@
                         {/snippet}
                       </PopoverTrigger>
                       <PopoverContent class="w-48 p-1" align="end">
-                        <div role="menu" aria-label="Cluster {c.name} actions">
+                        <div role="menu" aria-label="Cluster {c.name} actions" {@attach menuKeys}>
                           <button
                             type="button"
                             role="menuitem"

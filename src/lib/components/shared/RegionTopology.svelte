@@ -44,6 +44,7 @@
   import FilterSelect from '#lib/components/shared/FilterSelect.svelte';
   import Pagination from '#lib/components/shared/Pagination.svelte';
   import RegionNodeList from '#lib/components/shared/RegionNodeList.svelte';
+  import { menuKeys } from './menu.js'
   import ClusterPicker from '#lib/components/shared/ClusterPicker.svelte';
   import { showErrorToast, showSuccessToast } from '#lib/core/utils/toast.js';
   import { formatRelative, formatBinaryVersion } from '#lib/core/utils/format.js';
@@ -114,17 +115,17 @@
     draining: 'var(--warning)',
   }
 
-  const SERVICE_PALETTE: Record<string, { accent: string; bg: string; label: string; icon: typeof Shield }> = {
-    hub:       { accent: 'var(--pastel-region)',  bg: 'color-mix(in oklch, var(--pastel-region) 8%, transparent)',  label: 'Hub', icon: Shield },
-    dataserv:  { accent: 'var(--pastel-user)',    bg: 'color-mix(in oklch, var(--pastel-user) 8%, transparent)',    label: 'Metadata', icon: Database },
-    gcserv:    { accent: 'var(--pastel-role)',    bg: 'color-mix(in oklch, var(--pastel-role) 8%, transparent)',    label: 'Garbage Collection', icon: Trash2 },
-    blockserv: { accent: 'var(--pastel-storage)', bg: 'color-mix(in oklch, var(--pastel-storage) 8%, transparent)', label: 'Block', icon: Box },
+  const SERVICE_PALETTE: Record<string, { accent: string; text: string; bg: string; label: string; icon: typeof Shield }> = {
+    hub:       { accent: 'var(--pastel-region)',  text: 'var(--pastel-region-text)',  bg: 'color-mix(in oklch, var(--pastel-region) 8%, transparent)',  label: 'Hub', icon: Shield },
+    dataserv:  { accent: 'var(--pastel-user)',    text: 'var(--pastel-user-text)',    bg: 'color-mix(in oklch, var(--pastel-user) 8%, transparent)',    label: 'Metadata', icon: Database },
+    gcserv:    { accent: 'var(--pastel-role)',    text: 'var(--pastel-role-text)',    bg: 'color-mix(in oklch, var(--pastel-role) 8%, transparent)',    label: 'Garbage Collection', icon: Trash2 },
+    blockserv: { accent: 'var(--pastel-storage)', text: 'var(--pastel-storage-text)', bg: 'color-mix(in oklch, var(--pastel-storage) 8%, transparent)', label: 'Block', icon: Box },
   }
 
   const TIER_COLORS: Record<string, string> = {
-    control: 'var(--pastel-region)',
-    data: 'var(--pastel-user)',
-    storage: 'var(--pastel-storage)',
+    control: 'var(--pastel-region-text)',
+    data: 'var(--pastel-user-text)',
+    storage: 'var(--pastel-storage-text)',
   }
 
   const TIERS = [
@@ -337,7 +338,7 @@
   function statusColor(s: string) { return STATUS_COLORS[s] ?? 'var(--muted-foreground)' }
 
   function palette(type: string) {
-    return SERVICE_PALETTE[type] ?? { accent: 'var(--muted-foreground)', bg: 'color-mix(in oklch, var(--muted-foreground) 8%, transparent)', label: type, icon: Box }
+    return SERVICE_PALETTE[type] ?? { accent: 'var(--muted-foreground)', text: 'var(--muted-foreground)', bg: 'color-mix(in oklch, var(--muted-foreground) 8%, transparent)', label: type, icon: Box }
   }
 
   // blockserv nodes serve a single storage each; group them by metadata.storage_id so
@@ -403,7 +404,7 @@
     const cluster = selectedCluster
     untrack(() => {
       nodeStore.clearFilters()
-      nodeStore.fetchNodes(regionId, { metadataClusterId: cluster ?? undefined })
+      nodeStore.fetchNodes(regionId, { metadataClusterId: cluster ?? undefined }).catch(() => { /* the store has the error */ })
     })
   })
 
@@ -507,8 +508,8 @@
 <div class="space-y-6">
   <!-- Header -->
   <div class="flex flex-wrap items-center gap-3">
-    <Button variant="ghost" size="sm" class="min-h-[44px] min-w-[44px]" onclick={() => goto(basePath)}>
-      <ArrowLeft class="h-4 w-4" />
+    <Button variant="ghost" size="sm" class="min-h-[44px] min-w-[44px]" aria-label="Back to regions" onclick={() => goto(basePath)}>
+      <ArrowLeft class="h-4 w-4" aria-hidden="true" />
     </Button>
     <h1 class="text-2xl font-bold tracking-tight">{region?.name ?? 'Region'}</h1>
     {#if region}
@@ -517,13 +518,16 @@
       </Badge>
     {/if}
     {#if !isHubRegion}
-      <ClusterPicker
-        clusters={clusters}
-        value={selectedCluster}
-        onchange={setSelectedCluster}
-      />
+      <div class="min-h-11 max-sm:w-full">
+        <ClusterPicker
+          clusters={clusters}
+          value={selectedCluster}
+          onchange={setSelectedCluster}
+        />
+      </div>
     {/if}
-    <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
+    <!-- A row of its own: the toolbar does not move when the name and the clusters load. -->
+    <div class="flex w-full flex-wrap items-center justify-end gap-2">
       <HowItWorks topic="region" />
       {#if !isHubRegion && !auth.isUserRole}
         <Button
@@ -554,7 +558,7 @@
             <RefreshCw class="h-3.5 w-3.5 {resyncInFlight ? 'animate-spin' : ''}" />
             Vault Resync
           </Button>
-          <InfoTip text="Resync clears every service's cached vault secrets (**master keys**, **service verifier keys**) and reloads them. Use Resync only when needed. Services already refresh periodically." />
+          <InfoTip label="Vault Resync" text="Resync clears every service's cached vault secrets (**master keys**, **service verifier keys**) and reloads them. Use Resync only when needed. Services already refresh periodically." />
         </span>
       {/if}
       {#if canEditRegion}
@@ -573,7 +577,7 @@
             {/snippet}
           </PopoverTrigger>
           <PopoverContent class="w-56 p-1" align="end">
-            <div role="menu" aria-label="Region actions">
+            <div role="menu" aria-label="Region actions" {@attach menuKeys}>
               <button
                 type="button"
                 role="menuitem"
@@ -648,7 +652,7 @@
       >
         Alerts
         {#if alertStore.activeCount > 0}
-          <Badge variant="destructive" class="h-5 min-w-5 px-1 text-xs leading-none">{alertStore.activeCount}</Badge>
+          <Badge variant="destructive-solid" class="h-6 min-w-6 px-1 text-xs leading-none">{alertStore.activeCount}<span class="sr-only"> active</span></Badge>
         {/if}
       </button>
     {/if}
@@ -661,7 +665,7 @@
     <div class="corner-brackets relative border border-border/30 rounded-sm p-5 w-fit max-w-full">
       <div class="tech-grid absolute inset-0 pointer-events-none"></div>
       <div class="relative flex flex-wrap items-end gap-x-6 gap-y-3">
-          <div class="flex items-baseline gap-6">
+          <div class="flex flex-wrap items-baseline gap-x-6 gap-y-2">
             <div class="flex items-baseline gap-1.5">
             <span class="text-2xl font-bold tabular-nums leading-none tracking-tight">{topoStats.total}</span>
             <span class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">nodes</span>
@@ -707,22 +711,18 @@
       </div>
 
       {#snippet viewToggle()}
-      <div class="flex items-center rounded-md border border-border/50 p-0.5" role="tablist" aria-label="Topology view">
+      <div class="flex items-center rounded-md border border-border/50 p-0.5" role="group" aria-label="Topology view">
           <button
-            role="tab"
-            aria-selected={topoView === 'list'}
-            tabindex={topoView === 'list' ? 0 : -1}
+            type="button"
+            aria-pressed={topoView === 'list'}
           class="min-h-[44px] px-3 py-1 text-sm font-medium rounded transition-colors {topoView === 'list' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}"
             onclick={() => topoView = 'list'}
-            onkeydown={handleTabKeydown}
           >List</button>
           <button
-            role="tab"
-            aria-selected={topoView === 'graphical'}
-            tabindex={topoView === 'graphical' ? 0 : -1}
+            type="button"
+            aria-pressed={topoView === 'graphical'}
           class="min-h-[44px] px-3 py-1 text-sm font-medium rounded transition-colors {topoView === 'graphical' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}"
             onclick={() => topoView = 'graphical'}
-            onkeydown={handleTabKeydown}
           >Graphical</button>
         </div>
       {/snippet}
@@ -747,7 +747,7 @@
           {/each}
         </div>
       {:else if nodeStore.error && nodeStore.nodes.length === 0}
-      <LoadError message={nodeStore.error} onRetry={() => nodeStore.fetchNodes(regionId, { metadataClusterId: selectedCluster ?? undefined })} />
+      <LoadError message={nodeStore.error} onRetry={() => nodeStore.fetchNodes(regionId, { metadataClusterId: selectedCluster ?? undefined }).catch(() => { /* the store has the error */ })} />
       {:else if nodeStore.nodes.length === 0}
       <EmptyState title="No nodes" description="No nodes registered in this region." />
       {:else if showPerClusterGrouping}
@@ -756,16 +756,14 @@
         <aside class="md:w-60 shrink-0 md:border-r border-b md:border-b-0 border-border/60 bg-foreground/[0.02] flex flex-col min-h-0" aria-label="Clusters and storages">
             {#if hasStorages}
               <div class="p-2 border-b border-border/40">
-              <div class="flex items-center rounded-md border border-border/50 p-0.5" role="tablist" aria-label="Group rail by">
+              <div class="flex items-center rounded-md border border-border/50 p-0.5" role="group" aria-label="Group rail by">
                   {#each [['clusters', 'Clusters'], ['storages', 'Storages']] as [mode, label]}
                     <button
-                      role="tab"
-                      aria-selected={railMode === mode}
+                      type="button"
+                      aria-pressed={railMode === mode}
                       aria-controls="topo-rail-list"
-                      tabindex={railMode === mode ? 0 : -1}
-                    class="flex-1 min-h-[36px] px-2 py-1 text-xs font-medium rounded transition-colors {railMode === mode ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}"
+                    class="flex-1 min-h-[44px] sm:min-h-9 px-2 py-1 text-xs font-medium rounded transition-colors {railMode === mode ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}"
                       onclick={() => railMode = mode as 'clusters' | 'storages'}
-                      onkeydown={handleTabKeydown}
                     >{label}</button>
                   {/each}
                 </div>
@@ -817,7 +815,7 @@
                       aria-hidden="true"
                     ></span>
                   <span class="min-w-0 flex-1 truncate text-sm font-medium">{r.cluster.name}</span>
-                  {#if r.cluster.defaultCluster}<span aria-hidden="true" class="rounded-sm bg-muted px-1 text-xs uppercase tracking-wider opacity-80">def</span>{/if}
+                  {#if r.cluster.defaultCluster}<span aria-hidden="true" class="rounded-sm bg-muted px-1 text-xs uppercase tracking-wider">def</span>{/if}
                   {#if !r.cluster.isReady}<span aria-hidden="true" class="rounded-sm bg-warning/15 px-1 text-xs uppercase tracking-wider text-warning">prep</span>{/if}
                   <span class="shrink-0 font-mono text-xs tabular-nums text-muted-foreground" aria-label="{r.healthyCount} healthy of {r.nodeCount} nodes">{r.healthyCount}/{r.nodeCount}</span>
                   </button>
@@ -849,12 +847,12 @@
                       <span class="ml-auto font-mono text-xs tabular-nums text-muted-foreground">{pc.nodes.length} {pc.nodes.length === 1 ? 'node' : 'nodes'}</span>
                       </div>
                       {#if pc.nodes.length === 0}
-                      <div class="flex items-center gap-1.5 px-3 py-2 text-xs text-muted-foreground/70">
+                      <div class="flex items-center gap-1.5 px-3 py-2 text-xs text-muted-foreground">
                           <ServerOff class="size-3.5 shrink-0" aria-hidden="true" />
                           <span>not served in this cluster</span>
                         </div>
                       {:else}
-                        <div role="list" class="divide-y divide-border/20">
+                        <div role="group" aria-label="Nodes in {pc.cluster.name}" class="divide-y divide-border/20">
                           {#each pc.nodes as node (node.id)}
                             <button
                               class="node-row flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors cursor-pointer hover:bg-foreground/[0.04]"
@@ -1016,19 +1014,19 @@
 
                   <div class="relative">
                     <div class="flex items-center gap-2 px-3 pt-3 pb-2">
-                      <span style:color={p.accent} class="shrink-0">
+                      <span style:color={p.text} class="shrink-0">
                         <Icon class="h-4 w-4" />
                       </span>
                       <span class="text-sm font-semibold">{p.label}</span>
                       <div class="ml-auto flex items-center gap-1.5">
                         {#if isDataserv}
-                          <span class="svc-tag font-mono" style="--tag-color: {p.accent};">RAFT</span>
+                          <span class="svc-tag font-mono" style="--tag-color: {p.text};">RAFT</span>
                         {/if}
-                        <span class="svc-count font-mono" style="--tag-color: {p.accent};">{group.nodes.length}</span>
+                        <span class="svc-count font-mono" style="--tag-color: {p.text};">{group.nodes.length}</span>
                       </div>
                     </div>
 
-                    <div role="list" aria-label="{p.label} nodes" class="divide-y divide-border/20">
+                    <div role="group" aria-label="{p.label} nodes" class="divide-y divide-border/20">
                       {#if group.type === 'blockserv'}
                         {#each groupByStorage(group.nodes) as sg (sg.storageId)}
                           {@const linkable = showPerClusterGrouping && sg.storageId !== 'unassigned'}
@@ -1044,7 +1042,7 @@
                             <Box class="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
                             <span class="truncate font-mono text-xs text-muted-foreground">{storageName(sg.nodes, sg.storageId)}</span>
                             <span class="ml-auto font-mono text-xs tabular-nums text-muted-foreground">{sg.nodes.length}</span>
-                            {#if linkable}<ChevronRight class="size-3 shrink-0 text-muted-foreground/60" aria-hidden="true" />{/if}
+                            {#if linkable}<ChevronRight class="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />{/if}
                           </svelte:element>
                           {#each sg.nodes as node (node.id)}
                             {@render nodeRow(node, isDataserv)}
@@ -1140,7 +1138,7 @@
                       error={regionAudit.error}
                       hasMore={regionAudit.hasMore}
                       clusterNameById={clusterNameById}
-                      onLoadMore={() => regionAudit.fetchLogs(regionId, { limit: 200, metadataClusterId: selectedCluster ?? undefined })}
+                      onLoadMore={() => regionAudit.fetchLogs(regionId, { limit: 200, metadataClusterId: selectedCluster ?? undefined }).catch(() => { /* the store has the error */ })}
                     />
                   {/if}
                 </div>
@@ -1163,7 +1161,7 @@
         {#if !canReadAudit}
         <EmptyState title="Access denied" description="You do not have permission to view audit logs." />
         {:else if nodeStore.error && nodeStore.nodes.length === 0}
-        <LoadError message={nodeStore.error} onRetry={() => nodeStore.fetchNodes(regionId, { metadataClusterId: selectedCluster ?? undefined })} />
+        <LoadError message={nodeStore.error} onRetry={() => nodeStore.fetchNodes(regionId, { metadataClusterId: selectedCluster ?? undefined }).catch(() => { /* the store has the error */ })} />
         {:else if !hasRegionalDB && !nodeStore.loading}
         <div class="flex items-center gap-2 rounded-sm border border-dashed border-border/50 px-4 py-6 text-sm text-muted-foreground">
             <ServerOff class="h-4 w-4 shrink-0" />
@@ -1176,7 +1174,7 @@
             error={regionAudit.error}
             hasMore={regionAudit.hasMore}
             clusterNameById={clusterNameById}
-            onLoadMore={() => regionAudit.fetchLogs(regionId, { limit: 200, metadataClusterId: selectedCluster ?? undefined })}
+            onLoadMore={() => regionAudit.fetchLogs(regionId, { limit: 200, metadataClusterId: selectedCluster ?? undefined }).catch(() => { /* the store has the error */ })}
           />
         {/if}
       </div>
@@ -1215,22 +1213,18 @@
           {#if alertStore.severityFilter !== undefined || alertStore.categoryFilter || alertStore.sinceFilter !== '3d'}
           <Button variant="ghost" size="sm" onclick={() => alertStore.clearFilters()}>Clear filters</Button>
           {/if}
-        <div class="ml-auto flex items-center rounded-md border border-border/50 p-0.5" role="tablist" aria-label="Alert status">
+        <div class="ml-auto flex items-center rounded-md border border-border/50 p-0.5" role="group" aria-label="Alert status">
             <button
-              role="tab"
-              aria-selected={alertStore.activeFilter}
-              tabindex={alertStore.activeFilter ? 0 : -1}
-            class="px-3 py-1 text-sm font-medium rounded transition-colors {alertStore.activeFilter ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}"
+              type="button"
+              aria-pressed={alertStore.activeFilter}
+            class="min-h-[44px] sm:min-h-8 px-3 py-1 text-sm font-medium rounded transition-colors {alertStore.activeFilter ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}"
               onclick={() => alertStore.setActiveFilter(true)}
-              onkeydown={handleTabKeydown}
             >Active</button>
             <button
-              role="tab"
-              aria-selected={!alertStore.activeFilter}
-              tabindex={!alertStore.activeFilter ? 0 : -1}
-            class="px-3 py-1 text-sm font-medium rounded transition-colors {!alertStore.activeFilter ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}"
+              type="button"
+              aria-pressed={!alertStore.activeFilter}
+            class="min-h-[44px] sm:min-h-8 px-3 py-1 text-sm font-medium rounded transition-colors {!alertStore.activeFilter ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}"
               onclick={() => alertStore.setActiveFilter(false)}
-              onkeydown={handleTabKeydown}
             >All</button>
           </div>
         </FilterPanel>
@@ -1279,7 +1273,7 @@
         <EmptyState title="No alerts" description="No alerts match your current filters" />
         {:else}
           <Card cornerPlus class="px-4">
-            <Table>
+            <Table containerLabel="Region alerts">
               <caption class="sr-only">Region alerts</caption>
             <TableHeader>
               {@render alertsHeaderRow()}
@@ -1393,7 +1387,7 @@
             <span class="text-foreground">{formatRelative(hoveredNode.node.lastHeartbeat)}</span>
           </div>
         {/if}
-        <div class="text-foreground/50 mt-1.5 text-center border-t border-border/30 pt-1.5">click to view details</div>
+        <div class="text-muted-foreground mt-1.5 text-center border-t border-border/30 pt-1.5">click to view details</div>
       </div>
     </div>
   </div>
@@ -1428,6 +1422,9 @@
     height: 40px;
     background: color-mix(in oklch, var(--border) 70%, transparent);
   }
+  @media (max-width: 639px) {
+    .hud-divider { display: none; }
+  }
 
   .svc-tag {
     font-size: 1rem;
@@ -1456,13 +1453,7 @@
   }
 
   .tier-infra-icon {
-    opacity: 0.4;
-    transition: opacity 0.2s;
     cursor: default;
-  }
-
-  .tier-infra-icon:hover {
-    opacity: 0.8;
   }
 
   .scanlines::after {
@@ -1550,18 +1541,14 @@
   .legend-count {
     font-family: var(--font-mono, monospace);
     font-size: 1rem;
-    opacity: 0.6;
+    color: var(--muted-foreground);
   }
 
   .legend-dimmed {
-    opacity: 0.35;
-    filter: saturate(0.2);
-    border-color: color-mix(in oklch, var(--muted-foreground) 15%, transparent);
-  }
-
-  .legend-dimmed:hover {
-    opacity: 0.5;
-    border-color: var(--border);
+    color: var(--muted-foreground);
+    filter: grayscale(1);
+    border-style: dashed;
+    border-color: var(--input);
   }
 
   .legend-dimmed .legend-dot {
@@ -1570,19 +1557,14 @@
 
   .legend-inert {
     cursor: default;
-    opacity: 0.25;
+    color: var(--muted-foreground);
     border-color: color-mix(in oklch, var(--muted-foreground) 10%, transparent);
   }
 
   :global(.svc-dimmed[data-slot="card"]) {
-    opacity: 0.25;
-    filter: saturate(0.15);
-    transition: opacity 0.3s, filter 0.3s;
-  }
-
-  :global(.svc-dimmed[data-slot="card"]:hover) {
-    opacity: 0.4;
-    filter: saturate(0.3);
+    border-style: dashed;
+    filter: grayscale(1);
+    transition: filter 0.3s;
   }
 
 </style>

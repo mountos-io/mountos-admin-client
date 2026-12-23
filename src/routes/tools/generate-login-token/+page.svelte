@@ -123,10 +123,10 @@
 </script>
 
 <svelte:head>
-  <title>Login-Token Generator (internal)</title>
+  <title>Login-Token Generator (internal) · mountOS Admin</title>
 </svelte:head>
 
-<div class="min-h-screen w-full bg-background text-foreground">
+<main class="min-h-dvh w-full bg-background text-foreground">
   <div class="mx-auto max-w-2xl px-4 py-8 space-y-6">
     <div class="rounded-sm border-2 border-warning/60 bg-warning/10">
       <div class="flex items-start gap-3 px-5 py-4">
@@ -157,7 +157,7 @@
           <Label for="signingKey">Signing key</Label>
           <SecretInput id="signingKey" bind:value={signingKey} placeholder="mldsa44:BASE64_SEED" autocomplete="off" spellcheck={false} />
           <p class="text-xs text-muted-foreground">
-            Provider to dashboard signing key (ML-DSA-44, "mldsa44:" followed by the base64 seed). Same value as <code>PROVIDER2DASHBOARD_SIGNING_KEY</code>.
+            Provider to dashboard signing key (ML-DSA-44, "mldsa44:" followed by the base64 seed). Same value as <code class="wrap-anywhere">PROVIDER2DASHBOARD_SIGNING_KEY</code>.
             Stays in this tab; never sent anywhere.
           </p>
         </div>
@@ -231,4 +231,4 @@
       </Card>
     {/if}
   </div>
-</div>
+</main>

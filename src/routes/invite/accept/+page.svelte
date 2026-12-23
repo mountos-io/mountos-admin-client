@@ -56,9 +56,9 @@
   }
 </script>
 
-<svelte:head><title>Accept invite · mountOS Dashboard</title></svelte:head>
+<svelte:head><title>Accept invite · mountOS Admin</title></svelte:head>
 
-<div class="flex h-screen items-center justify-center">
+<main class="flex min-h-dvh items-center justify-center p-4">
   <div class="w-full max-w-md space-y-3">
     {#if error}
       <div role="alert" class="flex items-start gap-2 rounded-sm border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
@@ -68,7 +68,7 @@
     {/if}
     <Card cornerBrackets class="w-full">
       <CardHeader>
-        <CardTitle>Welcome to mountOS Dashboard</CardTitle>
+        <CardTitle level="h1">Welcome to mountOS Dashboard</CardTitle>
         <CardDescription>
           {#if step === 'set_password'}Set a password to activate your account.{:else}Two-factor setup required for this account.{/if}
         </CardDescription>
@@ -111,4 +111,4 @@
       </CardContent>
     </Card>
   </div>
-</div>
+</main>

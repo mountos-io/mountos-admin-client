@@ -173,7 +173,6 @@
           value={selectedRegionId}
           placeholder="Any region"
           label="Filter by region"
-          controls="volumes-table"
           onchange={onRegionChange}
         />
         {#if clusterOptions.length > 1}
@@ -182,7 +181,6 @@
             value={selectedClusterId}
             placeholder="Any cluster"
             label="Filter by cluster"
-            controls="volumes-table"
             onchange={onClusterChange}
           />
         {/if}
@@ -191,7 +189,6 @@
           value={selectedStorageId}
           placeholder="Any storage"
           label="Filter by storage"
-          controls="volumes-table"
           onchange={onStorageChange}
         />
         <FilterSelect class="text-base"
@@ -199,7 +196,6 @@
           value={selectedVolumeType}
           placeholder="Any type"
           label="Filter by volume type"
-          controls="volumes-table"
           onchange={onVolumeTypeChange}
         />
         <FilterSelect class="text-base"
@@ -207,10 +203,9 @@
           value={statusFilter}
           placeholder="Active"
           label="Filter by status"
-          controls="volumes-table"
           onchange={onStatusChange}
         />
-        <Checkbox bind:checked={lockedOnly} label="Locked only" aria-controls="volumes-table" />
+        <Checkbox bind:checked={lockedOnly} label="Locked only" aria-controls={volumeStore.volumes.length > 0 ? 'volumes-table' : undefined} />
       </FilterPanel>
     </fieldset>
     {#snippet headerRow()}
@@ -226,13 +221,13 @@
         <TableHead class="th-cyber hidden md:table-cell">
           <span class="inline-flex items-center gap-1">
             Live
-            <InfoTip text={"Total live files in this volume.\n\nThis total can exceed volume size due to **clones**, **hard links**, and **sparse files**."} />
+            <InfoTip label="Live" text={"Total live files in this volume.\n\nThis total can exceed volume size due to **clones**, **hard links**, and **sparse files**."} />
           </span>
         </TableHead>
         <TableHead class="th-cyber hidden md:table-cell">
           <span class="inline-flex items-center gap-1">
             Quota
-            <InfoTip text="Volume usage against the quota limit" />
+            <InfoTip label="Quota" text="Volume usage against the quota limit" />
           </span>
         </TableHead>
         <TableHead class="th-cyber">Status</TableHead>

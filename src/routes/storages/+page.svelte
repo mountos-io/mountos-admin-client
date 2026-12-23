@@ -145,7 +145,7 @@
       <TableHead class="th-cyber hidden md:table-cell">Type</TableHead>
       <TableHead class="th-cyber hidden md:table-cell">Provider</TableHead>
       <TableHead class="th-cyber">Status</TableHead>
-      <TableHead class="th-cyber w-12"></TableHead>
+      <TableHead class="th-cyber w-12"><span class="sr-only">Actions</span></TableHead>
     </TableRow>
   {/snippet}
 
@@ -169,7 +169,7 @@
   {:else if storageStore.storages.length === 0}
     <EmptyState title="No storages" description={hasFilter ? 'No storages match the current filters.' : undefined} action={!hasFilter && auth.can('storages', 'create') ? { label: 'Create Storage', href: '/storages/create' } : undefined} />
   {:else}
-    <Table>
+    <Table containerLabel="Storages">
       <caption class="sr-only">Storages</caption>
       <TableHeader>
         {@render headerRow()}

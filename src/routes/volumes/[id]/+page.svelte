@@ -31,6 +31,7 @@
   import DeactivateVolumeDialog from '#lib/components/shared/DeactivateVolumeDialog.svelte';
   import DetailSkeleton from '#lib/components/shared/DetailSkeleton.svelte';
   import TableSkeleton from '#lib/components/shared/TableSkeleton.svelte';
+  import LoadError from '#lib/components/shared/LoadError.svelte';
   import ListSkeleton from '#lib/components/shared/ListSkeleton.svelte';
 
   import {
@@ -88,10 +89,8 @@
   import { isCopysetState } from '#lib/core/api/copyset-ui-types.js';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
   import { ApiError } from '#lib/core/api/errors.js';
-  import VmDiskPanel from '#lib/components/vmdisk/VmDiskPanel.svelte';
   import ExclusiveGrantsPanel from '#lib/components/shared/ExclusiveGrantsPanel.svelte';
   import type { ExclusiveGrantsResponse } from '#lib/core/api/types.js';
-  import VolumeSizeHistoryChart from '#lib/components/shared/VolumeSizeHistoryChart.svelte';
   import VolumeCopysetCountControl from '#lib/components/shared/VolumeCopysetCountControl.svelte';
   import { handleApiError, showErrorToast, showSuccessToast } from '#lib/core/utils/toast.js';
   import { copyText } from '#lib/core/utils/clipboard.js';
@@ -1066,7 +1065,7 @@
 
 <div class="space-y-6">
   <div class="flex items-center gap-4 flex-wrap">
-    <Button variant="ghost" size="sm" href="/volumes" class="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0" aria-label="Back to volumes"><ArrowLeft class="h-4 w-4" /></Button>
+    <Button variant="ghost" size="sm" href="/volumes" class="min-h-[44px] min-w-[44px] sm:min-h-6 sm:min-w-6" aria-label="Back to volumes"><ArrowLeft class="h-4 w-4" /></Button>
     <h1 class="text-2xl font-bold tracking-tight min-w-0 truncate">{volume?.name ?? 'Volume'}</h1>
     {#if volume}
       <Badge variant="outline" style="border-color: var(--pastel-volume); color: var(--pastel-volume-text)">Volume</Badge>
@@ -1124,11 +1123,19 @@
         <ListSkeleton rows={6} />
       {:then { default: TreeTab }}
         <TreeTab volumeId={id} volume={volume} forks={forks} />
+      {:catch}
+        <LoadError message="The file browser did not load. Reload the page to try again." />
       {/await}
     </div>
   {:else if volume && activeTab === 'vmdisk'}
     <div role="tabpanel" id="volume-tabpanel-vmdisk" aria-labelledby="volume-tab-vmdisk" tabindex={-1}>
-      <VmDiskPanel volumeId={id} forkOptions={forkParentOptions} canWrite={!!volume.isActive} canOperate={!auth.isUserRole} />
+      {#await import('#lib/components/vmdisk/VmDiskPanel.svelte')}
+        <ListSkeleton rows={4} />
+      {:then { default: VmDiskPanel }}
+        <VmDiskPanel volumeId={id} forkOptions={forkParentOptions} canWrite={!!volume.isActive} canOperate={!auth.isUserRole} />
+      {:catch}
+        <LoadError message="The disk panel did not load. Reload the page to try again." />
+      {/await}
     </div>
   {:else if volume && activeTab === 'overview'}
     <div role="tabpanel" id="volume-tabpanel-overview" aria-labelledby="volume-tab-overview" tabindex={-1} class="space-y-6">
@@ -1149,7 +1156,7 @@
           {#if auth.can('volumes', 'update')}
             <Button
             variant="primary" size="sm"
-              class="cyberpunk-skewed-sm min-h-[44px] sm:min-h-0"
+              class="cyberpunk-skewed-sm min-h-[44px] sm:min-h-6"
               disabled={reactivating}
               aria-busy={reactivating}
               onclick={handleReactivate}
@@ -1169,7 +1176,7 @@
                 <button
                   type="button"
                   onclick={() => editing = true}
-                  class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 opacity-50 hover:opacity-100 hover:text-primary transition-[color,opacity]"
+                  class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-6 sm:min-w-6 text-muted-foreground hover:text-primary transition-[color,opacity]"
                 title="Edit volume" aria-label="Edit volume"
               >
                 <PencilIcon class="size-4" aria-hidden="true" />
@@ -1226,7 +1233,7 @@
                     <a
                       href="/regions/{volume.region.id}"
                       aria-label="View region {volume.region.name} details"
-                      class="text-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                      class="tap-link inline-block text-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
                     >{volume.region.name}</a>
                   </div>
                 </div>
@@ -1238,7 +1245,7 @@
                     <a
                       href="/regions/{volume.region.id}?cluster={volume.metadataCluster.id}"
                       aria-label="View region {volume.region.name} scoped to cluster {volume.metadataCluster.name}"
-                      class="text-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                      class="tap-link inline-block text-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
                     >{volume.metadataCluster.name}</a>
                   </div>
                 </div>
@@ -1250,7 +1257,7 @@
                     <a
                       href="/storages/{volume.storage.id}"
                       aria-label="View storage {volume.storage.name} details"
-                      class="text-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                      class="tap-link inline-block text-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
                     >{volume.storage.name}</a>
                   </div>
                 </div>
@@ -1310,7 +1317,7 @@
                 <div class="space-y-1.5">
                 <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground inline-flex items-center gap-1">
                   Snapshots
-                  <InfoTip text={STRICT_SNAPSHOT_HINT} />
+                  <InfoTip label="Snapshots" text={STRICT_SNAPSHOT_HINT} />
                 </span>
                 <Checkbox id="edit-strict-snapshot" bind:checked={editStrictSnapshot} label="Strict snapshot" aria-describedby={strictSnapshotWarning ? 'edit-strict-snapshot-warning' : undefined} />
                 </div>
@@ -1327,35 +1334,35 @@
                 <div>
                 <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground inline-flex items-center gap-1">
                     Day Retention Window 
-                  <InfoTip text={"How far back you can browse snapshots.\n\nAn active fork pinning older data can extend this limit."} />
+                  <InfoTip label="Retention Window" text={"How far back you can browse snapshots.\n\nAn active fork pinning older data can extend this limit."} />
                   </span>
                   <p class="text-sm">{volume.retention?.dataDays ?? 0} days</p>
                 </div>
                 <div>
                 <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground inline-flex items-center gap-1">
                     Grace Period 
-                  <InfoTip text={"After deactivation, cleanup waits for this period and then runs with the options chosen at deactivation.\n\nA volume that keeps all its data can be reactivated at any time."} />
+                  <InfoTip label="Grace Period" text={"After deactivation, cleanup waits for this period and then runs with the options chosen at deactivation.\n\nA volume that keeps all its data can be reactivated at any time."} />
                   </span>
                   <p class="text-sm">{volume.retention?.graceDays ?? 0} days</p>
                 </div>
                 <div>
                 <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground inline-flex items-center gap-1">
                     Fork Grace Period 
-                  <InfoTip text="Restore a deactivated fork within this window. After it ends, cleanup deletes the fork's data permanently." />
+                  <InfoTip label="Fork Grace Period" text="Restore a deactivated fork within this window. After it ends, cleanup deletes the fork's data permanently." />
                   </span>
                   <p class="text-sm">{volume.retention?.forkGraceDays ?? 0} days</p>
                 </div>
                 <div>
                 <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground inline-flex items-center gap-1">
                     Event Log Retention 
-                  <InfoTip text="mountOS keeps file and folder change events for this many days. Set 0 to disable logging and save resources." />
+                  <InfoTip label="Event Log Retention" text="mountOS keeps file and folder change events for this many days. Set 0 to disable logging and save resources." />
                   </span>
                   <p class="text-sm">{volume.retention?.eventLogDays ?? 0} days</p>
                 </div>
                 <div>
                 <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground inline-flex items-center gap-1">
                     Content Version Window 
-                  <InfoTip text={"Sets version granularity, in seconds, for content edits (`writes`, `truncates`).\n\n• Smaller windows keep more file versions but need more storage.\n• Metadata-only changes (`rename`, `permissions`) always use the fixed **60s** window."} />
+                  <InfoTip label="Content Version Window" text={"Sets version granularity, in seconds, for content edits (`writes`, `truncates`).\n\n• Smaller windows keep more file versions but need more storage.\n• Metadata-only changes (`rename`, `permissions`) always use the fixed **60s** window."} />
                   </span>
                   <p class="text-sm">{formatContentWindow(volume.versioning?.contentWindowSeconds ?? 60)}</p>
                 </div>
@@ -1363,14 +1370,14 @@
                 <div>
                 <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground inline-flex items-center gap-1">
                   Compaction
-                  <InfoTip text={compactionTooltip} />
+                  <InfoTip label="Compaction" text={compactionTooltip} />
                 </span>
                   <p class="text-sm">{compactionLabel(volume.compaction)}</p>
                 </div>
                 <div>
                 <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground inline-flex items-center gap-1">
                   Strict Snapshot
-                  <InfoTip text={STRICT_SNAPSHOT_HINT} />
+                  <InfoTip label="Strict Snapshot" text={STRICT_SNAPSHOT_HINT} />
                 </span>
                   <p class="text-sm">{savedStrictSnapshot ? 'On' : 'Off'}</p>
                 </div>
@@ -1378,7 +1385,7 @@
                 <div>
                 <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground inline-flex items-center gap-1">
                     Retention up to 
-                  <InfoTip text={"The earliest reachable snapshot is today minus the retention window, or the oldest active fork's snapshot, whichever is older."} />
+                  <InfoTip label="Retention up to" text={"The earliest reachable snapshot is today minus the retention window, or the oldest active fork's snapshot, whichever is older."} />
                   </span>
                   <p class="text-sm">{formatTimestamp(gcFloorMs(volume, forks))}</p>
                 </div>
@@ -1388,7 +1395,7 @@
               <div>
               <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground inline-flex items-center gap-1">
                   Cleanup 
-                <InfoTip text="You choose what is deleted when you deactivate the volume. Reactivate the volume to change it." />
+                <InfoTip label="Cleanup" text="You choose what is deleted when you deactivate the volume. Reactivate the volume to change it." />
                 </span>
               <div class="mt-1 flex gap-2" role="list" aria-label="Cleanup flags">
                 <span role="listitem"><Badge variant={volume.isCleanupMetaEnabled ? 'default' : 'outline'} aria-label="Meta: {volume.isCleanupMetaEnabled ? 'enabled' : 'disabled'}">Meta</Badge></span>
@@ -1423,28 +1430,28 @@
                 <div>
                 <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground inline-flex items-center gap-1">
                     Live 
-                  <InfoTip text={"Sum of files across all forks.\n\nThis total can exceed volume size due to **clones**, **hard links**, and **sparse files**.\nOnly live (not deleted, current version) files count."} />
+                  <InfoTip label="Live" text={"Sum of files across all forks.\n\nThis total can exceed volume size due to **clones**, **hard links**, and **sparse files**.\nOnly live (not deleted, current version) files count."} />
                   </span>
                   <p class="mt-1 font-mono text-sm">{formatBytes(volume.liveVolume)}</p>
                 </div>
                 <div>
                 <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground inline-flex items-center gap-1">
                     Inactive 
-                  <InfoTip text={"Size of live files in inactive (deleted) forks.\n\nCleanup for this data is pending. Clients cannot access it."} />
+                  <InfoTip label="Inactive" text={"Size of live files in inactive (deleted) forks.\n\nCleanup for this data is pending. Clients cannot access it."} />
                   </span>
                   <p class="mt-1 font-mono text-sm">{formatBytes(volume.liveInactiveVolume)}</p>
                 </div>
                 <div>
                 <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground inline-flex items-center gap-1">
                     Total 
-                  <InfoTip text={"Object or block storage space used.\n\nIncludes all versions, file segments not yet discarded, and **multipart uploads** in progress."} />
+                  <InfoTip label="Total" text={"Object or block storage space used.\n\nIncludes all versions, file segments not yet discarded, and **multipart uploads** in progress."} />
                   </span>
                   <p class="mt-1 font-mono text-sm">{formatBytes(volume.totalVolume)}</p>
                 </div>
                 <div>
                 <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground inline-flex items-center gap-1">
                     Pending 
-                  <InfoTip text={"**Multipart uploads** in progress, not yet completed or aborted."} />
+                  <InfoTip label="Pending" text={"**Multipart uploads** in progress, not yet completed or aborted."} />
                   </span>
                   <p class="mt-1 font-mono text-sm">{formatBytes(volume.pendingVolume)}</p>
                 </div>
@@ -1490,7 +1497,7 @@
           <CardHeader>
             <div class="flex items-center gap-1">
               <CardTitle>Copysets</CardTitle>
-            <InfoTip text="A copyset provides High Availability (HA): two nodes holding identical copies." />
+            <InfoTip label="Copysets" text="A copyset provides High Availability (HA): two nodes holding identical copies." />
             </div>
           </CardHeader>
           <CardContent>
@@ -1505,7 +1512,7 @@
                   onSave={handleCopysetConfigSave}
                 />
                 {#if copysetConfig.copysetIds.length > 0}
-                  <Table>
+                  <Table containerLabel="Quotas">
                     <caption class="sr-only">Copysets in this volume's working set</caption>
                     <TableHeader>
                       <TableRow>
@@ -1559,7 +1566,7 @@
             <div class="relative flex items-center gap-1.5" role="group" aria-label="Select size history range">
               {#each [['24h','24h'],['7d','7d'],['30d','30d'],['1y','1y']] as [val, label]}
                 <Button variant={sizeRange === val ? 'primary' : 'ghost'} size="sm"
-                    class="h-7 px-3 min-h-[44px] sm:min-h-0 text-xs font-mono justify-center"
+                    class="h-7 px-3 min-h-[44px] sm:min-h-6 text-xs font-mono justify-center"
                     aria-pressed={sizeRange === val}
                   onclick={() => sizeRange = val as SizeRange}>{label}</Button>
                 {/each}
@@ -1571,7 +1578,13 @@
           {#if sizeLoading && sizePoints.length === 0}
             <ListSkeleton rows={3} />
           {:else}
-            <VolumeSizeHistoryChart points={sizePoints} />
+            {#await import('#lib/components/shared/VolumeSizeHistoryChart.svelte')}
+              <ListSkeleton rows={4} />
+            {:then { default: VolumeSizeHistoryChart }}
+              <VolumeSizeHistoryChart points={sizePoints} />
+            {:catch}
+              <LoadError message="The chart did not load. Reload the page to try again." />
+            {/await}
           {/if}
         </CardContent>
       </Card>
@@ -1588,11 +1601,11 @@
               <div class="tech-grid absolute inset-0 pointer-events-none"></div>
               <div class="relative flex items-center gap-1.5" role="group" aria-label="Fork view">
                 <Button variant={forkView === 'list' ? 'primary' : 'ghost'} size="sm"
-                      class="h-7 px-3 min-h-[44px] sm:min-h-0 text-xs font-mono justify-center"
+                      class="h-7 px-3 min-h-[44px] sm:min-h-6 text-xs font-mono justify-center"
                       aria-pressed={forkView === 'list'}
                   onclick={() => forkView = 'list'}>List</Button>
                 <Button variant={forkView === 'timeline' ? 'primary' : 'ghost'} size="sm"
-                      class="h-7 px-3 min-h-[44px] sm:min-h-0 text-xs font-mono justify-center"
+                      class="h-7 px-3 min-h-[44px] sm:min-h-6 text-xs font-mono justify-center"
                       aria-pressed={forkView === 'timeline'}
                   onclick={() => forkView = 'timeline'}>Timeline</Button>
                   </div>
@@ -1613,7 +1626,8 @@
             <p class="text-sm text-muted-foreground">No forks</p>
           {:else if forkView === 'list'}
             {#snippet forkNode(node: ForkNode, depth: number, isLast: boolean)}
-            <div class="flex items-start gap-2 {depth > 0 ? 'ml-5' : ''} {node.status !== 'active' ? 'opacity-60' : ''}" role="listitem">
+            <div role="listitem">
+            <div class="flex items-start gap-2 {depth > 0 ? 'ml-5' : ''}">
                 {#if depth > 0}
                 <span class="shrink-0 text-muted-foreground/40 font-mono text-sm select-none" aria-hidden="true">{isLast ? '└─' : '├─'}</span>
                 {/if}
@@ -1625,11 +1639,11 @@
                     {:else if node.status === 'cleanup_in_progress'}
                       <span class="inline-flex items-center gap-1">
                         <Badge variant="destructive" class="text-sm">Deleting (No Recovery)</Badge>
-                      <InfoTip text="Cleanup is in progress. This fork cannot be restored." />
+                      <InfoTip label="Deleting (No Recovery)" text="Cleanup is in progress. This fork cannot be restored." />
                       </span>
                     {/if}
                     {#if node.fid !== 0 && node.snapshotTs}
-                    <span class="text-sm text-muted-foreground whitespace-nowrap">
+                    <span class="text-sm text-muted-foreground sm:whitespace-nowrap">
                       snapshot of <span class="font-medium">{node.parentName}</span> @ <span class="font-mono">{formatTimestamp(node.snapshotTs / 1000)}</span>
                       </span>
                     {/if}
@@ -1664,13 +1678,13 @@
                 {#if node.fid !== 0 && canEdit && auth.can('volumes', 'delete')}
                   <div class="flex items-center gap-1 shrink-0">
                     {#if node.status === 'active'}
-                    <Button variant="ghost" size="sm" class="h-9 min-h-[44px] sm:min-h-0 min-w-[44px] sm:min-w-0 px-3 text-xs text-destructive hover:text-destructive"
+                    <Button variant="ghost" size="sm" class="h-9 min-h-[44px] sm:min-h-6 min-w-[44px] sm:min-w-6 px-3 text-xs text-destructive hover:text-destructive"
                         aria-label="Delete fork {node.name}"
                       onclick={() => confirmDeleteFork(node)}>
                       Delete
                     </Button>
                     {:else if node.status === 'pending_deletion'}
-                    <Button variant="ghost" size="sm" class="h-9 min-h-[44px] sm:min-h-0 min-w-[44px] sm:min-w-0 px-3 text-xs text-success hover:text-success"
+                    <Button variant="ghost" size="sm" class="h-9 min-h-[44px] sm:min-h-6 min-w-[44px] sm:min-w-6 px-3 text-xs text-success hover:text-success"
                         aria-label="Restore fork {node.name}"
                       onclick={() => confirmRestoreFork(node)}>
                       Restore
@@ -1692,6 +1706,7 @@
                   {/each}
                 </div>
               {/if}
+            </div>
             {/snippet}
             {@const tree = forkTree}
             <div role="list" aria-label="Fork hierarchy">
@@ -1757,7 +1772,7 @@
                     {@const above = br.row < br.parentRow}
                   <text x={bx} y={above ? y - G_DOT - 6 : y + G_DOT + 16}
                     text-anchor="middle" dominant-baseline="auto"
-                    fill={br.color} opacity="0.7"
+                    fill="var(--muted-foreground)"
                     class="font-mono text-sm">{formatShortDate(br.snapshotTs / 1000)}</text>
                   {:else}
                     <circle
@@ -1771,16 +1786,16 @@
                   {/if}
                 <text x={G_LEFT + G_LABEL - 12} y={y}
                   text-anchor="end" dominant-baseline="central"
-                    fill={br.color}
+                    fill="currentColor"
                   class="font-semibold" style="font-size: 16px">{br.name}</text>
                   {#if br.fid !== 0}
                   <text x={gNowX + 14} y={y}
                       dominant-baseline="central"
-                    class="font-mono" style="font-size: 16px" fill="currentColor" opacity="0.55">{formatRelative(br.createdAt / 1_000_000)}{br.createdBy ? ` · ${(void userCache.rev, userCache.display(br.createdBy))}` : ''}{br.size > 0 ? ` · ${formatBytes(br.size)}` : ''}</text>
+                    class="font-mono" style="font-size: 16px" fill="var(--muted-foreground)">{formatRelative(br.createdAt / 1_000_000)}{br.createdBy ? ` · ${(void userCache.rev, userCache.display(br.createdBy))}` : ''}{br.size > 0 ? ` · ${formatBytes(br.size)}` : ''}</text>
                   {:else if br.size > 0}
                   <text x={gNowX + 14} y={y}
                       dominant-baseline="central"
-                    class="font-mono" style="font-size: 16px" fill="currentColor" opacity="0.55">{formatBytes(br.size)}</text>
+                    class="font-mono" style="font-size: 16px" fill="var(--muted-foreground)">{formatBytes(br.size)}</text>
                   {/if}
                 {/each}
               </svg>
@@ -1899,7 +1914,7 @@
                       <TableCell class="hidden sm:table-cell text-muted-foreground" title={k.createdAt ? formatTimestamp(new Date(k.createdAt).getTime()) : undefined}>{k.createdAt ? formatRelative(k.createdAt) : '·'}</TableCell>
                       <TableCell class="text-muted-foreground" title={k.lastUsedAt ? formatTimestamp(new Date(k.lastUsedAt).getTime()) : undefined}>{k.lastUsedAt ? formatRelative(k.lastUsedAt) : 'never'}</TableCell>
                         <TableCell>
-                        <Button variant="ghost" class="h-9 min-h-[44px] sm:min-h-0 min-w-[44px] sm:min-w-0 px-3 text-xs text-destructive hover:text-destructive"
+                        <Button variant="ghost" class="h-9 min-h-[44px] sm:min-h-6 min-w-[44px] sm:min-w-6 px-3 text-xs text-destructive hover:text-destructive"
                           onclick={() => handleRevokeKey(k.apiKey, keyLabel(k))}>Revoke</Button>
                         </TableCell>
                       </TableRow>
@@ -2165,10 +2180,12 @@
       <div class="space-y-1.5">
         <div class="flex items-center gap-2">
           <Checkbox id="create-fork-asof" bind:checked={createForkAsOfEnabled} />
-          <Label for="create-fork-asof" class="text-sm inline-flex items-center gap-1">
-            Snapshot at past time <span class="text-xs text-muted-foreground font-mono">(UTC)</span>
-            <InfoTip text={"• **Off:** snapshot the parent now.\n• **On:** snapshot at the chosen `UTC` timestamp. Reachable back to now minus the retention window, or further if an existing fork's snapshot pins older data."} />
-          </Label>
+          <div class="flex items-center gap-1">
+            <Label for="create-fork-asof" class="text-sm">
+              Snapshot at past time <span class="text-xs text-muted-foreground font-mono">(UTC)</span>
+            </Label>
+            <InfoTip label="Snapshot at past time" text={"• **Off:** snapshot the parent now.\n• **On:** snapshot at the chosen `UTC` timestamp. Reachable back to now minus the retention window, or further if an existing fork's snapshot pins older data."} />
+          </div>
         </div>
         {#if createForkAsOfEnabled}
           <DateTimePicker

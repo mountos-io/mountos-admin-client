@@ -364,10 +364,10 @@
 
 <div class="space-y-5">
   <!-- Header -->
-  <div class="flex items-start justify-between gap-4">
+  <div class="flex flex-wrap items-start justify-between gap-4">
     <div>
       <div class="flex items-center gap-3">
-        <h1 class="text-2xl font-bold tracking-tight">Region Topology</h1>
+        <h1 class="min-w-0 text-2xl font-bold tracking-tight wrap-anywhere">Region Topology</h1>
         <Badge variant="secondary" class="text-xs tracking-widest">DEMO</Badge>
       </div>
       <div class="mt-1 flex items-center gap-2 text-sm">
@@ -377,9 +377,9 @@
         </Badge>
       </div>
     </div>
-    <div class="flex gap-1">
+    <div class="flex flex-wrap gap-1" role="group" aria-label="Topology view">
       {#each [['rack', 'Rack'], ['matrix', 'Matrix'], ['raft', 'RAFT']] as [mode, label]}
-        <Button variant={viewMode === mode ? 'default' : 'outline'} size="sm"
+        <Button variant={viewMode === mode ? 'default' : 'outline'} size="sm" aria-pressed={viewMode === mode}
           onclick={() => viewMode = mode as ViewMode}>{label}</Button>
       {/each}
     </div>
@@ -475,7 +475,7 @@
           </CardHeader>
           <CardContent class="pt-0">
             {#each rack.nodes as node, ni}
-              <div role="listitem"
+              <div role="group" aria-label={node.nodeId}
                 class="node-slot flex items-center gap-2.5 px-3 py-2.5 transition-opacity duration-200"
                 class:node-slot-last={ni === rack.nodes.length - 1}
                 style:opacity={nodeOpacity(node)}
@@ -515,7 +515,7 @@
   <!-- ==================== MATRIX VIEW ==================== -->
   {:else if viewMode === 'matrix'}
     <div class="overflow-x-auto">
-      <Table>
+      <Table containerLabel="Services by rack">
         <TableHeader>
           <TableRow>
             <TableHead class="th-cyber w-32">Service</TableHead>
@@ -833,7 +833,7 @@
         <CardContent>
           <div class="grid gap-3 grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
             {#each statelessNodes as node}
-              <div role="listitem"
+              <div role="group" aria-label={node.nodeId}
                 class="node-slot-card rounded-sm border p-3 transition-[opacity] duration-200"
                 style:opacity={activeFilter !== null ? 0.2 : 1}
                 onmouseenter={() => enterNode(node)}

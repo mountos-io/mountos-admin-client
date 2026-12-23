@@ -15,16 +15,19 @@
     checked = true
   })
 </script>
+<svelte:head><title>Sign in · mountOS Admin</title></svelte:head>
 
-{#if sessionEnded}
-  <div role="status" class="fixed inset-x-4 top-6 mx-auto max-w-md rounded-sm border bg-card px-3 py-2.5 text-sm">
-    Your session ended. Sign in again to continue.
-  </div>
-{/if}
-{#if checked}
-  {#if localEnabled}
-    <LocalLoginForm />
-  {:else}
-    <LoginPage />
+<div class="flex min-h-dvh flex-col">
+  {#if sessionEnded}
+    <div role="status" class="mx-4 mt-6 rounded-sm border bg-card px-3 py-2.5 text-sm sm:mx-auto sm:w-full sm:max-w-md">
+      Your session ended. Sign in again to continue.
+    </div>
   {/if}
-{/if}
+  {#if checked}
+    {#if localEnabled}
+      <LocalLoginForm />
+    {:else}
+      <LoginPage />
+    {/if}
+  {/if}
+</div>

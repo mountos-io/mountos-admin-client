@@ -207,8 +207,8 @@
 
 <div class="space-y-6">
   <div class="flex items-center gap-4">
-    <Button variant="ghost" size="sm" href="/users" class="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0" aria-label="Back to users"><ArrowLeft class="h-4 w-4" /></Button>
-    <h1 class="text-2xl font-bold tracking-tight">{user?.username ?? 'User'}</h1>
+    <Button variant="ghost" size="sm" href="/users" class="min-h-[44px] min-w-[44px] sm:min-h-6 sm:min-w-6" aria-label="Back to users"><ArrowLeft class="h-4 w-4" /></Button>
+    <h1 class="min-w-0 text-2xl font-bold tracking-tight wrap-anywhere">{user?.username ?? 'User'}</h1>
     {#if user}<Badge variant="outline" style="border-color: var(--pastel-user); color: var(--pastel-user-text)">User</Badge>{/if}
     {#if inviteStatus === 'active' && inviteRole && isAdmin(inviteRole)}
       <TextTooltip text={portalRoleTooltip}><Badge variant="primary">{inviteRole}</Badge></TextTooltip>
@@ -257,7 +257,7 @@
                 <button
                   type="button"
                   onclick={startEdit}
-                  class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 opacity-60 hover:opacity-100 hover:text-primary transition-[color,opacity] focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-sm"
+                  class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-6 sm:min-w-6 text-muted-foreground hover:text-primary transition-[color,opacity] focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-sm"
                   title="Edit user"
                   aria-label="Edit user"
                 >

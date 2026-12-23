@@ -310,7 +310,7 @@
             </span>
           </button>
           <a href={`/storages/${storageId}/copysets/${cell.copyset.id}`}
-            class={`ng-detail-link absolute top-1 right-1 inline-flex items-center justify-center rounded-sm bg-background/70 p-0.5 text-muted-foreground opacity-60 transition-opacity hover:text-primary hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${mode === 'expanded' ? 'min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0' : ''}`}
+            class={`ng-detail-link hit-area absolute top-0 right-0 inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
             title="Open copyset detail page"
             aria-label={`Open detail page for copyset ${i + 1}`}
             onclick={(e) => e.stopPropagation()}
@@ -338,8 +338,8 @@
     color: var(--muted-foreground);
     transition: opacity 0.15s, background 0.15s, color 0.15s, border-color 0.15s;
   }
-  @media (min-width: 640px) {
-    .ng-mode-chip { min-height: 0; }
+  @media (min-width: 640px) and (pointer: fine) {
+    .ng-mode-chip { min-height: 32px; }
   }
   .ng-mode-chip:hover {
     background: color-mix(in oklch, var(--muted-foreground) 8%, transparent);

@@ -715,14 +715,14 @@
         aria-selected={activeTab === t.id}
         aria-controls="panel-{t.uiId}"
         tabindex={i === activeIdx ? 0 : -1}
-        class="tab-btn flex items-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-0 transition-colors
+        class="tab-btn flex shrink-0 items-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-0 transition-colors
           {activeTab === t.id ? 'font-medium' : 'text-muted-foreground'}"
         onclick={() => (activeTab = t.id)}
         onkeydown={(e) => onTabKeydown(e, i)}
       >
         {t.label}
         {#if c > 0}
-          <span class="tabular-nums opacity-60">[{c}]</span>
+          <span class="tabular-nums">[{c}]</span>
         {/if}
       </button>
     {/each}
@@ -731,7 +731,7 @@
 
 {#snippet toggleBar(groups: HistogramGroup[], sectionKey: string)}
   {@const allOpen = isAllExpanded(groups, sectionKey)}
-  <div class="flex items-center gap-2">
+  <div class="flex flex-wrap items-center gap-2">
     <div class="toggle-group flex items-center overflow-hidden" role="group" aria-label="Layout">
       <button
         class="toggle-btn px-2.5 py-1 min-h-[44px] sm:min-h-0 transition-colors {layout === 'histogram'
@@ -798,25 +798,25 @@
   <Card cornerBrackets={false}>
     <CardHeader>
       <div class="flex items-center justify-between flex-wrap gap-2">
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <CardTitle class="text-base">{section.name}</CardTitle>
           <Badge
             variant="secondary"
-            class="font-mono tabular-nums text-[0.7rem]"
+            class="font-mono tabular-nums text-xs"
             >{section.groups.length} {isHttp ? "endpoints" : "methods"}</Badge
           >
-          <Badge variant="outline" class="font-mono tabular-nums text-[0.7rem]"
+          <Badge variant="outline" class="font-mono tabular-nums text-xs"
             >{totalHits} hits</Badge
           >
           {#if totalDuration > 0}
             <Badge
               variant="outline"
-              class="font-mono tabular-nums text-[0.7rem]"
+              class="font-mono tabular-nums text-xs"
               >{formatTotalTime(totalDuration)} total</Badge
             >
           {/if}
         </div>
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-3">
           {@render bandPills(bands)}
           {@render toggleBar(section.groups, sectionKey)}
         </div>
@@ -842,15 +842,15 @@
   <Card cornerBrackets={false}>
     <CardHeader>
       <div class="flex items-center justify-between flex-wrap gap-2">
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <CardTitle class="text-base">{section.name}</CardTitle>
-          <Badge variant="secondary" class="font-mono tabular-nums text-[0.7rem]">{section.groups.length} queries</Badge>
-          <Badge variant="outline" class="font-mono tabular-nums text-[0.7rem]">{totalHits} hits</Badge>
+          <Badge variant="secondary" class="font-mono tabular-nums text-xs">{section.groups.length} queries</Badge>
+          <Badge variant="outline" class="font-mono tabular-nums text-xs">{totalHits} hits</Badge>
           {#if totalDuration > 0}
-            <Badge variant="outline" class="font-mono tabular-nums text-[0.7rem]">{formatTotalTime(totalDuration)} total</Badge>
+            <Badge variant="outline" class="font-mono tabular-nums text-xs">{formatTotalTime(totalDuration)} total</Badge>
           {/if}
         </div>
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-3">
           {@render bandPills(bands)}
           {@render toggleBar(section.groups, section.name)}
         </div>
@@ -880,7 +880,7 @@
       <CardTitle class="text-base inline-flex items-center gap-1">
         {sec.name}
         {#if SCALAR_SECTION_HINTS[sec.name]}
-          <InfoTip text={SCALAR_SECTION_HINTS[sec.name]} width={400} />
+          <InfoTip label={sec.name} text={SCALAR_SECTION_HINTS[sec.name]} width={400} />
         {/if}
       </CardTitle>
     </CardHeader>
@@ -895,7 +895,7 @@
             <span class="text-muted-foreground shrink-0 scalar-label inline-flex items-center gap-1">
               {scalarLabel(entry.name, labelPrefix)}
               {#if fieldHint}
-                <InfoTip text={fieldHint} width={400} />
+                <InfoTip label={scalarLabel(entry.name, labelPrefix)} text={fieldHint} width={400} />
               {/if}
             </span>
             <span
@@ -914,14 +914,14 @@
     <CardHeader>
       <div class="flex items-center gap-2">
         <CardTitle class="text-base">{sec.name}</CardTitle>
-        <Badge variant="secondary" class="font-mono tabular-nums text-[0.7rem]"
+        <Badge variant="secondary" class="font-mono tabular-nums text-xs"
           >{sec.records.length}</Badge
         >
       </div>
     </CardHeader>
     <CardContent class="pt-0">
       <div class="overflow-x-auto">
-        <Table>
+        <Table containerLabel={sec.name}>
           <TableHeader>
             <TableRow>
               <TableHead class="th-cyber">{rowLabel(sec.name, "Name")}</TableHead>
@@ -1020,7 +1020,7 @@
                       style="background: {color}; opacity: {Math.min(ratio * 0.15, 0.3)}"></div>
                     <div class="relative font-mono">
                       <div class="text-sm text-muted-foreground">{l.label}</div>
-                      <div class="text-sm tabular-nums font-medium" style="color: {color}">{l.val.toFixed(2)} <span class="text-xs opacity-70">({pct}%)</span></div>
+                      <div class="text-sm tabular-nums font-medium" style="color: {color}">{l.val.toFixed(2)} <span class="text-xs">({pct}%)</span></div>
                     </div>
                   </div>
                 {/each}
@@ -1103,10 +1103,10 @@
 )}
   {@const sorted = sortGroups(groups, sortCol, sortDir)}
   <div class="overflow-x-auto">
-    <Table>
+    <Table containerLabel="{rowLabelText} latency">
       <TableHeader>
         <TableRow>
-          <TableHead class="th-cyber w-6"></TableHead>
+          <TableHead class="th-cyber w-6"><span class="sr-only">Details</span></TableHead>
           {@render sortableHead("label", rowLabelText)}
           {@render sortableHead("total", "Count")}
           {@render sortableHead("opsPerSec", "Ops/s")}
@@ -1161,7 +1161,7 @@
               {#if httpMatch}
                 <Badge
                   variant="outline"
-                  class="font-mono text-[0.7rem] px-1.5 mr-1.5"
+                  class="font-mono text-xs px-1.5 mr-1.5"
                   >{httpMatch[1]}</Badge
                 ><span class="truncate">{httpMatch[2]}</span>
               {:else}
@@ -1186,7 +1186,7 @@
               {#if cv > 0}
                 <Badge
                   variant="outline"
-                  class="font-mono text-[0.7rem] px-1 py-0 {cvClass(cv)}"
+                  class="font-mono text-xs px-1 py-0 {cvClass(cv)}"
                   >{cv.toFixed(2)}</Badge
                 >
               {/if}
@@ -1308,29 +1308,29 @@
           {/if}
         {/if}
       </button>
-      {#if col === 'cv'}<InfoTip text={CV_TOOLTIP_TEXT} width={420} />{/if}
+      {#if col === 'cv'}<InfoTip label="σ/μ" text={CV_TOOLTIP_TEXT} width={420} />{/if}
     </div>
   </TableHead>
 {/snippet}
 
 {#snippet bandPills(bands: ReturnType<typeof latencyBands>)}
   {#if bands.sub1ms > 0}
-    <Badge variant="success" class="font-mono text-[0.7rem]"
+    <Badge variant="success" class="font-mono text-xs"
       >&lt;1ms: {bands.sub1ms}</Badge
     >
   {/if}
   {#if bands.sub10ms > 0}
-    <Badge variant="outline" class="font-mono text-[0.7rem]"
+    <Badge variant="outline" class="font-mono text-xs"
       >1-10ms: {bands.sub10ms}</Badge
     >
   {/if}
   {#if bands.sub100ms > 0}
-    <Badge variant="warning" class="font-mono text-[0.7rem]"
+    <Badge variant="warning" class="font-mono text-xs"
       >10-100ms: {bands.sub100ms}</Badge
     >
   {/if}
   {#if bands.over100ms > 0}
-    <Badge variant="destructive" class="font-mono text-[0.7rem]"
+    <Badge variant="destructive" class="font-mono text-xs"
       >&gt;100ms: {bands.over100ms}</Badge
     >
   {/if}
@@ -1369,7 +1369,7 @@
         {#if httpMatch}
           <Badge
             variant="outline"
-            class="shrink-0 font-mono text-[0.7rem] px-1.5"
+            class="shrink-0 font-mono text-xs px-1.5"
             >{httpMatch[1]}</Badge
           >
           <span
@@ -1384,7 +1384,7 @@
         {/if}
       </div>
       <div class="flex items-center gap-2 shrink-0">
-        <Badge variant="secondary" class="font-mono tabular-nums text-[0.7rem]"
+        <Badge variant="secondary" class="font-mono tabular-nums text-xs"
           >{group.total} hits</Badge
         >
         <Badge
@@ -1444,7 +1444,7 @@
         <span
           >σ/μ <Badge
             variant="outline"
-            class="font-mono text-[0.7rem] px-1 py-0 {cvClass(cv)}">{cv.toFixed(2)}</Badge
+            class="font-mono text-xs px-1 py-0 {cvClass(cv)}">{cv.toFixed(2)}</Badge
           ></span
         >
       {/if}
@@ -1567,8 +1567,8 @@
   .tab-btn {
     position: relative;
     text-transform: uppercase;
-    letter-spacing: 0.12em;
-    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    font-size: 1rem;
     clip-path: polygon(
       0 5px,
       5px 0,
@@ -1628,9 +1628,18 @@
   .toggle-btn {
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    font-size: 0.7rem;
+    font-size: 1rem;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    min-height: 1.75rem;
+  }
+
+  @media (pointer: coarse) {
+    .toggle-btn {
+      min-width: 44px;
+      min-height: 44px;
+    }
   }
 
   .toggle-btn:focus-visible {
@@ -1660,9 +1669,9 @@
 
   .gauge-lbl {
     font-family: var(--font-mono);
-    font-size: 0.7rem;
+    font-size: 1rem;
     text-transform: uppercase;
-    letter-spacing: 0.15em;
+    letter-spacing: 0.08em;
     color: var(--muted-foreground);
   }
 
@@ -1676,7 +1685,7 @@
 
   .gauge-sub {
     font-family: var(--font-mono);
-    font-size: 0.7rem;
+    font-size: 1rem;
     color: var(--muted-foreground);
   }
 

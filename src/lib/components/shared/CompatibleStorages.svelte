@@ -143,7 +143,7 @@
         {#each compatible as s (s.id)}
           <div class="space-y-2">
             <div class="flex flex-wrap items-center gap-2">
-              <a href="/storages/{s.id}" class="min-w-0 max-w-full truncate text-sm font-medium hover:underline" title={s.name}>{s.name}</a>
+              <a href="/storages/{s.id}" class="tap-link min-w-0 max-w-full truncate text-sm font-medium hover:underline" title={s.name}>{s.name}</a>
               <Badge variant="outline" class="capitalize">{s.storageType}</Badge>
               <Badge variant="secondary">{s.providerType}</Badge>
             </div>

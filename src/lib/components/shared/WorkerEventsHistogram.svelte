@@ -176,7 +176,7 @@
       </div>
       <div class="relative flex items-center gap-1.5 px-2 py-1.5 border-b border-border/30">
         <button type="button" class="legend-action min-h-[44px] sm:min-h-0" onclick={selectAllGoals}>Select all</button>
-        <span class="text-muted-foreground/40">/</span>
+        <span class="text-muted-foreground">/</span>
         <button type="button" class="legend-action min-h-[44px] sm:min-h-0" onclick={toggleAllGoals}>Toggle</button>
       </div>
       <div class="relative flex-1 overflow-y-auto py-1.5 pl-1.5 pr-3 space-y-1">
@@ -287,9 +287,10 @@
   }
 
   .legend-dimmed {
-    opacity: 0.35;
-    filter: saturate(0.2);
-    border-color: color-mix(in oklch, var(--muted-foreground) 15%, transparent);
+    color: var(--muted-foreground);
+    filter: grayscale(1);
+    border-style: dashed;
+    border-color: var(--input);
   }
 
   .legend-action {

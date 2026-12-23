@@ -21,6 +21,7 @@
   import InfoTip from '#lib/components/shared/InfoTip.svelte'
   import { Card, CardContent, CardHeader, CardTitle } from '#lib/components/ui/card/index.js'
   import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '#lib/components/ui/table/index.js'
+  import { Skeleton } from '#lib/components/ui/skeleton/index.js'
   import DetailSkeleton from '#lib/components/shared/DetailSkeleton.svelte'
   import TableSkeleton from '#lib/components/shared/TableSkeleton.svelte'
   import ActivityFeed from '#lib/components/shared/ActivityFeed.svelte'
@@ -65,6 +66,8 @@
   const canReadAuditLogs = $derived(auth.can('auditLogs', 'read'))
 
   const node = $derived<ServiceNode | undefined>(nodeStore.nodes.find(n => n.nodeId === nodeId))
+  // Holds the place of the header lines and the info card, so the page does not jump.
+  const nodePending = $derived(!node && nodeStore.loading)
   // Worker events are gcserv-specific (per-goal cycle summaries); other
   // service types have nothing to show here.
   const isGCServ = $derived(node?.serviceType === 'gcserv')
@@ -93,7 +96,7 @@
   $effect(() => {
     if (!regionId || !nodeId) return
     if (!nodeStore.nodes.length) {
-      nodeStore.fetchNodes(regionId)
+      nodeStore.fetchNodes(regionId).catch(() => { /* the store has the error */ })
       return
     }
     if (!node || node.status !== 'healthy' || !node.isActive) {
@@ -144,7 +147,7 @@
 
   $effect(() => {
     if (canReadAuditLogs && regionId && nodeId) {
-      auditStore.fetchLogs(regionId, { node: nodeId, reset: true })
+      auditStore.fetchLogs(regionId, { node: nodeId, reset: true }).catch(() => { /* the store has the error */ })
     }
     return () => auditStore.reset()
   })
@@ -253,22 +256,26 @@
 {/snippet}
 
 <div class="space-y-5">
-  <div class="flex items-start justify-between gap-4">
-    <div class="flex items-center gap-3">
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div class="flex min-w-0 items-center gap-3">
       <Button variant="ghost" size="sm" onclick={() => goto(`${basePath}/${regionId}`)} aria-label="Back to region nodes">
         <ArrowLeft class="h-4 w-4" />
       </Button>
-      <div>
-        <div class="flex items-center gap-3">
-          <h1 class="text-xl font-bold tracking-tight font-mono">{nodeId}</h1>
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h1 class="wrap-anywhere text-xl font-bold tracking-tight font-mono">{nodeId}</h1>
           {#if node}
             <Badge variant={nodeStatusVariant(node.status)}>{node.status}</Badge>
             <Badge variant="outline" style="border-color: var(--pastel-node); color: var(--pastel-node-text)">Node</Badge>
             <Badge variant="outline">{serviceTypeLabel}</Badge>
+          {:else if nodePending}
+            <Skeleton class="h-6 w-48" />
           {/if}
         </div>
         {#if node}
-          <div class="mt-1 text-sm text-muted-foreground font-mono">{node.advertiseAddr}</div>
+          <div class="mt-1 wrap-anywhere text-sm text-muted-foreground font-mono">{node.advertiseAddr}</div>
+        {:else if nodePending}
+          <Skeleton class="mt-1 h-6 w-36" />
         {/if}
       </div>
     </div>
@@ -288,9 +295,13 @@
         <span class="inline-block h-1.5 w-1.5 rounded-full bg-primary animate-pulse"></span>
       {/if}
     </div>
+  {:else if nodePending || nodeStore.statsLoading}
+    <Skeleton class="h-6 w-64 max-sm:h-12" />
   {/if}
 
-  {#if node}
+  {#if nodePending}
+    <DetailSkeleton cards={[{ rows: 6, cols: 3, title: true }]} />
+  {:else if node}
     <Card>
       <CardHeader><CardTitle class="text-base">Node Info</CardTitle></CardHeader>
       <CardContent class="pt-0">
@@ -544,7 +555,7 @@
           {:else if alertStore.alerts.length === 0}
             <p class="text-sm text-muted-foreground">No alerts for this node.</p>
           {:else}
-            <Table>
+            <Table containerLabel="Node alerts">
               <caption class="sr-only">Node alerts</caption>
               <TableHeader>
                 {@render nodeAlertsHeader()}
@@ -600,7 +611,7 @@
             loading={auditStore.loading}
             error={auditStore.error}
             hasMore={auditStore.hasMore}
-            onLoadMore={() => auditStore.fetchLogs(regionId, { node: nodeId })}
+            onLoadMore={() => auditStore.fetchLogs(regionId, { node: nodeId }).catch(() => { /* the store has the error */ })}
           />
         </CardContent>
       </Card>
@@ -652,7 +663,7 @@
                   aria-invalid={sidFilterInvalid}
                   class="h-8 w-52 text-sm"
                 />
-                <InfoTip text="This is the volume's numeric ID. The breadcrumb (Dashboard > Volumes > #4) and the URL show it as **#4**." />
+                <InfoTip label="Volume ID" text="This is the volume's numeric ID. The breadcrumb (Dashboard > Volumes > #4) and the URL show it as **#4**." />
               </div>
               {#if sidFilterInvalid}
                 <span class="text-xs text-destructive">Enter a whole number ≥ 1</span>
@@ -707,7 +718,7 @@
               rangeMs={workerEventStore.sinceRangeMs}
             />
 
-            <Table>
+            <Table containerLabel="Worker events">
               <caption class="sr-only">Worker events for this node</caption>
               <TableHeader>
                 {@render workerEventsHeader()}
