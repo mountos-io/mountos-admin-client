@@ -342,7 +342,7 @@ describe('ServersList', () => {
     expect(screen.getByText('BLOCK_VOLUME_ID=bv-new-b')).toBeInTheDocument()
 
     await fireEvent.click(screen.getByRole('button', { name: 'Done' }))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
   it('Add copyset: falls back to <copysetName>-a/-b labels when the member id is missing from blockVolumesById', async () => {
@@ -410,7 +410,7 @@ describe('ServersList', () => {
     expect(screen.getByRole('button', { name: /Copy all 4 BLOCK_VOLUME_IDs/ })).toBeInTheDocument()
 
     await fireEvent.click(screen.getByRole('button', { name: 'Done' }))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
   it('Add multiple: passes trimmed failure domains through, or undefined when left blank', async () => {
