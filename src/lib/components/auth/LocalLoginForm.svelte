@@ -1,5 +1,6 @@
 <script lang="ts">
   import { startAuthentication } from '@simplewebauthn/browser'
+  import { passkeyDialog } from '#lib/core/auth/passkeys.js'
   import { startSession } from '#lib/core/auth/startsession.js'
   import { Button } from '#lib/components/ui/button/index.js'
   import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '#lib/components/ui/card/index.js'
@@ -82,7 +83,7 @@
     passkeyPending = true
     try {
       const options = await post('/api/auth/local/mfa/passkey/options', { challengeId })
-      const assertion = await startAuthentication({ optionsJSON: options })
+      const assertion = await passkeyDialog(() => startAuthentication({ optionsJSON: options }))
       await post('/api/auth/local/mfa/passkey/verify', { challengeId, response: assertion })
       startSession()
     } catch (err: unknown) {

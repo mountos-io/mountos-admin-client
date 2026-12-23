@@ -1,6 +1,7 @@
 import { startRegistration, startAuthentication } from '@simplewebauthn/browser'
 import { authAdapter } from '#lib/config/auth.js'
 import type { WebAuthnState } from '#lib/core/auth/adapter.js'
+import { passkeyDialog } from '#lib/core/auth/passkeys.js'
 import { askPasskeyProof, type PasskeyChange, type PasskeyProof } from '#lib/core/stores/stepup.svelte.js'
 
 interface ClientCredential {
@@ -78,7 +79,7 @@ export function useWebAuthn() {
 
     async registerCredential() {
       const options = await apiWithProof('register', '/register/options', 'POST')
-      const attestation = await startRegistration({ optionsJSON: options })
+      const attestation = await passkeyDialog(() => startRegistration({ optionsJSON: options }))
       const cred = await api('/register/verify', 'POST', { response: attestation })
       credentials = [...credentials, cred]
       credentialCount = credentials.length
@@ -88,13 +89,18 @@ export function useWebAuthn() {
     /** Returns a step-up token. With a purpose, only that passkey change accepts it. */
     async authenticate(purpose?: PasskeyChange): Promise<string> {
       const options = await api('/authenticate/options', 'POST')
-      const assertion = await startAuthentication({ optionsJSON: options })
+      const assertion = await passkeyDialog(() => startAuthentication({ optionsJSON: options }))
       const { stepUpToken } = await api('/authenticate/verify', 'POST', { response: assertion, purpose })
       return stepUpToken
     },
 
     async deleteCredential(id: string) {
-      await apiWithProof('remove', `/credentials/${encodeURIComponent(id)}`, 'DELETE')
+      try {
+        await apiWithProof('remove', `/credentials/${encodeURIComponent(id)}`, 'DELETE')
+      } catch (e) {
+        // The passkey is already removed, for example in another tab.
+        if ((e as { status?: string }).status !== 'not_found') throw e
+      }
       credentials = credentials.filter(c => c.id !== id)
       credentialCount = credentials.length
       enrolled = credentials.length > 0
