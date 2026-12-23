@@ -19,7 +19,7 @@
   let handledRequest: StepUpRequest | null = null
 
   const request = $derived(stepUp.request)
-  const adding = $derived(request?.mode === 'add-passkey' ? request : null)
+  const proof = $derived(request?.mode === 'passkey-proof' ? request : null)
 
   $effect(() => {
     const req = stepUp.request
@@ -37,9 +37,9 @@
     authenticating = true
     error = ''
     try {
-      const token = await webauthn.authenticate(req.mode === 'add-passkey' ? 'register' : undefined)
+      const token = await webauthn.authenticate(req.mode === 'passkey-proof' ? req.change : undefined)
       if (stepUp.request !== req) return
-      if (req.mode === 'add-passkey') stepUp.completeProof({ token })
+      if (req.mode === 'passkey-proof') stepUp.completeProof({ token })
       else stepUp.complete(token)
     } catch (e: unknown) {
       if (stepUp.request !== req) return
@@ -74,7 +74,7 @@
     <Dialog.Header>
       <Dialog.Title>Security Verification</Dialog.Title>
       <Dialog.Description>
-        {adding ? adding.message : 'Touch your security key to verify this operation.'}
+        {proof ? proof.message : 'Touch your security key to verify this operation.'}
       </Dialog.Description>
     </Dialog.Header>
 
@@ -89,9 +89,9 @@
             <span>{error}</span>
           </div>
         {/if}
-        {#if adding}
+        {#if proof}
           <Button variant="primary" size="sm" onclick={authenticate}>Use an existing passkey</Button>
-          {#if adding.codeAllowed}
+          {#if proof.codeAllowed}
             <form onsubmit={submitCode} class="w-full space-y-2">
               <Label for="passkey-proof-code">Authenticator or backup code</Label>
               <div class="flex gap-2">
@@ -101,7 +101,7 @@
             </form>
           {/if}
           <p class="text-sm text-muted-foreground">
-            You can also sign in again and add the passkey in the 5 minutes after it.
+            You can also sign in again and {proof.change === 'remove' ? 'remove' : 'add'} the passkey in the 5 minutes after it.
           </p>
           <Button variant="outline" size="sm" onclick={signInAgain}>Sign in again</Button>
         {:else if error}

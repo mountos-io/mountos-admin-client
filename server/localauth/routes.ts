@@ -308,30 +308,6 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
     return c.json({ status: 'ok', backupCodes })
   })
 
-  // Removes a WebAuthn credential using the account's TOTP/backup-code
-  // factor as proof, instead of the generic cross-cutting WebAuthn step-up
-  // (server/stepup.ts) that DELETE /api/webauthn/credentials/:id sits behind
-  // by default. That step-up is a chicken-and-egg dead end for exactly the
-  // case this exists to cover: a passkey that's no longer reachable from the
-  // current device/browser (lost phone, broken sync) can never re-authenticate
-  // to authorize its own removal. TOTP is portal admins' independently
-  // verifiable factor, so it works as proof here even when the passkey itself
-  // doesn't.
-  app.post('/api/auth/local/passkey/delete', async (c) => {
-    const caller = c.get('mountosUser')
-    const user = await store.findById(caller.id)
-    if (!user) return c.json({ status: 'failure', message: 'not found' }, 404)
-    const { credentialId, code } = await readJson<{ credentialId: string; code: string }>(c)
-    if (!credentialId) return c.json({ status: 'failure', message: 'invalid request' }, 400)
-    if (!await verifyFactor('session', user, code)) {
-      return c.json({ status: 'failure', message: code ? CODE_REFUSED : 'current authenticator or backup code required' }, 403)
-    }
-    await refuseRevokedSession(c)
-    const deleted = await webauthnManager.deleteCredential(user.id, credentialId)
-    if (!deleted) return c.json({ status: 'failure', message: 'credential not found' }, 404)
-    return c.json({ status: 'ok' })
-  })
-
   // Starting a new enrollment when one is already active is a 2FA takeover
   // primitive for anyone riding a hijacked session/cookie (they'd never need
   // the victim's real authenticator): rotation requires proving the CURRENT

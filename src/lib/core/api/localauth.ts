@@ -80,8 +80,6 @@ export const localAuthApi = {
   },
   regenerateBackupCodes: (currentCode: string) =>
     req<{ status: string; backupCodes: string[] }>('/api/auth/local/totp/backup-codes/regenerate', 'POST', { currentCode }),
-  deletePasskey: (credentialId: string, code: string) =>
-    req<{ status: string }>('/api/auth/local/passkey/delete', 'POST', { credentialId, code }),
   inviteAdmin: (body: { email: string; name: string; role: string }) =>
     req<{ status: string; id: string; emailSent: boolean }>('/api/auth/local/invite/admin', 'POST', body),
   switchAdminRole: (body: { email: string; role: string }) =>

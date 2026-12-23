@@ -127,40 +127,27 @@
     }
   }
 
-  // Confirmed with the account's own TOTP/backup code rather than a fresh
-  // WebAuthn ceremony (the generic step-up gate on DELETE
-  // /api/webauthn/credentials/:id): if this passkey is the one that's no
-  // longer reachable — lost phone, broken sync — WebAuthn step-up is a dead
-  // end, since it demands the very credential you're trying to remove.
-  let passkeyDeleteTarget = $state<{ id: string; label: string } | null>(null)
-  let passkeyDeleteCode = $state('')
-  let passkeyDeleteError = $state('')
-  let passkeyDeleteSubmitting = $state(false)
+  let removingPasskey = $state(false)
 
-  function startDeletePasskey(cred: { id: string; label: string }) {
-    passkeyDeleteTarget = cred
-    passkeyDeleteCode = ''
-    passkeyDeleteError = ''
+  // Does not wait for the removal: the proof dialog opens after the confirm dialog closes.
+  function confirmRemovePasskey(cred: { id: string; label: string }) {
+    revokeDialog.confirm(
+      'Remove Passkey',
+      `Remove the passkey "${cred.label}"? It can no longer sign you in.`,
+      async () => { void removePasskey(cred.id) },
+      'destructive',
+    )
   }
 
-  function cancelDeletePasskey() {
-    passkeyDeleteTarget = null
-  }
-
-  async function confirmDeletePasskey(e: Event) {
-    e.preventDefault()
-    if (!passkeyDeleteTarget) return
-    passkeyDeleteSubmitting = true
-    passkeyDeleteError = ''
+  async function removePasskey(id: string) {
+    removingPasskey = true
     try {
-      await localAuthApi.deletePasskey(passkeyDeleteTarget.id, passkeyDeleteCode)
-      await webauthn.fetchCredentials()
+      await webauthn.deleteCredential(id)
       showSuccessToast('Passkey removed')
-      passkeyDeleteTarget = null
     } catch (e: unknown) {
-      passkeyDeleteError = e instanceof Error ? e.message : 'Could not remove passkey'
+      handleApiError(e, 'Could not remove passkey')
     } finally {
-      passkeyDeleteSubmitting = false
+      removingPasskey = false
     }
   }
 
@@ -890,12 +877,6 @@
 
             <div class="space-y-3 border-t border-border pt-5">
               <h3 class="text-sm font-medium">Passkeys</h3>
-              {#if passkeyDeleteError}
-                <div role="alert" class="flex items-start gap-2 rounded-sm border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
-                  <TriangleAlert class="mt-0.5 size-4 shrink-0" />
-                  <span>{passkeyDeleteError}</span>
-                </div>
-              {/if}
               <p class="text-sm text-muted-foreground">
                 Sign in with a device passkey instead of an authenticator code. You can have up to {MAX_PASSKEYS} passkeys.
               </p>
@@ -912,7 +893,8 @@
                       </span>
                       <button
                         type="button"
-                        onclick={() => startDeletePasskey(cred)}
+                        onclick={() => confirmRemovePasskey(cred)}
+                        disabled={removingPasskey}
                         class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-8 sm:min-w-8 opacity-70 hover:opacity-100 hover:text-destructive transition-opacity"
                         title="Remove"
                         aria-label={`Remove ${cred.label}`}
@@ -923,33 +905,11 @@
                   {/each}
                 </ul>
               {/if}
-              {#if passkeyDeleteTarget}
-                <form onsubmit={confirmDeletePasskey} class="space-y-3 rounded-md border p-3">
-                  <div class="space-y-2">
-                    <Label for="passkey-delete-code">Confirm with your authenticator or backup code to remove "{passkeyDeleteTarget.label}"</Label>
-                    <Input
-                      id="passkey-delete-code"
-                      bind:value={passkeyDeleteCode}
-                      required
-                      autocomplete="one-time-code"
-                      placeholder="123456"
-                      class="h-14 text-center text-2xl font-mono tracking-[0.3em]"
-                    />
-                  </div>
-                  <div class="flex gap-2">
-                    <Button type="submit" variant="destructive" size="sm" disabled={passkeyDeleteSubmitting}>
-                      {passkeyDeleteSubmitting ? 'Removing...' : 'Remove passkey'}
-                    </Button>
-                    <Button type="button" variant="outline" size="sm" onclick={cancelDeletePasskey}>Cancel</Button>
-                  </div>
-                </form>
-              {:else}
-                <Button variant="outline" size="sm" onclick={handleAddPasskey} disabled={addingPasskey || webauthn.credentials.length >= MAX_PASSKEYS}>
-                  {addingPasskey ? 'Waiting for device...' : 'Add a passkey'}
-                </Button>
-                {#if webauthn.credentials.length >= MAX_PASSKEYS}
-                  <p class="text-sm text-muted-foreground">You have {MAX_PASSKEYS} passkeys, which is the limit. Remove one first.</p>
-                {/if}
+              <Button variant="outline" size="sm" onclick={handleAddPasskey} disabled={addingPasskey || webauthn.credentials.length >= MAX_PASSKEYS}>
+                {addingPasskey ? 'Waiting for device...' : 'Add a passkey'}
+              </Button>
+              {#if webauthn.credentials.length >= MAX_PASSKEYS}
+                <p class="text-sm text-muted-foreground">You have {MAX_PASSKEYS} passkeys, which is the limit. Remove one first.</p>
               {/if}
             </div>
           </div>

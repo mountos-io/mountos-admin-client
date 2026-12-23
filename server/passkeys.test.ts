@@ -108,15 +108,17 @@ describe.skipIf(!hasRedis)('passkeys', () => {
   const root: AdminUser = { id: 'root', name: 'r', role: ROLE.superadmin, username: 'root' }
   const OLD = 301
 
-  const send = async (user: AdminUser, path: string, body: object = {}, { age = OLD, token = '' } = {}) => {
+  const send = async (user: AdminUser, path: string, body: object = {}, { age = OLD, token = '', method = 'POST' } = {}) => {
     const session = await dashboardAuth.signSessionToken(user, nowSeconds() - age)
     const res = await app.request(path, {
-      method: 'POST', body: JSON.stringify(body),
+      method, body: JSON.stringify(body),
       headers: { authorization: `Bearer ${session}`, ...(token && { 'X-StepUp-Token': token }) },
     })
     return { status: res.status, body: await res.json() as Record<string, any> }
   }
   const options = (user: AdminUser, body?: object, opts?: { age?: number; token?: string }) => send(user, '/api/webauthn/register/options', body, opts)
+  const remove = (user: AdminUser, key: Authenticator, body?: object, opts?: { age?: number; token?: string }) =>
+    send(user, `/api/webauthn/credentials/${key.id}`, body, { ...opts, method: 'DELETE' })
   const verify = (user: AdminUser, response: object) => send(user, '/api/webauthn/register/verify', { response })
   const enroll = async (user: AdminUser, opts?: { age?: number; token?: string }) => {
     const key = new Authenticator()
@@ -203,6 +205,37 @@ describe.skipIf(!hasRedis)('passkeys', () => {
     expect((await send(provider, '/api/auth/revoke-user', {}, { token })).body.status).toBe('step-up-invalid')
     expect((await options(provider, {}, { token })).status).toBe(200)
     expect((await options(provider, {}, { token })).status).toBe(403)
+  })
+
+  it('a removal of a passkey needs a proof, and an admin without an authenticator can give one', async () => {
+    const [first, second, third] = [await enroll(provider), await enroll(provider, { age: 0 }), await enroll(provider, { age: 0 })]
+    const res = await remove(provider, first, { code: 'x' })
+    expect([res.status, res.body.status, res.body.codeAllowed]).toEqual([403, 'passkey-proof-required', false])
+    for (const purpose of [undefined, 'register', 'x']) {
+      expect((await remove(provider, first, {}, { token: await stepUp(provider, second, purpose) })).status).toBe(403)
+    }
+    await enroll(root)
+    const token = await stepUp(provider, second, 'remove')
+    expect((await options(provider, {}, { token })).status).toBe(403)
+    expect((await send(provider, '/api/auth/revoke-user', {}, { token })).body.status).toBe('step-up-invalid')
+    expect((await remove(root, first, {}, { token })).status).toBe(404) // a passkey of another user
+    expect(await count(provider)).toBe(3)
+    expect((await remove(provider, first, {}, { token })).status).toBe(200)
+    expect((await remove(provider, second, {}, { token })).status).toBe(403)
+    expect((await remove(provider, second, {}, { age: 290 })).status).toBe(200)
+    expect((await remove(provider, second)).status).toBe(404)
+    expect((await manager.listCredentials(provider.id)).map(c => c.id)).toEqual([third.id])
+    expect((await remove(provider, third, {}, { token: await stepUp(provider, third, 'remove') })).status).toBe(200)
+  })
+
+  it('an authenticator code and a backup code are a proof for the removal of a passkey', async () => {
+    const keys = [await enroll(portal), await enroll(portal, { age: 0 })]
+    const res = await remove(portal, keys[0])
+    expect([res.status, res.body.codeAllowed, res.body.message]).toEqual([403, true, 'Confirm your identity to remove this passkey.'])
+    expect((await remove(portal, keys[0], { code: 'wrong' })).status).toBe(403)
+    expect((await remove(portal, keys[0], { code: totp() })).status).toBe(200)
+    expect((await remove(portal, keys[1], { code: 'BACKUP' })).status).toBe(200)
+    expect(await count(portal)).toBe(0)
   })
 
   it('an authenticator code and a backup code are a proof, and a backup code works once', async () => {
@@ -294,7 +327,7 @@ describe.skipIf(!hasRedis)('passkeys', () => {
       expect((await local('totp/enroll/start', { currentCode: 'BACKUP' })).status).toBe(200)
       const routes = (code: string) => [
         () => options(portal, { code }),
-        () => local('passkey/delete', { credentialId: key.id, code }),
+        () => remove(portal, key, { code }),
         () => local('totp/backup-codes/regenerate', { currentCode: code }),
         () => local('totp/enroll/verify', { code }),
         () => local('totp/enroll/start', { currentCode: code }),
@@ -535,7 +568,7 @@ describe.skipIf(!hasRedis)('passkeys', () => {
     const token = await stepUp(root, await enroll(root))
     transaction = []
     expect(await held(portal, '/api/auth/local/totp/backup-codes/regenerate', { currentCode: totp() })).toEqual(refused)
-    expect(await held(portal, '/api/auth/local/passkey/delete', { credentialId: key.id, code: 'BACKUP' })).toEqual(refused)
+    expect(await held(portal, `/api/webauthn/credentials/${key.id}`, { code: 'BACKUP' }, { method: 'DELETE' })).toEqual(refused)
     expect(await held(portal, `/api/webauthn/credentials/${key.id}`, { label: 'other' }, { method: 'PATCH' })).toEqual(refused)
     expect(await held(root, '/api/auth/remove-passkeys', { email: 'e@example.com' }, { token })).toEqual(refused)
     expect([await manager.listCredentials(portal.id), writes, transaction]).toEqual([[before], [], []])

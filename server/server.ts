@@ -12,7 +12,7 @@ import { providerAuthzMiddleware } from '../src/provider/server/middleware'
 import { type AdminUser, type CsrfConfig, type ContentSecurityPolicy, type WebAuthnConfig } from './types'
 import { dashboardAuth } from './auth'
 import { handleError } from './errors'
-import { auth, refuseRevokedSession } from './middleware'
+import { auth } from './middleware'
 import { authz } from './authz'
 import { limitBody } from './bodylimit'
 import { proxy } from './proxy'
@@ -182,12 +182,6 @@ app.use('/api/*', stepUpMiddleware)
 
 app.route('/', createRevokeRoute(webauthnManager))
 
-app.delete('/api/webauthn/credentials/:id', async (c) => {
-  const user = c.get('mountosUser')
-  await refuseRevokedSession(c)
-  const ok = await webauthnManager.deleteCredential(user.id, c.req.param('id'))
-  return ok ? c.json({ status: 'ok' }) : c.json({ status: 'not_found' }, 404)
-})
 if (providerAuthzMiddleware) app.use('/api/*', providerAuthzMiddleware)
 app.route('/', proxy)
 

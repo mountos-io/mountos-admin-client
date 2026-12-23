@@ -23,8 +23,9 @@ const MAX_LABEL_LENGTH = 64
 const CHALLENGE_TTL = 120
 const STEPUP_TTL = 300
 
-// The one purpose of a step-up token that the general step-up does not accept.
-export const STEPUP_REGISTER = 'register'
+// A step-up token for one of these passkey changes is not valid for the other one, nor for the general step-up.
+export type PasskeyChange = 'register' | 'remove'
+export const isPasskeyChange = (v: unknown): v is PasskeyChange => v === 'register' || v === 'remove'
 const stepUpValue = (userId: string, purpose = '') => JSON.stringify([userId, purpose])
 
 // The user has the maximum number of passkeys.
@@ -253,7 +254,7 @@ export class WebAuthnManager {
   }
 
   // Returns a step-up token for the general step-up, or for the given purpose only.
-  async verifyAuthentication(userId: string, response: unknown, purpose?: string): Promise<string> {
+  async verifyAuthentication(userId: string, response: unknown, purpose?: PasskeyChange): Promise<string> {
     const { challenge } = await this.takeChallenge<{ challenge: string }>(KEY_CHALLENGE(userId))
 
     const creds = await this.listCredentials(userId)
@@ -288,7 +289,7 @@ export class WebAuthnManager {
     return token
   }
 
-  async consumeStepUpToken(token: string, userId: string, purpose?: string): Promise<boolean> {
+  async consumeStepUpToken(token: string, userId: string, purpose?: PasskeyChange): Promise<boolean> {
     const stored = await this.redis.get(KEY_STEPUP(token))
     if (stored !== stepUpValue(userId, purpose)) return false
     const deleted = await this.redis.del(KEY_STEPUP(token))

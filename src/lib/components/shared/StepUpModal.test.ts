@@ -14,14 +14,14 @@ afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks() })
 
 const json = (body: object, status = 200) => new Response(JSON.stringify(body), { status })
 
-// Answers as the server: the options need the step-up token t or the code 123456.
-const serve = () => {
+// Answers as the server: the options and the removal need the step-up token t or the code 123456.
+const serve = (purpose = 'register') => {
   const fetchMock = vi.fn(async (path: string, init: RequestInit) => {
-    if (path.endsWith('/register/options')) {
+    if (init.method === 'DELETE' || path.endsWith('/register/options')) {
       const proven = new Headers(init.headers).get('X-StepUp-Token') === 't' || init.body === '{"code":"123456"}'
       return proven ? json({ challenge: 'c' }) : json({ status: 'passkey-proof-required', message: init.body ? 'The code is not correct.' : 'Confirm your identity', codeAllowed: true }, 403)
     }
-    if (path.endsWith('/authenticate/verify')) return json({ stepUpToken: JSON.parse(init.body as string).purpose === 'register' ? 't' : 'general' })
+    if (path.endsWith('/authenticate/verify')) return json({ stepUpToken: JSON.parse(init.body as string).purpose === purpose ? 't' : 'general' })
     return json({ id: 'new' })
   })
   vi.stubGlobal('fetch', fetchMock)
@@ -61,4 +61,18 @@ it('takes an existing passkey as the proof', async () => {
   await fireEvent.click(screen.getByText('Use an existing passkey'))
   await added
   expect(browser.startRegistration).toHaveBeenCalledOnce()
+})
+
+it.each(['passkey', 'code'])('a removal of a passkey takes the %s of the user as the proof', async (proof) => {
+  serve('remove')
+  render(StepUpModal)
+  const removed = useWebAuthn().deleteCredential('old')
+  await waitFor(() => expect(screen.getByText(/remove the passkey in the 5 minutes/)).toBeInTheDocument())
+  if (proof === 'code') {
+    await fireEvent.input(screen.getByLabelText('Authenticator or backup code'), { target: { value: '123456' } })
+    await fireEvent.click(screen.getByText('Confirm'))
+  } else {
+    await fireEvent.click(screen.getByText('Use an existing passkey'))
+  }
+  await removed
 })

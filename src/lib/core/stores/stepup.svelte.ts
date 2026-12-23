@@ -5,10 +5,12 @@ export class StepUpCancelledError extends Error {
 /** The proof for a further passkey: a step-up token of an existing one, or an authenticator or backup code. */
 export type PasskeyProof = { token: string } | { code: string }
 
-/** authenticate asks for a passkey. add-passkey asks for the proof that the server needs before a further passkey. */
+export type PasskeyChange = 'register' | 'remove'
+
+/** authenticate asks for a passkey. passkey-proof asks for the proof that the server needs to add a further passkey or to remove one. */
 export type StepUpRequest =
   | { mode: 'authenticate'; resolve: (token: string) => void; reject: (err: Error) => void }
-  | { mode: 'add-passkey'; codeAllowed: boolean; message: string; resolve: (proof: PasskeyProof) => void; reject: (err: Error) => void }
+  | { mode: 'passkey-proof'; change: PasskeyChange; codeAllowed: boolean; message: string; resolve: (proof: PasskeyProof) => void; reject: (err: Error) => void }
 
 let current = $state.raw<StepUpRequest | null>(null)
 let queue: StepUpRequest[] = []
@@ -30,7 +32,7 @@ export function useStepUp() {
       finish()
     },
     completeProof(proof: PasskeyProof) {
-      if (current?.mode === 'add-passkey') current.resolve(proof)
+      if (current?.mode === 'passkey-proof') current.resolve(proof)
       finish()
     },
     cancel() {
@@ -47,8 +49,8 @@ export function createStepUpHandler(): () => Promise<string> {
   return () => new Promise((resolve, reject) => enqueue({ mode: 'authenticate', resolve, reject }))
 }
 
-export function askPasskeyProof(codeAllowed: boolean, message: string): Promise<PasskeyProof> {
-  return new Promise((resolve, reject) => enqueue({ mode: 'add-passkey', codeAllowed, message, resolve, reject }))
+export function askPasskeyProof(change: PasskeyChange, codeAllowed: boolean, message: string): Promise<PasskeyProof> {
+  return new Promise((resolve, reject) => enqueue({ mode: 'passkey-proof', change, codeAllowed, message, resolve, reject }))
 }
 
 const askStepUp = createStepUpHandler()

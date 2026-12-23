@@ -96,9 +96,9 @@ TOTP setup before it gets a session.
 
 ### Lost Passkeys
 
-An admin can have up to 4 passkeys. A further passkey needs a proof: an
-existing passkey, an authenticator or backup code (native login), or a sign-in
-not older than 5 minutes.
+An admin can have up to 4 passkeys. To add a further passkey or to remove one,
+an admin needs a proof: an existing passkey, an authenticator or backup code
+(native login), or a sign-in not older than 5 minutes.
 
 After 5 wrong authenticator or backup codes in 15 minutes, no code of that user
 is accepted until the 15 minutes end. The code step of a sign-in has its own
