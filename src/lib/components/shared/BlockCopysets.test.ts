@@ -174,7 +174,7 @@ describe('BlockCopysets', () => {
     await waitFor(() => expect(handleApiError).toHaveBeenCalled())
     const [reportedError, fallback] = vi.mocked(handleApiError).mock.calls[0]
     expect(fallback).toBe('Failed to register copysets')
-    expect((reportedError as Error).message).toMatch(/timeout/)
+    expect((reportedError as Error).message).toMatch(/^Timeout\. /)
     expect((reportedError as Error).message).toMatch(/more copysets than before this attempt/)
     expect((reportedError as Error).message).toMatch(/check it before retrying/)
   })

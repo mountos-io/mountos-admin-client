@@ -45,7 +45,7 @@ describe('VmDiskSummary', () => {
   it('shows the error and reloads on Retry', async () => {
     const api = makeApi(async () => { throw new Error('boom') })
     render(VmDiskSummary, { api })
-    expect(await screen.findByRole('alert')).toHaveTextContent('boom')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Boom')
     api.getSummary.mockResolvedValueOnce(summary())
     await fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     await waitFor(() => expect(screen.getByText('8.00x')).toBeInTheDocument())

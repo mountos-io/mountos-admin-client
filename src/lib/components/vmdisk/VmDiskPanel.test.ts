@@ -170,9 +170,9 @@ describe('VmDiskPanel grow', () => {
   })
 
   it('shows the server refusal and the attached session on 409', async () => {
-    const msg = 'the disk is attached to a session; detach it and try again later'
+    const msg = 'The disk is attached to a session; detach it and try again later'
     vi.mocked(request).mockClear()
-    hooks.grow = () => { throw new ApiError(msg, 409) }
+    hooks.grow = () => { throw new ApiError(msg.replace('The', 'the'), 409) }
     try {
       render(VmDiskPanel, props)
       await fireEvent.click(await screen.findByRole('button', { name: 'Grow disk 5' }))

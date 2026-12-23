@@ -70,7 +70,7 @@ describe('VmDiskHosts', () => {
   it('shows the error with a retry', async () => {
     const api = makeApi({ listHosts: vi.fn(async () => { throw new Error('boom') }) })
     render(VmDiskHosts, { api, canOperate: true })
-    expect(await screen.findByText('boom')).toBeInTheDocument()
+    expect(await screen.findByText('Boom')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
   })
 })
