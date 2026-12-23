@@ -101,10 +101,11 @@
 
   async function loadDir(append: boolean) {
     if (!volume) return
-    if (listCtrl) listCtrl.abort()
-    listCtrl = new AbortController()
-    if (append) loadingMore = true
-    else { loading = true; entries = []; cursor = null; listError = null }
+    listCtrl?.abort()
+    const ctrl = listCtrl = new AbortController()
+    loading = !append
+    loadingMore = append
+    if (!append) { entries = []; cursor = null; listError = null }
     try {
       const res = await api.volumeForkTrees.list(volumeId, forkName, {
           path,
@@ -112,8 +113,10 @@
           cursor: append ? cursor ?? undefined : undefined,
           limit: PAGE_SIZE
         },
-        listCtrl.signal
+        ctrl.signal
       );
+
+      if (ctrl.signal.aborted) return;
 
       entries = append ? [...entries, ...res.items] : res.items;
       cursor = res.nextCursor;
@@ -124,8 +127,8 @@
 
       if (!append) entries = [];
     } finally {
-      if (append) loadingMore = false
-      else loading = false
+      // An aborted call must not end the loading state of the call that replaced it.
+      if (listCtrl === ctrl) loading = loadingMore = false
     }
   }
 
@@ -180,11 +183,12 @@
 
   async function runSearch(append: boolean) {
     if (!volume || !q) return
-    if (searchCtrl) searchCtrl.abort()
-    searchCtrl = new AbortController()
-    const { signal } = searchCtrl
-    if (append) searchLoadingMore = true
-    else { searchLoading = true; searchResults = []; searchCursor = null; searchError = null }
+    searchCtrl?.abort()
+    const ctrl = searchCtrl = new AbortController()
+    const { signal } = ctrl
+    searchLoading = !append
+    searchLoadingMore = append
+    if (!append) { searchResults = []; searchCursor = null; searchError = null }
     try {
       const query = { q, path, asOf: asOfMicros(), exact, limit: PAGE_SIZE };
       const id = volumeId;
@@ -193,6 +197,8 @@
         (cursor: typeof searchCursor) => api.volumeForkSearches.find(id, fork, { ...query, cursor: cursor ?? undefined }, signal),
         append ? searchCursor : null
       );
+
+      if (signal.aborted) return;
 
       searchResults = append ? [...searchResults, ...res.items] : res.items;
       searchCursor = res.nextCursor;
@@ -203,8 +209,7 @@
 
       if (!append) searchResults = [];
     } finally {
-      if (append) searchLoadingMore = false
-      else searchLoading = false
+      if (searchCtrl === ctrl) searchLoading = searchLoadingMore = false
     }
   }
 
@@ -319,8 +324,8 @@
 
   async function fetchDetail(p: string, inode: number) {
     if (!volume) return
-    if (detailCtrl) detailCtrl.abort()
-    detailCtrl = new AbortController()
+    detailCtrl?.abort()
+    const ctrl = detailCtrl = new AbortController()
     panelOpen = true
     panelPath = p
     panelInode = inode
@@ -328,15 +333,17 @@
     detail = null
     detailError = null
     try {
-      detail = await api.volumeForkEntries.get(volumeId, forkName, p, inode, asOfMicros() ?? 0, detailCtrl.signal)
+      const res = await api.volumeForkEntries.get(volumeId, forkName, p, inode, asOfMicros() ?? 0, ctrl.signal)
+      if (ctrl.signal.aborted) return
+      detail = res
       // Backend reconstructs path from inode walk when path is empty; sync
       // panelPath so breadcrumbs/version-modal use the resolved value.
-      if (!p && detail?.path) panelPath = detail.path
+      if (!p && res?.path) panelPath = res.path
     } catch (e) {
       if ((e as Error).name === 'AbortError') return
       detailError = e instanceof ApiError ? e.message : 'Failed to load entry'
     } finally {
-      detailLoading = false
+      if (detailCtrl === ctrl) detailLoading = false
     }
   }
   async function openDetailByPath(p: string) { await fetchDetail(p, 0) }
@@ -364,18 +371,21 @@
 
   async function loadVersions(append: boolean) {
     if (!volume || !panelPath) return
-    if (versionsCtrl) versionsCtrl.abort()
-    versionsCtrl = new AbortController()
-    if (append) versionsLoadingMore = true
-    else { versionsLoading = true; versions = []; versionsCursor = null; versionsError = null }
+    versionsCtrl?.abort()
+    const ctrl = versionsCtrl = new AbortController()
+    versionsLoading = !append
+    versionsLoadingMore = append
+    if (!append) { versions = []; versionsCursor = null; versionsError = null }
     try {
       const res = await api.volumeForkEntries.versions(volumeId, forkName, {
           path: panelPath,
           cursor: append ? versionsCursor ?? undefined : undefined,
           limit: PAGE_SIZE
         },
-        versionsCtrl.signal
+        ctrl.signal
       );
+
+      if (ctrl.signal.aborted) return;
 
       versions = append ? [...versions, ...res.items] : res.items;
       versionsCursor = res.nextCursor;
@@ -384,8 +394,7 @@
 
       versionsError = e instanceof ApiError ? e.message : 'Failed to load versions';
     } finally {
-      if (append) versionsLoadingMore = false
-      else versionsLoading = false
+      if (versionsCtrl === ctrl) versionsLoading = versionsLoadingMore = false
     }
   }
   function openVersions() {
