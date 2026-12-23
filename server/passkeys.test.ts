@@ -10,7 +10,7 @@ import Redis from 'ioredis'
 import * as OTPAuth from 'otpauth'
 import { ml_dsa44 } from '@noble/post-quantum/ml-dsa.js'
 import { isoCBOR } from '@simplewebauthn/server/helpers'
-import { dashboardAuth, nowSeconds } from './auth'
+import { dashboardAuth, nowSeconds, SessionRevokeError } from './auth'
 import { handleError } from './errors'
 import { auth } from './middleware'
 import { createPasskeyRoutes } from './passkeyroutes'
@@ -308,6 +308,45 @@ describe.skipIf(!hasRedis)('passkeys', () => {
       const { challengeId } = (await login('pw')).body
       for (let i = 0; i < 5; i++) expect((await local('mfa/verify', { challengeId, code: 'wrong' })).status).toBe(401)
       expect((await local('mfa/verify', { challengeId, code: totp() })).status).toBe(429)
+    })
+
+    it('a rotation gives the new backup codes when Redis fails after it, and changes nothing when Redis fails before it', async () => {
+      await local('totp/enroll/start', { currentCode: 'BACKUP' })
+      const pending = await redis.get(`mountos:localauth:enroll:${portal.id}`)
+      const code = totp(JSON.parse(pending!).secretBase32)
+      const revoke = vi.spyOn(dashboardAuth, 'revokeUserSessions').mockRejectedValue(new SessionRevokeError('down'))
+      expect([(await local('totp/enroll/verify', { code })).status, writes]).toEqual([503, []])
+      revoke.mockRestore()
+      await redis.del(`mountos:localauth:usedcode:${portal.id}:${code}`)
+      const down = () => writes.length > 0 ? Promise.reject(new Error('down')) : undefined
+      const set = redis.set.bind(redis) as (...args: unknown[]) => Promise<never>
+      const del = redis.del.bind(redis) as (...args: unknown[]) => Promise<never>
+      const spies = [
+        vi.spyOn(redis, 'set').mockImplementation(((...args: unknown[]) => down() ?? set(...args)) as never),
+        vi.spyOn(redis, 'del').mockImplementation(((...args: unknown[]) => down() ?? del(...args)) as never),
+      ]
+      const res = await local('totp/enroll/verify', { code })
+      spies.forEach(s => s.mockRestore())
+      expect([res.status, res.body.backupCodes?.length]).toEqual([200, 10])
+      expect((await options(portal)).status).toBe(401)
+    })
+
+    it('a correct backup code is accepted when the removal of its try fails', async () => {
+      await enroll(portal)
+      const down = vi.spyOn(redis, 'zrem').mockRejectedValue(new Error('down'))
+      const res = await options(portal, { code: 'BACKUP' })
+      down.mockRestore()
+      expect(res.status).toBe(200)
+    })
+
+    it('a sign-in goes on without the owner record, and the next one writes it', async () => {
+      const signIn = async () => (await local('mfa/verify', { challengeId: (await login('pw')).body.challengeId, code: backupHash ? 'BACKUP' : totp() })).status
+      const down = vi.spyOn(manager, 'setAdminOwner').mockRejectedValue(new Error('down'))
+      expect(await signIn()).toBe(200)
+      down.mockRestore()
+      expect(await manager.adminOwner(portal.username!)).toBeNull()
+      expect(await signIn()).toBe(200)
+      expect(await manager.adminOwner(portal.username!)).toBe(portal.id)
     })
 
     it('parallel tries do not pass the limit', async () => {

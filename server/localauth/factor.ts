@@ -26,7 +26,7 @@ export class CodeLimitError extends Error {
 
 // Runs a code check under the limit of wrong codes, which has one count for each user and
 // use. The try is counted before the check and removed after a correct code, so parallel
-// requests cannot pass the limit. A Redis error refuses the code.
+// requests cannot pass the limit. A Redis error before the check refuses the code.
 async function limited(use: CodeUse, userId: string, check: () => Promise<boolean>): Promise<boolean> {
   const redis = dashboardAuth.redisClient
   const key = keyWrongCodes(use, userId)
@@ -37,7 +37,9 @@ async function limited(use: CodeUse, userId: string, check: () => Promise<boolea
     throw new CodeLimitError()
   }
   if (!await check()) return false
+  // The check can use up the code, so a failure here must not refuse it. The try then counts as wrong.
   await redis.zrem(key, id)
+    .catch((err: unknown) => console.error(`localauth: cannot remove the try of a correct code of user ${userId}:`, err))
   return true
 }
 

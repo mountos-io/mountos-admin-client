@@ -341,11 +341,13 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
     if (!await verifyNewTotp('session', user.id, pending.secretBase32, code)) {
       return c.json({ status: 'failure', message: CODE_REFUSED }, 401)
     }
-    const finish = () => finishTotpEnrollment(user, pending.secretBase32)
     // A rotation invalidates every session, including this one: the whole
     // point is to shut out anyone who rode a hijacked session to get here.
-    const backupCodes = await (user.totpEnabledAt ? changeAndRevoke(user, finish) : finish())
+    // Every step that can fail comes before the enrollment, because a failure
+    // after it would lose the backup codes, which show only once.
+    if (user.totpEnabledAt) await revokePortalSessions(user)
     await redis.del(keyEnroll(caller.id))
+    const backupCodes = await finishTotpEnrollment(user, pending.secretBase32)
     return c.json({ status: 'ok', backupCodes })
   })
 
