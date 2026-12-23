@@ -615,7 +615,7 @@
           <div class="space-y-6">
             <div class="space-y-4">
               <h3 class="text-sm font-medium">Theme</h3>
-              <div class="flex gap-2">
+              <div class="flex flex-wrap gap-2">
                 {#each themes as t}
                   {@const Icon = t.icon}
                   <Button
@@ -896,7 +896,7 @@
         {:else if modal.tab === 'security'}
           <div class="space-y-6">
             <div class="space-y-3">
-              <div class="flex items-center justify-between">
+              <div class="flex flex-wrap items-center justify-between gap-2">
                 <h3 class="text-sm font-medium">Two-Factor Authentication</h3>
                 {#if totpStatus?.totpEnabled}
                   <Badge variant="success">Enabled</Badge>
@@ -960,7 +960,7 @@
                   <p class="text-sm text-muted-foreground">
                     Regenerating invalidates every existing backup code. Store the new ones somewhere safe.
                   </p>
-                  <Button id="backup-action" variant="outline" size="sm" onclick={startBackupRegenerate}>Regenerate backup codes</Button>
+                  <Button id="backup-action" variant="outline" size="sm" class="h-auto min-h-8 max-w-full whitespace-normal" onclick={startBackupRegenerate}>Regenerate backup codes</Button>
                 {:else if backupStep === 'confirm'}
                   <form onsubmit={submitBackupRegenerate} class="space-y-3" data-escape="backup" {@attach editFocus('backup-action')}>
                     <div class="space-y-2">
@@ -996,7 +996,7 @@
               {:else if webauthn.credentials.length > 0}
                 <ul class="space-y-2">
                   {#each webauthn.credentials as cred (cred.id)}
-                    <li class="flex items-center justify-between gap-2 rounded-md border p-2.5">
+                    <li class="flex flex-wrap items-center gap-2 rounded-md border p-2.5">
                       {#if renamingPasskey === cred.id}
                         <form onsubmit={submitRenamePasskey} class="flex w-full flex-wrap items-center gap-2" data-escape="passkey" {@attach editFocus(`rename-${cred.id}`)}>
                           <Input bind:value={passkeyLabel} required maxlength={MAX_PASSKEY_LABEL} aria-label="Passkey name" class="min-w-40 flex-1" />
@@ -1004,15 +1004,15 @@
                           <Button type="button" variant="outline" size="sm" onclick={() => renamingPasskey = null}>Cancel</Button>
                         </form>
                       {:else}
-                        <span class="flex min-w-0 items-center gap-2 text-sm">
+                        <span class="flex min-w-0 flex-[1_1_10rem] items-center gap-2 text-sm">
                           <KeyIcon class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                           <span class="min-w-0 break-words">
                             {cred.label}
                             <span class="block text-xs text-muted-foreground">Added {formatDate(cred.createdAt)}</span>
-                            <span class="block text-xs text-muted-foreground">Last used {formatDate(cred.lastUsedAt)}</span>
+                            <span class="block text-xs text-muted-foreground">{cred.lastUsedAt ? `Last used ${formatDate(cred.lastUsedAt)}` : 'Not used yet'}</span>
                           </span>
                         </span>
-                        <span class="flex shrink-0">
+                        <span class="ml-auto flex shrink-0">
                           <button
                             type="button"
                             id="rename-{cred.id}"
@@ -1071,24 +1071,24 @@
                   <dt class="text-muted-foreground shrink-0">Licensee</dt>
                   <dd class="font-medium text-right truncate min-w-0" title={lic.licensee}>{lic.licensee}</dd>
                 </div>
-                <div class="flex justify-between">
+                <div class="flex flex-wrap justify-between gap-x-3">
                   <dt class="text-muted-foreground">Type</dt>
                   <dd class="font-medium capitalize">{lic.licenseType}</dd>
                 </div>
-                <div class="flex justify-between">
+                <div class="flex flex-wrap justify-between gap-x-3">
                   <dt class="text-muted-foreground">Contact</dt>
-                  <dd class="font-medium"><a href="mailto:{lic.contact}" class="underline underline-offset-2 hover:text-primary">{lic.contact}</a></dd>
+                  <dd class="min-w-0 font-medium wrap-anywhere"><a href="mailto:{lic.contact}" class="underline underline-offset-2 hover:text-primary">{lic.contact}</a></dd>
                 </div>
                 <div class="flex justify-between gap-3 min-w-0">
                   <dt class="text-muted-foreground shrink-0">ID</dt>
                   <dd class="font-mono text-sm text-muted-foreground truncate min-w-0">{lic.licenseId}</dd>
                 </div>
                 <hr class="border-border" aria-hidden="true" />
-                <div class="flex justify-between">
+                <div class="flex flex-wrap justify-between gap-x-3">
                   <dt class="text-muted-foreground">Issued</dt>
                   <dd>{formatDate(lic.issuedAt) || 'n/a'}</dd>
                 </div>
-                <div class="flex justify-between">
+                <div class="flex flex-wrap justify-between gap-x-3">
                   <dt class="text-muted-foreground">Expires</dt>
                   <dd class:text-destructive={lic.status === 'expired' || lic.status === 'expired_access'} class:text-warning={lic.status === 'expiring' || lic.status === 'grace'}>
                     {#if lic.expiresAt}
@@ -1098,7 +1098,7 @@
                   </dd>
                 </div>
                 {#if lic.status === 'grace' || lic.status === 'expired_access' || lic.status === 'expired'}
-                  <div class="flex justify-between">
+                  <div class="flex flex-wrap justify-between gap-x-3">
                     <dt class="text-muted-foreground">{lic.status === 'grace' ? 'Grace ends' : 'Grace ended'}</dt>
                     <dd class:text-destructive={lic.graceDaysLeft <= 0}>
                       {formatDate(lic.graceEndsAt) || 'n/a'}
@@ -1107,7 +1107,7 @@
                   </div>
                 {/if}
                 {#if lic.status === 'expired_access' || lic.status === 'expired'}
-                  <div class="flex justify-between">
+                  <div class="flex flex-wrap justify-between gap-x-3">
                     <dt class="text-muted-foreground">{lic.status === 'expired_access' ? 'Expired access ends' : 'Expired access ended'}</dt>
                     <dd class:text-destructive={lic.expiredAccessDaysLeft <= 0}>
                       {formatDate(lic.expiredAccessEndsAt) || 'n/a'}
@@ -1116,27 +1116,27 @@
                   </div>
                 {/if}
                 <hr class="border-border" aria-hidden="true" />
-                <div class="flex justify-between">
+                <div class="flex flex-wrap justify-between gap-x-3">
                   <dt class="text-muted-foreground">Max Nodes</dt>
                   <dd>{licenseStore.formatLimit(lic.maxNodes)}</dd>
                 </div>
-                <div class="flex justify-between">
+                <div class="flex flex-wrap justify-between gap-x-3">
                   <dt class="text-muted-foreground">Max Volumes</dt>
                   <dd>{licenseStore.formatLimit(lic.maxVolumes)}</dd>
                 </div>
-                <div class="flex justify-between">
+                <div class="flex flex-wrap justify-between gap-x-3">
                   <dt class="text-muted-foreground">Max Users</dt>
                   <dd>{licenseStore.formatLimit(lic.maxUsers)}</dd>
                 </div>
-                <div class="flex justify-between">
+                <div class="flex flex-wrap justify-between gap-x-3">
                   <dt class="text-muted-foreground">Max Accounts</dt>
                   <dd>{licenseStore.formatLimit(lic.maxAccounts)}</dd>
                 </div>
-                <div class="flex justify-between">
+                <div class="flex flex-wrap justify-between gap-x-3">
                   <dt class="text-muted-foreground">Max Regions</dt>
                   <dd>{licenseStore.formatLimit(lic.maxRegions)}</dd>
                 </div>
-                <div class="flex justify-between">
+                <div class="flex flex-wrap justify-between gap-x-3">
                   <dt class="text-muted-foreground">Max Storage</dt>
                   <dd>{licenseStore.formatLimit(lic.maxStorageBytes, 'bytes', lic.unlimitedStorage)}</dd>
                 </div>
@@ -1167,7 +1167,7 @@
                       {/if}
                     </dd>
                   </div>
-                  <div class="flex justify-between">
+                  <div class="flex flex-wrap justify-between gap-x-3">
                     <dt class="text-muted-foreground">Live Used</dt>
                     <dd>{licenseStore.formatBytes(lic.quota.liveVolume)}</dd>
                   </div>

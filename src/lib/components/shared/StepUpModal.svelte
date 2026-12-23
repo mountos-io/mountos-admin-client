@@ -64,9 +64,11 @@
   }
 </script>
 
+<!-- Dialogs stack in mount order and this one mounts with the shell, so it needs a layer above the dialog that asks for the proof. -->
 <Dialog.Root open={request !== null} onOpenChange={handleOpenChange}>
   <Dialog.Content
-    class="sm:max-w-md"
+    class="z-[60] sm:max-w-md"
+    overlayClass="z-[60]"
     showCloseButton={!authenticating}
     onEscapeKeydown={(e) => { if (authenticating) e.preventDefault() }}
     onInteractOutside={(e) => { if (authenticating) e.preventDefault() }}
@@ -90,12 +92,12 @@
           </div>
         {/if}
         {#if proof}
-          <Button variant="primary" size="sm" onclick={authenticate}>Use an existing passkey</Button>
+          <Button variant="primary" size="sm" class="h-auto max-w-full whitespace-normal" onclick={authenticate}>Use an existing passkey</Button>
           {#if proof.codeAllowed}
             <form onsubmit={submitCode} class="w-full space-y-2">
               <Label for="passkey-proof-code">Authenticator or backup code</Label>
-              <div class="flex gap-2">
-                <Input id="passkey-proof-code" bind:value={code} autocomplete="one-time-code" placeholder="123456" class="font-mono" />
+              <div class="flex flex-wrap gap-2">
+                <Input id="passkey-proof-code" bind:value={code} autocomplete="one-time-code" placeholder="123456" class="flex-[1_1_8rem] font-mono" />
                 <Button type="submit" variant="outline" disabled={!code.trim()}>Confirm</Button>
               </div>
             </form>
