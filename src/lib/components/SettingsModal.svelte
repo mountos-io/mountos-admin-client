@@ -292,7 +292,7 @@
     const email = switchEmail.trim()
     revokeDialog.confirm(
       'Revoke Sessions',
-      `Revoke all dashboard sessions for "${email}"? They will be signed out immediately.`,
+      `Revoke all portal sign-in sessions for "${email}"? They will be signed out immediately.`,
       async () => {
         await users.revokeAdminSessions({ email })
         showSuccessToast(`Sessions of ${email} revoked`)
@@ -1234,7 +1234,7 @@
               <h3 class="text-sm font-medium">Manage an Existing Account</h3>
               <p class="text-xs text-muted-foreground">
                 Grants or changes admin-role access for an email that already has a portal account
-                (invited or active), or signs that account out everywhere. This does not create a new account.
+                (invited or active), or ends the sessions of its portal sign-in. This does not create a new account.
               </p>
             </div>
             <form onsubmit={handleSwitchRole} class="space-y-4">
