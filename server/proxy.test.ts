@@ -17,6 +17,8 @@ describe('user-role checks of a request body', () => {
     ['{"name":"v","retention":{"graceDays":0}}', 'retention.graceDays'],
     ['{"name":"v","Retention":{"GRACEDAYS":0}}', 'retention.graceDays'],
     ['{"name":"v","retention":{"graceDay\u017f":0}}', 'retention.graceDays'],
+    ['{"name":"v","retention":{"graceDay\\u017f":0}}', 'retention.graceDays'],
+    ['{"name":"v","re\u017ftrictByLiveVolume":true}', 'restrictByLiveVolume'],
     ['{"name":"v","quotaLimit":5}', 'quotaLimit'],
     ['{"name":"v","QuotaLimit":5}', 'quotaLimit'],
     ['{"name":"v","restrictByLiveVolume":null}', 'restrictByLiveVolume'],
@@ -40,6 +42,13 @@ describe('user-role checks of a request body', () => {
     expect(mod.checkUserRoleVolumeBody(CREATE, 'POST', body)).toEqual({ body })
     expect(mod.checkUserRoleVolumeBody(EDIT, 'PUT', body)).toEqual({ body })
     expect(mod.checkUserRoleVolumeBody('/api/v1/volumes/7/forks/create', 'POST', '{"quotaLimit":5}').error).toBeUndefined()
+  })
+
+  // No refused field has a k, so the Kelvin sign is tested on the fold.
+  it('folds the letters that appserv folds, and no other', async () => {
+    const { foldName } = await import('./request')
+    expect(foldName('ABCxyz\u017f\u212a_-9')).toBe('abcxyzsk_-9')
+    for (const name of ['\u0131', '\u0130', '\u00df', '\ufb01', '\u00c9']) expect(foldName(name)).toBe(name)
   })
 
   it('replaces another spelling of an injected field', () => {

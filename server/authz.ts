@@ -28,7 +28,7 @@
 // =============================================================================
 import type { MiddlewareHandler } from 'hono'
 import { dashboardAuth } from './auth'
-import { bodyObject, foldName, requestedAccount } from './request'
+import { bodyObject, requestedAccount } from './request'
 import { Cap, ROLE } from './types'
 
 const SLUG_TO_RESOURCE: Record<string, string> = {
@@ -155,14 +155,15 @@ export const authz: MiddlewareHandler = async (c, next) => {
       return c.json({ status: 'failure', message: 'forbidden' }, 403)
     }
     if (user.accountId != null) {
-      // Appserv reads the parameters of a QUERY request from its body only.
-      let qAccountId: unknown = c.req.query('accountId')
+      // Appserv reads the parameters of a QUERY request from its body only. The
+      // proxy sends the checked account with its exact name.
+      let params: Iterable<[string, unknown]> = new URL(c.req.url).searchParams
       if (c.req.method === 'QUERY') {
-        const params = bodyObject(await c.req.text())
-        if (!params) return c.json({ status: 'failure', message: 'invalid request body' }, 400)
-        qAccountId = Object.entries(params).find(([name]) => foldName(name) === 'accountid')?.[1]
+        const fields = bodyObject(await c.req.text())
+        if (!fields) return c.json({ status: 'failure', message: 'invalid request body' }, 400)
+        params = Object.entries(fields)
       }
-      const account = requestedAccount(qAccountId)
+      const account = requestedAccount(params)
       if (account !== undefined && account !== user.accountId) {
         return c.json({ status: 'failure', message: 'forbidden' }, 403)
       }

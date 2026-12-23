@@ -124,8 +124,33 @@ describe('the access checks and the request to appserv use one path and one quer
     expect(sent[0].init.body).toBe('{"accountId":1}')
   })
 
+  it('sends the checked account of a user role with its exact name', async () => {
+    role = ROLE.user
+    for (const body of ['{"ACCOUNTID":1,"limit":5}', '{"AccountId":"1","limit":5}']) {
+      expect((await app.request('http://dashboard.test/api/v1/volumes/list', { method: 'QUERY', body })).status).toBe(200)
+    }
+    expect(sent.map(s => s.init.body)).toEqual(Array(2).fill('{"limit":5,"accountId":1}'))
+    sent.length = 0
+    expect((await app.request('http://dashboard.test/api/v1/volumes/list?ACCOUNTID=1&limit=5')).status).toBe(200)
+    expect(sent[0].url.search).toBe('?limit=5&accountId=1')
+    expect((await app.request('http://dashboard.test/api/v1/volumes/list?ACCOUNTID=9')).status).toBe(403)
+    expect(sent).toHaveLength(1)
+  })
+
+  // Appserv does not match these names, so the request has no account.
+  it.each(['account\u0131d', 'account\u0130d', 'account_id', 'account-id'])('refuses a list with the name %s', async name => {
+    role = ROLE.user
+    for (const account of [1, 9]) {
+      const query = `?${encodeURIComponent(name)}=${account}`
+      expect((await app.request('http://dashboard.test/api/v1/volumes/list', { method: 'QUERY', body: JSON.stringify({ [name]: account }) })).status).toBe(403)
+      expect((await app.request('http://dashboard.test/api/v1/volumes/list' + query)).status).toBe(403)
+    }
+    expect(sent).toHaveLength(0)
+  })
+
   it.each([
     '{"accountId":1,"ACCOUNTID":9}',
+    '{"kind":1,"\u212aind":2}',
     '{"name":"v","NAME":"w"}',
     '{"name":"v","expiry\u017feconds":1,"expirySeconds":2}',
     '{"retention":{"dataDays":1,"datadays":2}}',

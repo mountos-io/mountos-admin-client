@@ -37,10 +37,13 @@ export const requireCanonicalRequest: MiddlewareHandler = async (c, next) => {
   return c.json({ status: 'failure', message: 'invalid request path or query' }, 400)
 }
 
-// Folds a name as appserv does when it matches a field without case. Upper case
-// comes first: it folds the long s (U+017F) to S.
+// Folds a name as appserv does when it matches a field of a JSON body without
+// case. The names of the API are ASCII, and two other letters fold to ASCII: the
+// long s (U+017F) and the Kelvin sign (U+212A). toLowerCase and toUpperCase fold
+// more letters than appserv does, so a check would find a field that appserv
+// does not have.
 export function foldName(name: string): string {
-  return name.toUpperCase().toLowerCase()
+  return name.replace(/[A-Z\u017F\u212A]/g, ch => ch === '\u017F' ? 's' : ch === '\u212A' ? 'k' : ch.toLowerCase())
 }
 
 // Reports whether one object, at any depth, has two spellings of one name.
@@ -78,9 +81,20 @@ export function bodyObject(body: string | undefined): Record<string, unknown> | 
   }
 }
 
-// Returns the account that a request asks for: undefined for none, and NaN for
-// a value that is not a plain decimal number.
-export function requestedAccount(value: unknown): number | undefined {
+// Appserv reads the parameters of a QUERY request from its JSON body, and of
+// each other request from the query of the URL. It matches these names exactly,
+// so the proxy sends the account with this name.
+export const ACCOUNT_PARAM = 'accountId'
+
+export function isAccountParam(name: string): boolean {
+  return foldName(name) === foldName(ACCOUNT_PARAM)
+}
+
+// Returns the account that the parameters ask for, under each spelling of the
+// name: undefined for none, and NaN for a value that is not a plain decimal
+// number.
+export function requestedAccount(params: Iterable<[string, unknown]>): number | undefined {
+  const value = [...params].find(([name]) => isAccountParam(name))?.[1]
   if (value === undefined || value === null || value === '') return undefined
   if (typeof value === 'number' || typeof value === 'string' && /^\d+$/.test(value)) return Number(value)
   return NaN

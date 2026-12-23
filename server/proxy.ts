@@ -4,7 +4,7 @@ import { TokenSigner, requestTarget, signDashboardUser } from '@mountos-io/admin
 import type { DashboardUser } from '@mountos-io/admin-sdk'
 import type { AdminUser } from './types'
 import { ROLE } from './types'
-import { bodyObject, foldName, upstreamTarget } from './request'
+import { ACCOUNT_PARAM, bodyObject, foldName, isAccountParam, upstreamTarget } from './request'
 import { checkSigningKeyText } from '../src/lib/core/auth/jwt-keys'
 
 const APPSERV_URL = process.env.MOUNTOS_APPSERV_URL ?? 'http://localhost:8080'
@@ -124,6 +124,18 @@ proxy.all('/api/v1/*', async (c) => {
       return c.json({ status: 'failure', message: checked.error }, checked.status)
     }
     body = checked.body
+
+    // The account check accepts each spelling of the name, and appserv only the
+    // exact one. So appserv gets the exact name with the account of the caller.
+    if (adminUser.accountId != null) {
+      if (method === METHOD_QUERY && Object.keys(fields).some(isAccountParam)) {
+        body = setBodyField(body, ACCOUNT_PARAM, adminUser.accountId)
+      }
+      for (const name of [...query.keys()].filter(isAccountParam)) {
+        query.delete(name)
+        query.set(ACCOUNT_PARAM, String(adminUser.accountId))
+      }
+    }
   }
 
   if (method === 'POST' && VOLUME_API_KEYS_GENERATE_PATH.test(upstreamPath)) {
