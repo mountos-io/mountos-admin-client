@@ -439,7 +439,7 @@
           <CardHeader>
             <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <CardTitle class="text-base whitespace-nowrap">{rack.name}</CardTitle>
-              <Badge variant="outline" class="font-mono text-sm">{rack.address}</Badge>
+              <Badge variant="outline" class="wrap-anywhere font-mono text-sm">{rack.address}</Badge>
             </div>
             <div class="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
               <span>{rack.total} nodes</span>

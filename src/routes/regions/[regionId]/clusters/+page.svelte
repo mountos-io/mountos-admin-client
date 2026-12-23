@@ -152,7 +152,7 @@
   {/snippet}
 
   <Card cornerBrackets>
-    <CardHeader class="flex flex-row items-center justify-between gap-4">
+    <CardHeader row>
       <div>
         <CardTitle level="h1">
             <span class="inline-flex items-center gap-1">
