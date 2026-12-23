@@ -1,6 +1,7 @@
 import type { User, AddUserRequest, EditUserRequest } from '#lib/core/api/types.js'
 import { authAdapter } from '#lib/config/auth.js'
 import { fetchWithStepUp } from '#lib/core/stores/stepup.svelte.js'
+import { ApiError } from '#lib/core/api/errors.js'
 import { api } from './client.svelte'
 
 let users = $state<User[]>([])
@@ -34,12 +35,35 @@ async function editUser(id: number, req: EditUserRequest) {
   return api.users.edit(id, req)
 }
 
-async function getUser(id: number) {
-  return api.users.get(id)
+const isNotFound = (e: unknown) => e instanceof ApiError && e.status === 404
+
+// The service gives 404 for a deactivated user, but its list has the row.
+async function getUser(id: number): Promise<User> {
+  try {
+    return await api.users.get(id)
+  } catch (e) {
+    const row = isNotFound(e) && users.find(u => u.id === id && !u.isActive)
+    if (row) return row
+    throw e
+  }
 }
 
-async function deactivateUser(id: number) {
-  await api.users.deactivate(id)
+/**
+ * Returns the user after the deactivation. error is set when the user is inactive, but the service did not
+ * delete all of its volume API keys. The caller can then send the deactivation again. Throws when the user
+ * is still active or its state is not known.
+ */
+async function deactivateUser(user: User): Promise<{ user: User; error?: string }> {
+  const inactive = { ...user, isActive: false }
+  try {
+    await api.users.deactivate(user.id)
+    return { user: inactive }
+  } catch (e) {
+    if ((e as Error).name === 'StepUpCancelledError') throw e
+    const active = user.isActive && await api.users.get(user.id).then(u => u.isActive, (err: unknown) => !isNotFound(err))
+    if (active) throw e
+    return { user: inactive, error: e instanceof Error ? e.message : 'The deactivation is not complete' }
+  }
 }
 
 let searchCtrl: AbortController | null = null

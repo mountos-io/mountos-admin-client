@@ -27,6 +27,11 @@ async function fetchAccounts({ page = 1, limit = 20, isActive }: { page?: number
   }
 }
 
+// Runs after a stored change, so a failure of the list is not a failure of the change.
+async function refreshAccounts() {
+  await fetchAccounts({ page: currentPage }).catch((e: unknown) => console.warn('Refresh of the account list failed:', e))
+}
+
 function selectAccount(id: number) {
   selectedAccountId = id
 }
@@ -38,35 +43,35 @@ function setFixedAccount(account: Account) {
 
 async function createAccount(req: CreateAccountRequest) {
   const res = await api.accounts.create(req)
-  await fetchAccounts({ page: currentPage })
+  await refreshAccounts()
   return res
 }
 
 async function editAccount(id: number, req: EditAccountRequest) {
   const res = await api.accounts.edit(id, req)
-  await fetchAccounts({ page: currentPage })
+  await refreshAccounts()
   return res
 }
 
 async function updateQuota(id: number, req: UpdateAccountQuotaRequest) {
   const res = await api.accounts.updateQuota(id, req)
-  await fetchAccounts({ page: currentPage })
+  await refreshAccounts()
   return res
 }
 
 async function lockAccount(id: number) {
   await api.accounts.lock(id)
-  await fetchAccounts({ page: currentPage })
+  await refreshAccounts()
 }
 
 async function unlockAccount(id: number) {
   await api.accounts.unlock(id)
-  await fetchAccounts({ page: currentPage })
+  await refreshAccounts()
 }
 
 async function deactivateAccount(id: number) {
   await api.accounts.deactivate(id)
-  await fetchAccounts({ page: currentPage })
+  await refreshAccounts()
 }
 
 async function getAccount(id: number) {

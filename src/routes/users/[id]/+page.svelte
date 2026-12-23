@@ -164,6 +164,7 @@
     const ctrl = fetchCtrl;
 
     loading = true;
+    deactivateError = '';
 
     store.getUser(id).then((u) => {
       if (!ctrl.signal.aborted) user = u;
@@ -178,9 +179,27 @@
     if (editOnLoad && user && !editing && auth.can('users', 'update')) startEdit()
   })
 
-  async function act(fn: () => Promise<void>) {
-    await fn()
-    user = await store.getUser(id)
+  // The user is inactive, but some of its volume API keys are not deleted.
+  let deactivateError = $state('')
+  let retrying = $state(false)
+
+  async function deactivate() {
+    const result = await store.deactivateUser(user!)
+    user = result.user
+    editing = false
+    deactivateError = result.error ?? ''
+    if (!deactivateError) showSuccessToast('User deactivated')
+  }
+
+  async function retryDeactivate() {
+    retrying = true
+    try {
+      await deactivate()
+    } catch (err: unknown) {
+      handleApiError(err, 'Failed to deactivate user')
+    } finally {
+      retrying = false
+    }
   }
 </script>
 
@@ -287,6 +306,16 @@
                 </div>
               {/if}
             </dl>
+            {#if deactivateError}
+              <div role="alert" class="mt-4 space-y-2 rounded-sm border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
+                <p>The deactivation is not complete: {deactivateError}</p>
+                {#if auth.can('users', 'update')}
+                  <Button variant="outline" size="sm" onclick={retryDeactivate} disabled={retrying}>
+                    {retrying ? 'Deactivating...' : 'Try again'}
+                  </Button>
+                {/if}
+              </div>
+            {/if}
           </CardContent>
           {#if auth.can('users', 'update')}
             <CardFooter class="gap-2">
@@ -294,8 +323,14 @@
                 <Button
                   variant="destructive"
                   size="sm"
-                  onclick={() => dialog.confirm('Deactivate', `Permanently deactivate "${(user!).username}"?`, () => act(() => store.deactivateUser(id)), 'destructive')}
+                  onclick={() => dialog.confirm('Deactivate', `Permanently deactivate "${(user!).username}"?`, deactivate, 'destructive')}
                 >Deactivate</Button>
+              {:else if !deactivateError}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onclick={() => dialog.confirm('Deactivate Again', `Send the deactivation of "${(user!).username}" again? This deletes volume API keys that are left in a region that did not answer.`, deactivate, 'destructive')}
+                >Deactivate Again</Button>
               {/if}
               {#if auth.user?.role === ROLE.superadmin && user.username}
                 <Button variant="outline" size="sm" onclick={() => dialog.confirm(

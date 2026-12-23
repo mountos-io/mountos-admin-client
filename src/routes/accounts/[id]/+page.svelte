@@ -168,8 +168,15 @@
     }
   })
 
-  async function act(fn: () => Promise<void>) {
-    await fn()
+  // A change can be stored although its request fails, so the page reads the account in each case.
+  async function act(fn: () => Promise<void>, done: (a: Account) => boolean) {
+    try {
+      await fn()
+    } catch (e) {
+      account = await store.getAccount(id).catch(() => account)
+      if (account && done(account)) return
+      throw e
+    }
     account = await store.getAccount(id)
   }
 
@@ -339,20 +346,20 @@
                 <Button
                   variant="destructive"
                   size="sm"
-                  onclick={() => dialog.confirm('Deactivate', `Permanently deactivate "${(account!).name}"? All users, regions, storages, and volumes must be deactivated first.`, () => act(() => store.deactivateAccount(id)), 'destructive')}
+                  onclick={() => dialog.confirm('Deactivate', `Permanently deactivate "${(account!).name}"? All users, regions, storages, and volumes must be deactivated first.`, () => act(() => store.deactivateAccount(id), (a) => !a.isActive), 'destructive')}
                 >Deactivate</Button>
               {/if}
               {#if features.accountLock}
                 {#if account.locked}
                   <Button
                     size="sm"
-                    onclick={() => dialog.confirm('Unlock', `Unlock "${(account!).name}"?`, () => act(() => store.unlockAccount(id)))}
+                    onclick={() => dialog.confirm('Unlock', `Unlock "${(account!).name}"?`, () => act(() => store.unlockAccount(id), (a) => !a.locked))}
                   >Unlock</Button>
                 {:else}
                   <Button
                     variant="destructive"
                     size="sm"
-                    onclick={() => dialog.confirm('Lock', `Lock "${(account!).name}"?`, () => act(() => store.lockAccount(id)))}
+                    onclick={() => dialog.confirm('Lock', `Lock "${(account!).name}"?`, () => act(() => store.lockAccount(id), (a) => a.locked))}
                   >Lock</Button>
                 {/if}
               {/if}
