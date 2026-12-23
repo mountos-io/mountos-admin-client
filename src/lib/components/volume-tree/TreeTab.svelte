@@ -16,6 +16,7 @@
   import { MAIN_FORK, gcFloorMs, forkAnchorFloorMs, asOfCeilingMs } from '#lib/core/utils/forkRetention.js';
   import { showSuccessToast } from '#lib/core/utils/toast.js';
   import { debounce } from '#lib/utils.js';
+  import { pageWithItems } from '#lib/core/utils/pageWithItems.js';
   import { Card, CardHeader, CardTitle, CardContent } from '#lib/components/ui/card/index.js';
   import { Button } from '#lib/components/ui/button/index.js';
   import ForkPicker from './ForkPicker.svelte';
@@ -145,7 +146,8 @@
 
   let searchExact = $state(false);
   let searchResults = $state<ForkTreeMatch[]>([]);
-  let searchCursor = $state<number | null>(null);
+  // Opaque server cursor, as in the directory listing.
+  let searchCursor = $state<Awaited<ReturnType<typeof api.volumeForkSearches.find>>['nextCursor']>(null);
   let searchLoading = $state(false);
   let searchLoadingMore = $state(false);
   let searchError = $state<string | null>(null);
@@ -180,18 +182,16 @@
     if (!volume || !q) return
     if (searchCtrl) searchCtrl.abort()
     searchCtrl = new AbortController()
+    const { signal } = searchCtrl
     if (append) searchLoadingMore = true
     else { searchLoading = true; searchResults = []; searchCursor = null; searchError = null }
     try {
-      const res = await api.volumeForkSearches.find(volumeId, forkName, {
-          q,
-          path,
-          asOf: asOfMicros(),
-          exact,
-          cursor: append ? searchCursor ?? undefined : undefined,
-          limit: PAGE_SIZE
-        },
-        searchCtrl.signal
+      const query = { q, path, asOf: asOfMicros(), exact, limit: PAGE_SIZE };
+      const id = volumeId;
+      const fork = forkName;
+      const res = await pageWithItems(
+        (cursor: typeof searchCursor) => api.volumeForkSearches.find(id, fork, { ...query, cursor: cursor ?? undefined }, signal),
+        append ? searchCursor : null
       );
 
       searchResults = append ? [...searchResults, ...res.items] : res.items;
@@ -219,6 +219,7 @@
     void exact;
 
     if (q) debouncedSearch(); else {
+      searchCtrl?.abort();
       searchResults = [];
       searchCursor = null;
       searchError = null;
