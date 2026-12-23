@@ -3,6 +3,7 @@
   import { Button } from '#lib/components/ui/button/index.js'
   import { Badge } from '#lib/components/ui/badge/index.js'
   import { Separator } from '#lib/components/ui/separator/index.js'
+  import { errorText } from '#lib/core/utils/message.js'
   import CheckCircle from '@lucide/svelte/icons/check-circle'
   import XCircle from '@lucide/svelte/icons/x-circle'
   import FlaskConical from '@lucide/svelte/icons/flask-conical'
@@ -83,7 +84,7 @@
       onresult?.(Object.values(res).every(Boolean))
     } catch (e: unknown) {
       if (gen !== testGeneration) return
-      error = e instanceof Error ? e.message : 'Test failed'
+      error = errorText(e, 'Test failed')
       onresult?.(false)
     } finally {
       if (gen === testGeneration) testing = false

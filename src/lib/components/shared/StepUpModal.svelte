@@ -6,6 +6,7 @@
   import { useStepUp, type StepUpRequest } from '#lib/core/stores/stepup.svelte.js'
   import { useWebAuthn } from '#lib/core/stores/webauthn.svelte.js'
   import { useAuth } from '#lib/core/stores/auth.svelte.js'
+  import { errorText, sentence } from '#lib/core/utils/message.js'
   import Shield from '@lucide/svelte/icons/shield'
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert'
 
@@ -43,7 +44,7 @@
       else stepUp.complete(token)
     } catch (e: unknown) {
       if (stepUp.request !== req) return
-      error = e instanceof Error ? e.message : 'Verification failed'
+      error = errorText(e, 'Verification failed')
     } finally {
       authenticating = false
     }
@@ -74,7 +75,7 @@
     <Dialog.Header>
       <Dialog.Title>Security Verification</Dialog.Title>
       <Dialog.Description>
-        {proof ? proof.message : 'Touch your security key to verify this operation.'}
+        {proof ? sentence(proof.message) : 'Touch your security key to verify this operation.'}
       </Dialog.Description>
     </Dialog.Header>
 

@@ -162,7 +162,7 @@ describe('ServersList', () => {
     render(ServersList, { props: baseProps({ onDrain }) })
 
     await fireEvent.click(screen.getAllByRole('button', { name: 'Drain' })[0])
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
     await fireEvent.click(screen.getByRole('button', { name: 'Start drain' }))
 
     await waitFor(() => expect(onDrain).toHaveBeenCalledWith('copyset-1'))
@@ -190,7 +190,7 @@ describe('ServersList', () => {
     render(ServersList, { props: baseProps({ copysets: [copyset({ state: 'draining', pendingSyncJobsA: 1, pendingSyncJobsB: 1 })], onCancelDrain }) })
 
     await fireEvent.click(screen.getAllByRole('button', { name: 'Cancel drain' })[0])
-    const dialog = screen.getByRole('dialog')
+    const dialog = screen.getByRole('alertdialog')
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel drain' }))
 
     await waitFor(() => expect(onCancelDrain).toHaveBeenCalledWith('copyset-1'))
@@ -244,7 +244,7 @@ describe('ServersList', () => {
     render(ServersList, { props: baseProps({ copysets: [copyset({ state: 'draining', pendingSyncJobsA: 1, pendingSyncJobsB: 1 })], onCancelDrain }) })
 
     await fireEvent.click(screen.getAllByRole('button', { name: 'Cancel drain' })[0])
-    await fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel drain' }))
+    await fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel drain' }))
 
     const forceDialog = await screen.findByText('Force cancel this drain?')
     expect(forceDialog).toBeInTheDocument()
@@ -258,7 +258,7 @@ describe('ServersList', () => {
     render(ServersList, { props: baseProps({ copysets: [copyset({ state: 'draining', pendingSyncJobsA: 1, pendingSyncJobsB: 1 })], onCancelDrain }) })
 
     await fireEvent.click(screen.getAllByRole('button', { name: 'Cancel drain' })[0])
-    await fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel drain' }))
+    await fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel drain' }))
 
     await waitFor(() => expect(handleApiError).toHaveBeenCalled())
     expect(screen.queryByText('Force cancel this drain?')).not.toBeInTheDocument()
@@ -276,8 +276,8 @@ describe('ServersList', () => {
     render(ServersList, { props: baseProps({ copysets: [], blockVolumesById, onRemove }) })
 
     await fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
-    await fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }))
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    await fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }))
 
     await waitFor(() => expect(onRemove).toHaveBeenCalledWith('bv-detached'))
     await waitFor(() => expect(showSuccessToast).toHaveBeenCalled())
@@ -289,7 +289,7 @@ describe('ServersList', () => {
     render(ServersList, { props: baseProps({ copysets: [], blockVolumesById, onRemove }) })
 
     await fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
-    await fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }))
+    await fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(handleApiError).toHaveBeenCalled())
   })
 
@@ -305,7 +305,7 @@ describe('ServersList', () => {
     expect(screen.getByText('Instance still reachable')).toBeInTheDocument()
 
     await fireEvent.click(removeButton)
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(onRemove).not.toHaveBeenCalled()
   })
 
@@ -319,7 +319,7 @@ describe('ServersList', () => {
     expect(screen.queryByText('Instance still reachable')).not.toBeInTheDocument()
 
     await fireEvent.click(removeButton)
-    await fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }))
+    await fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(onRemove).toHaveBeenCalledWith('bv-detached'))
   })
 

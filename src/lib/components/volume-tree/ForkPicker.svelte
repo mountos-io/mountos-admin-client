@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Input } from '#lib/components/ui/input/index.js'
+  import { escapeLayer } from '#lib/core/utils/escape.js'
   import GitFork from '@lucide/svelte/icons/git-fork'
   import ChevronDown from '@lucide/svelte/icons/chevron-down'
 
@@ -49,7 +50,7 @@
     const spaceAbove = r.top
     const openUp = spaceBelow < 280 && spaceAbove > spaceBelow
     let top = openUp ? Math.max(margin, r.top - 4) : r.bottom + 4
-    const dialog = trigger.closest('[role=dialog]') as HTMLElement | null
+    const dialog = trigger.closest('[aria-modal]') as HTMLElement | null
     if (dialog) {
       const dr = dialog.getBoundingClientRect()
       top -= dr.top
@@ -91,14 +92,15 @@
   }
   function handlePanelKey(e: KeyboardEvent) {
     if (!open) return
-    if (e.key === 'Escape') { e.preventDefault(); closePanel(); return }
     if (e.key === 'ArrowDown') { e.preventDefault(); moveFocus(1) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); moveFocus(-1) }
     else if (e.key === 'Home') { e.preventDefault(); focused = 0; optionRefs[0]?.scrollIntoView({ block: 'nearest' }) }
     else if (e.key === 'End') { e.preventDefault(); focused = filtered.length - 1; optionRefs[focused]?.scrollIntoView({ block: 'nearest' }) }
     else if (e.key === 'Enter' && e.target === filterInput) { e.preventDefault(); commit() }
   }
-  function handlePointerOutside(e: PointerEvent) {
+  $effect(() => { if (open) return escapeLayer(closePanel) })
+
+  function handleOutside(e: PointerEvent | FocusEvent) {
     if (!open) return
     const path = e.composedPath()
     if (panel && path.includes(panel)) return
@@ -118,11 +120,11 @@
   // we keep the panel INSIDE the dialog content; moving it to body
   // would make bits-ui's outside-click detector dismiss the dialog the
   // moment the operator clicks an option. The trigger search ascends
-  // until it finds a [role=dialog] or falls through to document.body.
+  // until it finds a dialog or falls through to document.body.
   function portal(node: HTMLElement) {
     let target: HTMLElement = document.body
     if (trigger) {
-      const dialog = trigger.closest('[role=dialog]') as HTMLElement | null
+      const dialog = trigger.closest('[aria-modal]') as HTMLElement | null
       if (dialog) target = dialog
     }
     target.appendChild(node)
@@ -134,7 +136,7 @@
   }
 </script>
 
-<svelte:window onpointerdown={handlePointerOutside} onscroll={handleViewportChange} onresize={handleViewportChange} />
+<svelte:window onpointerdown={handleOutside} onfocusin={handleOutside} onscroll={handleViewportChange} onresize={handleViewportChange} />
 
 <div class="relative inline-block">
   <button bind:this={trigger} type="button"

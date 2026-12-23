@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tz, ALL_TZ } from '#lib/core/stores/tz.svelte.js'
   import { Input } from '#lib/components/ui/input/index.js'
+  import { escapeLayer } from '#lib/core/utils/escape.js'
   import Globe from '@lucide/svelte/icons/globe'
 
   // GMT-offset short label per IANA zone. Cached because Intl construction is
@@ -80,7 +81,6 @@
   }
   function handlePanelKey(e: KeyboardEvent) {
     if (!open) return
-    if (e.key === 'Escape') { e.preventDefault(); closePanel(); return }
     if (e.key === 'ArrowDown') { e.preventDefault(); moveFocus(1) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); moveFocus(-1) }
     else if (e.key === 'Home') { e.preventDefault(); focused = 0; optionRefs[0]?.scrollIntoView({ block: 'nearest' }) }
@@ -91,7 +91,9 @@
       if (e.target === filterInput) { e.preventDefault(); applyFilterCommit() }
     }
   }
-  function handlePointerOutside(e: PointerEvent) {
+  $effect(() => { if (open) return escapeLayer(closePanel) })
+
+  function handleOutside(e: PointerEvent | FocusEvent) {
     if (!open) return
     const path = e.composedPath()
     if (panel && path.includes(panel)) return
@@ -100,7 +102,7 @@
   }
 </script>
 
-<svelte:window onpointerdown={handlePointerOutside} />
+<svelte:window onpointerdown={handleOutside} onfocusin={handleOutside} />
 
 <div class="relative inline-block">
   <button bind:this={trigger} type="button"

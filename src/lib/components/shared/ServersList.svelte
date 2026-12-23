@@ -22,6 +22,7 @@
   import { showSuccessToast, showErrorToast, handleApiError } from '#lib/core/utils/toast.js'
   import { isCopysetState } from '#lib/core/api/copyset-ui-types.js'
   import { ApiError } from '#lib/core/api/errors.js'
+  import { fullSentence } from '#lib/core/utils/message.js'
   import type { Copyset, CopysetState, BlockVolume, ServiceNode } from '#lib/core/api/types.js'
   import Plus from '@lucide/svelte/icons/plus'
   import Layers from '@lucide/svelte/icons/layers'
@@ -729,9 +730,9 @@
 <ConfirmDialog bind:open={dialog.open} title={dialog.title} description={dialog.desc} variant={dialog.variant} confirmLabel={dialog.confirmLabel} onConfirm={dialog.action} />
 
 <ConfirmDialog bind:open={forceDrainOpen} title="Force this drain?"
-  description={`${forceDrainReason} Forcing proceeds anyway; the affected volume stays without a write-eligible copyset until this is resolved.`}
+  description={`${fullSentence(forceDrainReason)} Forcing proceeds anyway; the affected volume stays without a write-eligible copyset until this is resolved.`}
   variant="destructive" confirmLabel="Force drain" onConfirm={handleForceDrain} />
 
 <ConfirmDialog bind:open={forceCancelOpen} title="Force cancel this drain?"
-  description={`${forceCancelReason} Forcing readmits the copyset to active anyway, with a member whose service node is not confirmed deactivated.`}
+  description={`${fullSentence(forceCancelReason)} Forcing readmits the copyset to active anyway, with a member whose service node is not confirmed deactivated.`}
   variant="destructive" confirmLabel="Force cancel" onConfirm={handleForceCancelDrain} />

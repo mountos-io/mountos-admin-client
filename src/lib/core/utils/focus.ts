@@ -40,6 +40,13 @@ export const takeFocus: Attachment<HTMLElement> = (node) => {
 
 const REGIONS = 'main[tabindex], [role=tabpanel][tabindex], [role=dialog][tabindex], [role=alertdialog][tabindex]'
 
+/** The regions around an element that can take the focus, the nearest first. */
+export function regionsOf(el: Element): HTMLElement[] {
+  const regions: HTMLElement[] = []
+  for (let r = el.parentElement?.closest<HTMLElement>(REGIONS); r; r = r.parentElement?.closest<HTMLElement>(REGIONS)) regions.push(r)
+  return regions
+}
+
 /**
  * Watches the document. When the control with the focus goes away and nothing else takes the focus,
  * the nearest region that is still there gets it. A route change is not affected.
@@ -51,9 +58,7 @@ export function guardFocus(): () => void {
 
   function remember(e: FocusEvent) {
     const el = e.target as HTMLElement
-    const regions: HTMLElement[] = []
-    for (let r = el.parentElement?.closest<HTMLElement>(REGIONS); r; r = r.parentElement?.closest<HTMLElement>(REGIONS)) regions.push(r)
-    last = { el, regions, path: location.pathname }
+    last = { el, regions: regionsOf(el), path: location.pathname }
   }
 
   function restore() {

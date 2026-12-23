@@ -16,6 +16,7 @@
   import { bytesOf, liveSessionByDisk, nextCursor } from '#lib/core/utils/vmdisk.js'
   import { formatBytes } from '#lib/core/utils/format.js'
   import { handleApiError, showSuccessToast } from '#lib/core/utils/toast.js'
+  import { errorText } from '#lib/core/utils/message.js'
   import VmDiskVersions from './VmDiskVersions.svelte'
   import VmDiskRefs from './VmDiskRefs.svelte'
   import VmDiskSessions from './VmDiskSessions.svelte'
@@ -110,7 +111,7 @@
       await load(api)
     } catch (e: unknown) {
       if (e instanceof ApiError && e.status === 409) {
-        growRefusal = e.message
+        growRefusal = errorText(e, 'The disk cannot grow')
         void refreshSessions()
       } else {
         handleApiError(e, 'Failed to grow disk')
@@ -227,7 +228,7 @@
       disks = []
       sessions = []
       attached = []
-      error = e instanceof Error ? e.message : 'Failed to load VM disks'
+      error = errorText(e, 'Failed to load VM disks')
     } finally {
       if (ctrl === c) loading = false
     }
@@ -260,7 +261,7 @@
       disksNext = nextCursor(d)
     } catch (e: unknown) {
       if (a !== api) return
-      error = e instanceof Error ? e.message : 'Failed to load more disks'
+      error = errorText(e, 'Failed to load more disks')
     } finally {
       loadingMore = false
     }
@@ -276,7 +277,7 @@
       sessionsNext = nextCursor(s)
     } catch (e: unknown) {
       if (a !== api) return
-      error = e instanceof Error ? e.message : 'Failed to load more sessions'
+      error = errorText(e, 'Failed to load more sessions')
     }
   }
 
@@ -387,7 +388,7 @@
         </form>
       </Dialog.Content>
     </Dialog.Root>
-    <Dialog.Root open={deleteTarget !== null} onOpenChange={(o) => { if (!o) deleteTarget = null }}>
+    <Dialog.Root alert open={deleteTarget !== null} onOpenChange={(o) => { if (!o) deleteTarget = null }}>
       <Dialog.Content class="sm:max-w-md">
         <Dialog.Header>
           <Dialog.Title>Delete disk {deleteTarget?.id}</Dialog.Title>

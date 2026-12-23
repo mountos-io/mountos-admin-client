@@ -658,6 +658,7 @@
       tabindex={activeTab === 'overview' ? 0 : -1}
       class="tab-btn shrink-0 whitespace-nowrap px-4 py-2 min-h-[44px] text-sm font-medium rounded transition-colors {activeTab === 'overview' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}"
       onclick={() => activeTab = 'overview'}
+      onfocus={(e) => e.currentTarget.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })}
       onkeydown={handleTabKeydown}
     >Overview</button>
     <button
@@ -668,6 +669,7 @@
       tabindex={activeTab === 'activity' ? 0 : -1}
       class="tab-btn shrink-0 whitespace-nowrap px-4 py-2 min-h-[44px] text-sm font-medium rounded transition-colors {activeTab === 'activity' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}"
       onclick={() => activeTab = 'activity'}
+      onfocus={(e) => e.currentTarget.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })}
       onkeydown={handleTabKeydown}
     >Activity Logs</button>
     {#if canReadAlerts}
@@ -836,10 +838,10 @@
                   <button
                     type="button"
                     aria-pressed={active}
-                    disabled={r.empty}
-                    title={r.empty ? 'No nodes' : undefined}
-                  class="flex items-center gap-2 rounded-sm border px-2.5 py-2 text-left transition-colors min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 {active ? 'border-primary bg-primary/10' : 'border-transparent hover:border-border/60 hover:bg-foreground/[0.03]'}"
-                    onclick={() => detailCluster = r.cluster.id}
+                    aria-disabled={r.empty}
+                    title={r.empty ? `${r.cluster.name}, no nodes` : r.cluster.name}
+                  class="flex items-center gap-2 rounded-sm border px-2.5 py-2 text-left transition-colors min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-disabled:cursor-not-allowed aria-disabled:opacity-50 {active ? 'border-primary bg-primary/10' : 'border-transparent hover:border-border/60 hover:bg-foreground/[0.03]'}"
+                    onclick={() => { if (!r.empty) detailCluster = r.cluster.id }}
                   >
                     <span
                       class="led-dot block h-2 w-2 shrink-0 rounded-full"
@@ -904,7 +906,7 @@
                                 style="background: {statusColor(node.status)}; --led: {statusColor(node.status)};"
                                 aria-hidden="true"
                               ></span>
-                              <span class="min-w-32 flex-1 truncate font-mono text-sm">{node.nodeId}</span>
+                              <span class="min-w-32 flex-1 truncate font-mono text-sm" title={node.nodeId}>{node.nodeId}</span>
                               {#if node.binaryVersion != null}
                               <Badge variant="outline" class="shrink-0 font-mono text-xs">{formatBinaryVersion(node.binaryVersion)}</Badge>
                               {/if}
@@ -978,7 +980,7 @@
                 style="background: {statusColor(node.status)}; --led: {statusColor(node.status)};"
                 aria-hidden="true"
               ></span>
-              <span class="min-w-32 flex-1 truncate font-mono text-sm">{node.nodeId}</span>
+              <span class="min-w-32 flex-1 truncate font-mono text-sm" title={node.nodeId}>{node.nodeId}</span>
               {#if node.binaryVersion != null}
               <Badge variant="outline" class="shrink-0 font-mono text-xs">{formatBinaryVersion(node.binaryVersion)}</Badge>
               {/if}

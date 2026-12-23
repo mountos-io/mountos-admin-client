@@ -20,6 +20,7 @@
   import DetailSkeleton from '#lib/components/shared/DetailSkeleton.svelte';
   import { badAddress } from '#lib/core/api/errors.js';
   import { showErrorToast, showSuccessToast, handleApiError } from '#lib/core/utils/toast.js';
+  import { errorText } from '#lib/core/utils/message.js';
   import { editFocus } from '#lib/core/utils/focus.js';
   import { copyText } from '#lib/core/utils/clipboard.js';
   import { formatBytes } from '#lib/core/utils/format.js';
@@ -105,7 +106,7 @@
       await store.testStorageBucket(storage.id)
       showSuccessToast('Bucket test passed')
     } catch (e: unknown) {
-      showErrorToast(e instanceof Error ? e.message : 'Bucket test failed')
+      showErrorToast(errorText(e, 'Bucket test failed'))
     } finally {
       bucketTesting = false
     }

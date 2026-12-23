@@ -1142,6 +1142,7 @@
               aria-controls="volume-tabpanel-{id}"
               aria-label={label}
               tabindex={activeTab === id ? 0 : -1}
+              onfocus={(e) => e.currentTarget.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })}
               onkeydown={(e: KeyboardEvent) => handleTabKey(e, id as VolumeTabId)}
               onclick={() => setTab(id as VolumeTabId)}>
               <span class="hidden sm:inline">{label}</span>
@@ -2146,7 +2147,7 @@
   </Dialog.Content>
 </Dialog.Root>
 
-<Dialog.Root bind:open={deleteForkOpen}>
+<Dialog.Root alert bind:open={deleteForkOpen}>
   <Dialog.Content class="sm:max-w-md">
     <Dialog.Header>
       <Dialog.Title>Delete Fork</Dialog.Title>
@@ -2188,7 +2189,7 @@
   </Dialog.Content>
 </Dialog.Root>
 
-<Dialog.Root bind:open={restoreForkOpen}>
+<Dialog.Root alert bind:open={restoreForkOpen}>
   <Dialog.Content class="sm:max-w-md">
     <Dialog.Header>
       <Dialog.Title>Restore Fork</Dialog.Title>

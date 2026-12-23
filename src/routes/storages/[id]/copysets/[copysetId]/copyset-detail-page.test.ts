@@ -192,8 +192,8 @@ describe('copyset detail page', () => {
       render(Page)
 
       await fireEvent.click(await screen.findByRole('button', { name: 'Mark member lost' }))
-      expect(screen.getByRole('dialog')).toBeInTheDocument()
-      await fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Mark lost' }))
+      expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+      await fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Mark lost' }))
 
       await waitFor(() => expect(markMemberLost).toHaveBeenCalledWith(1, 'copyset-1', { blockVolumeId: 'bv-a' }))
       await waitFor(() => expect(showSuccessToast).toHaveBeenCalledWith('Member marked lost'))
@@ -208,7 +208,7 @@ describe('copyset detail page', () => {
       render(Page)
 
       await fireEvent.click(await screen.findByRole('button', { name: 'Mark member lost' }))
-      await fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Mark lost' }))
+      await fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Mark lost' }))
 
       const forceDialog = await screen.findByText('Force mark this member lost?')
       expect(forceDialog).toBeInTheDocument()
@@ -224,7 +224,7 @@ describe('copyset detail page', () => {
       render(Page)
 
       await fireEvent.click(await screen.findByRole('button', { name: 'Mark member lost' }))
-      await fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Mark lost' }))
+      await fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Mark lost' }))
 
       await waitFor(() => expect(handleApiError).toHaveBeenCalled())
       expect(screen.queryByText('Force mark this member lost?')).not.toBeInTheDocument()

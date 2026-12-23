@@ -1083,7 +1083,7 @@
                 </div>
                 <div class="flex justify-between gap-3 min-w-0">
                   <dt class="text-muted-foreground shrink-0">ID</dt>
-                  <dd class="font-mono text-sm text-muted-foreground truncate min-w-0">{lic.licenseId}</dd>
+                  <dd class="font-mono text-sm text-muted-foreground text-right wrap-anywhere min-w-0">{lic.licenseId}</dd>
                 </div>
                 <hr class="border-border" aria-hidden="true" />
                 <div class="flex flex-wrap justify-between gap-x-3">
@@ -1145,7 +1145,7 @@
                 {#if lic.distribution}
                   <div class="flex justify-between gap-3 min-w-0">
                     <dt class="text-muted-foreground shrink-0">Distribution</dt>
-                    <dd class="text-right truncate min-w-0">
+                    <dd class="text-right wrap-anywhere min-w-0">
                       {lic.distribution}
                       {#if lic.distributionRef?.length}
                         <span class="text-muted-foreground font-mono text-xs"> ({lic.distributionRef.join(', ')})</span>

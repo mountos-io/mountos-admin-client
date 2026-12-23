@@ -14,6 +14,7 @@
   import { microsToDate, nextCursor } from '#lib/core/utils/vmdisk.js'
   import { formatDate, formatRelative } from '#lib/core/utils/format.js'
   import { handleApiError, showSuccessToast } from '#lib/core/utils/toast.js'
+  import { errorText } from '#lib/core/utils/message.js'
 
   let { api, canWrite }: { api: VmDiskApi; canWrite: boolean } = $props()
 
@@ -44,7 +45,7 @@
       next = nextCursor(p)
     } catch (e: unknown) {
       refs = []
-      error = e instanceof Error ? e.message : 'Failed to load refs'
+      error = errorText(e, 'Failed to load refs')
     } finally {
       loading = false
     }

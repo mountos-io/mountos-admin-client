@@ -719,6 +719,7 @@
         class="tab-btn flex shrink-0 items-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-0 transition-colors
           {activeTab === t.id ? 'font-medium' : 'text-muted-foreground'}"
         onclick={() => (activeTab = t.id)}
+        onfocus={(e) => e.currentTarget.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })}
         onkeydown={(e) => onTabKeydown(e, i)}
       >
         {t.label}
@@ -1377,11 +1378,13 @@
           >
           <span
             class="font-mono text-sm truncate group-hover:text-primary transition-colors"
+            title={httpMatch[2]}
             >{httpMatch[2]}</span
           >
         {:else}
           <span
             class="font-mono text-sm truncate group-hover:text-primary transition-colors"
+            title={group.label}
             >{group.label}</span
           >
         {/if}

@@ -12,6 +12,7 @@
   import { useStorages } from '#lib/core/stores/storages.svelte.js'
   import { api } from '#lib/core/stores/client.svelte.js'
   import { groupNodesByVolume } from '#lib/core/utils/nodes.js'
+  import { errorText, fullSentence } from '#lib/core/utils/message.js'
   import type { Copyset, BlockVolume, ServiceNode } from '#lib/core/api/types.js'
   import RefreshCw from '@lucide/svelte/icons/refresh-cw'
 
@@ -230,7 +231,7 @@
       const guidance = grew
         ? "The list now shows more copysets than before this attempt - check it before retrying, so you don't create duplicates."
         : "The list has been refreshed to the current state - check it before retrying, so you don't create duplicates."
-      const detail = err instanceof Error ? err.message : 'Failed to register copysets'
+      const detail = fullSentence(errorText(err, 'Failed to register copysets'))
       throw new Error(`${detail} ${guidance}`)
     }
   }

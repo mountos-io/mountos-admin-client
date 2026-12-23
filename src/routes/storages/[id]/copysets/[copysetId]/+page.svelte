@@ -14,7 +14,7 @@
   import { api } from '#lib/core/stores/client.svelte.js';
   import { showErrorToast, showSuccessToast, handleApiError } from '#lib/core/utils/toast.js';
   import { ApiError, badAddress } from '#lib/core/api/errors.js';
-  import { errorText, sentence } from '#lib/core/utils/message.js';
+  import { errorText, fullSentence } from '#lib/core/utils/message.js';
   import { groupNodesByVolume } from '#lib/core/utils/nodes.js';
   import { isCopysetState } from '#lib/core/api/copyset-ui-types.js';
   import { formatDuration } from '#lib/core/utils/format.js';
@@ -439,5 +439,5 @@
 <ConfirmDialog bind:open={dialog.open} title={dialog.title} description={dialog.desc} variant={dialog.variant} confirmLabel={dialog.confirmLabel} onConfirm={dialog.action} />
 
 <ConfirmDialog bind:open={forceMarkLostOpen} title="Force mark this member lost?"
-  description={`${sentence(forceMarkLostReason)} Forcing marks it lost anyway, even though its service node is not confirmed deactivated.`}
+  description={`${fullSentence(forceMarkLostReason)} Forcing marks it lost anyway, even though its service node is not confirmed deactivated.`}
   variant="destructive" confirmLabel="Force mark lost" onConfirm={handleForceMarkLost} />

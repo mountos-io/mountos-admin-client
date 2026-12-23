@@ -300,7 +300,7 @@ describe('BlockCopysets', () => {
       listCopysets.mockResolvedValueOnce([copyset({ state: 'draining', pendingSyncJobsA: 9, pendingSyncJobsB: 9 })])
       cancelDrain.mockResolvedValue({ id: 'copyset-1', state: 'active' })
       await fireEvent.click(screen.getAllByRole('button', { name: 'Cancel drain' })[0])
-      await fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel drain' }))
+      await fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel drain' }))
       await vi.advanceTimersByTimeAsync(0)
       expect(screen.getAllByText(/9 pending/).length).toBeGreaterThan(0)
 

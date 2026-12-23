@@ -8,6 +8,7 @@
   import type { VmDiskApi, VmDiskCount, VmDiskSummary } from '#lib/core/api/vmdisk.js'
   import { bytesOf, formatRatio, formatShare, summaryIsEmpty, totalCount, sessionStateVariant, versionStateVariant } from '#lib/core/utils/vmdisk.js'
   import { formatBytes } from '#lib/core/utils/format.js'
+  import { errorText } from '#lib/core/utils/message.js'
 
   // The summary covers the whole volume. reload changes to ask for a fresh read.
   let { api, reload = 0 }: { api: VmDiskApi; reload?: number } = $props()
@@ -29,7 +30,7 @@
     } catch (e: unknown) {
       if ((e as Error).name === 'AbortError' || ctrl !== c) return
       summary = null
-      error = e instanceof Error ? e.message : 'Failed to load the summary'
+      error = errorText(e, 'Failed to load the summary')
     } finally {
       if (ctrl === c) loading = false
     }

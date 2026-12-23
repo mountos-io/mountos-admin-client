@@ -5,6 +5,7 @@
   import type { ForkEntryDetail } from '#lib/core/api/types.js'
   import { Dialog as DialogPrimitive } from 'bits-ui'
   import * as Dialog from '#lib/components/ui/dialog/index.js'
+  import { dialogFocus } from '#lib/components/ui/dialog/dialog-focus.js'
   import { Button } from '#lib/components/ui/button/index.js'
   import { Badge } from '#lib/components/ui/badge/index.js'
   import { formatBytes, formatRelative, formatTzShort } from '#lib/core/utils/format.js'
@@ -83,6 +84,8 @@
     open = next
     if (!next) onclose()
   }
+
+  const focus = dialogFocus()
 </script>
 
 <Dialog.Root bind:open onOpenChange={handleOpenChange}>
@@ -90,7 +93,7 @@
     <DialogPrimitive.Overlay
       class="fixed inset-0 z-50 bg-background/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 motion-reduce:animate-none" />
 
-    <DialogPrimitive.Content
+    <DialogPrimitive.Content onOpenAutoFocus={focus.opened} onCloseAutoFocus={focus.closed}
       class="fixed right-0 top-0 z-50 h-full w-full sm:w-[420px] bg-background border-l border-border flex flex-col data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right motion-reduce:animate-none"
       aria-label="Entry detail">
 

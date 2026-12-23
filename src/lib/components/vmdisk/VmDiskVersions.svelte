@@ -12,6 +12,7 @@
   import { buildVersionRows, bytesOf, cloneSummary, indentRem, microsToDate, nextCursor, versionStateVariant } from '#lib/core/utils/vmdisk.js'
   import { formatBytes, formatDate, formatRelative } from '#lib/core/utils/format.js'
   import { handleApiError, showErrorToast, showSuccessToast } from '#lib/core/utils/toast.js'
+  import { errorText } from '#lib/core/utils/message.js'
 
   let { api, diskId, canWrite, onCloned }: {
     api: VmDiskApi
@@ -44,7 +45,7 @@
       next = nextCursor(p)
     } catch (e: unknown) {
       versions = []
-      error = e instanceof Error ? e.message : 'Failed to load versions'
+      error = errorText(e, 'Failed to load versions')
     } finally {
       loading = false
     }

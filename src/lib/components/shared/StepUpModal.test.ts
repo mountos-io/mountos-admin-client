@@ -83,7 +83,7 @@ it('opens above a dialog that mounted after it', async () => {
   serve()
   render(StepUpModal)
   render(ConfirmDialog, { open: true, title: 'Below', description: 'Below', onConfirm: vi.fn() })
-  const below = screen.getByRole('dialog', { name: 'Below' })
+  const below = screen.getByRole('alertdialog', { name: 'Below' })
   const added = useWebAuthn().registerCredential().catch(() => 'cancelled')
   const top = await waitFor(() => screen.getByRole('dialog', { name: 'Security Verification' }))
   expect(below.compareDocumentPosition(top.previousElementSibling!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

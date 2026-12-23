@@ -2,6 +2,8 @@
 // WCAG 2.2, 1.4.13: the pointer can move onto the tip, Escape closes it, and it
 // closes on scroll or resize because its position is fixed to the viewport.
 
+import { escapeLayer } from '#lib/core/utils/escape.js'
+
 const PAD = 12
 const GAP = 8
 // Time for the pointer to cross the gap between the trigger and the tip.
@@ -33,17 +35,11 @@ export function createTip(width: () => number, minSpaceAbove: number) {
 
   $effect(() => {
     if (!show) return
-    // Capture: Escape closes the tip only, not the dialog that contains the trigger.
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      e.stopPropagation()
-      close()
-    }
-    window.addEventListener('keydown', onKey, true)
+    const removeLayer = escapeLayer(close)
     window.addEventListener('scroll', close, true)
     window.addEventListener('resize', close)
     return () => {
-      window.removeEventListener('keydown', onKey, true)
+      removeLayer()
       window.removeEventListener('scroll', close, true)
       window.removeEventListener('resize', close)
     }

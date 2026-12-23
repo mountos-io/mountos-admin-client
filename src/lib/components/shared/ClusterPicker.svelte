@@ -94,9 +94,9 @@
         aria-label={pillAria(c)}
         aria-disabled={unselectable}
         title={unselectable ? (c.isActive ? 'Cluster is not ready; no nodes heartbeat here yet' : 'Cluster is deactivated') : undefined}
-        disabled={unselectable}
-        class="min-h-[44px] sm:min-h-6 rounded-sm border px-3 py-1 text-xs font-medium transition-colors inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 {value === c.id ? 'border-primary bg-primary/15 text-foreground' : unselectable ? 'border-border/40 text-muted-foreground' : 'border-border/60 text-muted-foreground hover:text-foreground hover:border-border'}"
-        onclick={() => select(c.id)}
+        class="min-h-[44px] sm:min-h-6 rounded-sm border px-3 py-1 text-xs font-medium transition-colors inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-disabled:cursor-not-allowed aria-disabled:opacity-50 {value === c.id ? 'border-primary bg-primary/15 text-foreground' : unselectable ? 'border-border/40 text-muted-foreground' : 'border-border/60 text-muted-foreground hover:text-foreground hover:border-border'}"
+        onfocus={(e) => e.currentTarget.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })}
+        onclick={() => { if (!unselectable) select(c.id) }}
       >
         <span class="truncate max-w-[10rem]">{c.name}</span>
         {#if c.defaultCluster}<span aria-hidden="true" class="rounded-sm bg-muted px-1 text-xs uppercase tracking-wider">default</span>{/if}
@@ -112,6 +112,7 @@
         aria-label="Show {partitioned.overflow.length} more clusters"
         aria-haspopup="dialog"
         aria-expanded={overflowOpen}
+        onfocus={(e) => e.currentTarget.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })}
         onclick={() => overflowOpen = true}
       >
         <span>+{partitioned.overflow.length} more</span>
@@ -145,9 +146,8 @@
                 aria-label={pillAria(c)}
                 aria-disabled={unselectable}
                 title={unselectable ? (c.isActive ? 'Cluster is not ready; no nodes heartbeat here yet' : 'Cluster is deactivated') : undefined}
-                disabled={unselectable}
-                class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 min-h-[44px] sm:min-h-6 text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 {value === c.id ? 'bg-accent/50' : ''}"
-                onclick={() => select(c.id)}
+                class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 min-h-[44px] sm:min-h-6 text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none aria-disabled:cursor-not-allowed aria-disabled:opacity-50 {value === c.id ? 'bg-accent/50' : ''}"
+                onclick={() => { if (!unselectable) select(c.id) }}
               >
                 <Check class="h-3.5 w-3.5 shrink-0 {value === c.id ? 'opacity-100' : 'opacity-0'}" aria-hidden="true" />
                 <span class="flex-1 truncate text-left">{c.name}</span>

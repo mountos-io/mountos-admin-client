@@ -178,7 +178,7 @@
                   {:else}
                     <FileIcon class="h-3.5 w-3.5 text-muted-foreground shrink-0" aria-hidden="true" />
                   {/if}
-                  <span class="font-mono text-xs truncate flex-1">
+                  <span class="font-mono text-xs truncate flex-1" title={m.path}>
                     {#each highlight(m.path, draft) as part, p (p)}
                       {#if part.match}<mark class="bg-warning/30 text-foreground rounded-sm">{part.value}</mark>
                       {:else}{part.value}{/if}

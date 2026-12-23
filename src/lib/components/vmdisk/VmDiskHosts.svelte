@@ -16,6 +16,7 @@
   import { copyText } from '#lib/core/utils/clipboard.js'
   import { formatDate, formatRelative } from '#lib/core/utils/format.js'
   import { handleApiError, showErrorToast, showSuccessToast } from '#lib/core/utils/toast.js'
+  import { errorText } from '#lib/core/utils/message.js'
 
   // canOperate: the caller may enrol and revoke (system admin, active volume).
   // Other roles see the list only.
@@ -53,7 +54,7 @@
       hosts = r.hosts ?? []
     } catch (e: unknown) {
       hosts = []
-      error = e instanceof Error ? e.message : 'Failed to load hosts'
+      error = errorText(e, 'Failed to load hosts')
     } finally {
       loading = false
     }

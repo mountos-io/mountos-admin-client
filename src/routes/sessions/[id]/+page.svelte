@@ -729,8 +729,8 @@
             </div>
             {#if up.destPath}<div class="min-w-0"><p class="detail-label">Destination</p><p class="text-sm font-mono truncate" title={up.destPath}>{up.destPath}</p></div>{/if}
             {#if up.sourceEndpoint}<div class="min-w-0"><p class="detail-label">Source Endpoint</p><p class="text-sm font-mono truncate" title={up.sourceEndpoint}>{up.sourceEndpoint}</p></div>{/if}
-            {#if up.sourceRegion}<div class="min-w-0"><p class="detail-label">Source Region</p><p class="text-sm font-mono truncate">{up.sourceRegion}</p></div>{/if}
-            {#if up.sourceAccount}<div class="min-w-0"><p class="detail-label">Source Account</p><p class="text-sm font-mono truncate">{up.sourceAccount}</p></div>{/if}
+            {#if up.sourceRegion}<div class="min-w-0"><p class="detail-label">Source Region</p><p class="text-sm font-mono truncate" title={up.sourceRegion}>{up.sourceRegion}</p></div>{/if}
+            {#if up.sourceAccount}<div class="min-w-0"><p class="detail-label">Source Account</p><p class="text-sm font-mono truncate" title={up.sourceAccount}>{up.sourceAccount}</p></div>{/if}
             {#if up.logPath}<div class="min-w-0"><p class="detail-label">Log</p><p class="text-sm font-mono truncate" title={up.logPath}>{up.logPath}</p></div>{/if}
             {#if up.totalFiles}
               <div class="min-w-0">
