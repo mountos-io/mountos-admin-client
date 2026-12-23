@@ -63,6 +63,8 @@
   // must not leave the box silently showing a value that was never applied.
   let sidFilterInput = $state('')
   let sidFilterInvalid = $state(false)
+  // The list has one page. The tab shows the total of this node, or that it is not known.
+  const nodeAlertCount = $derived(alertStore.error ? null : alertStore.totalAlerts)
   const auth = useAuth()
   const canReadAlerts = $derived(auth.can('alerts', 'read'))
   const canReadAuditLogs = $derived(auth.can('auditLogs', 'read'))
@@ -174,9 +176,13 @@
   // Hub regions don't carry clusters; this is a no-op for them.
   $effect(() => {
     if (regionId && node && node.serviceType !== 'hub') {
-      clusterStore.fetchClusters(regionId).catch(() => { /* non-fatal; falls back to numeric id */ })
+      loadClusterNames()
     }
   })
+
+  function loadClusterNames() {
+    clusterStore.fetchClusters(regionId).catch(() => { /* the store has the error */ })
+  }
 
   const nodeProcessId = $derived(node?.metadata?.['processId'] ?? null)
   const nodeBinaryVersion = $derived(node?.binaryVersion != null ? formatBinaryVersion(node.binaryVersion) : null)
@@ -317,6 +323,10 @@
     </div>
   {:else if nodePending || nodeStore.statsLoading}
     <Skeleton class="h-6 w-64 max-sm:h-12" />
+  {/if}
+
+  {#if clusterLabel && clusterStore.errorFor(regionId)}
+    <LoadError compact message="The cluster name did not load, so this page shows the cluster number. {clusterStore.errorFor(regionId)}" onRetry={loadClusterNames} />
   {/if}
 
   {#if nodePending}
@@ -523,7 +533,7 @@
     </Card>
   {:else if nodeStore.statsRaw}
     <ServiceMetricsView raw={nodeStore.statsRaw}
-      alertsCount={canReadAlerts ? (alertStore.activeCount || alertStore.alerts.length) : 0}
+      alertsCount={canReadAlerts ? nodeAlertCount : 0}
       systemTab={systemTabSnippet}
       instanceTab={instanceInfo ? instanceTabSnippet : undefined}
       alertsTab={canReadAlerts ? alertsTabSnippet : undefined}
@@ -544,14 +554,7 @@
 
     {#snippet alertsTabSnippet()}
       <Card>
-        <CardHeader>
-          <div class="flex items-center justify-between">
-            <CardTitle class="text-base">Alerts</CardTitle>
-            {#if alertStore.activeCount > 0}
-              <Badge variant="destructive">{alertStore.activeCount} active</Badge>
-            {/if}
-          </div>
-        </CardHeader>
+        <CardHeader><CardTitle class="text-base">Alerts</CardTitle></CardHeader>
         <CardContent class="pt-0">
           {#if alertStore.loading && alertStore.alerts.length === 0}
             <TableSkeleton
@@ -609,7 +612,7 @@
             {#if alertStore.totalAlerts > alertStore.alerts.length}
               <div class="flex flex-wrap justify-end pt-3">
                 <Button variant="ghost" size="sm" onclick={() => goto(`/regions/${regionId}?tab=alerts`)}>
-                  View all {alertStore.totalAlerts} region alerts
+                  View region alerts
                 </Button>
               </div>
             {/if}

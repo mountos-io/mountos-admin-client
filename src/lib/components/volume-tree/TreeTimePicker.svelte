@@ -14,12 +14,15 @@
   let {
     volume,
     forks,
+    forksLoaded = true,
     forkName,
     asOf,
     onchange,
   }: {
     volume: Volume | null
     forks: Fork[]
+    /** False while the forks are not known. The lower limit is then not known, and the server checks the time. */
+    forksLoaded?: boolean
     forkName: string
     asOf: number | null
     onchange: (asOf: number | null) => void
@@ -49,7 +52,7 @@
     return () => clearTimeout(timeout)
   })
 
-  const minBound = $derived(forkAsOfMin(volume, forks, forkName, tz.value))
+  const minBound = $derived(forksLoaded ? forkAsOfMin(volume, forks, forkName, tz.value) : undefined)
   const maxBound = $derived.by(() => {
     // `void nowTick` is a deliberate dependency marker; Svelte 5 tracks
     // every $state read inside $derived.by, including those discarded by
@@ -60,7 +63,7 @@
 
   // Floor/ceiling of valid range (ms), for clamping preset selections so we
   // never fall outside the retention window or inside the snapshot floor.
-  const minMs = $derived(volume ? Math.max(gcFloorMs(volume, forks), forkAnchorFloorMs(forks, forkName)) : 0)
+  const minMs = $derived(volume && forksLoaded ? Math.max(gcFloorMs(volume, forks), forkAnchorFloorMs(forks, forkName)) : 0)
   const maxMs = $derived(asOfCeilingMs(nowTick))
 
   $effect(() => {

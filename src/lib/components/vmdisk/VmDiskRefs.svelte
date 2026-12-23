@@ -105,8 +105,8 @@
 </script>
 
 <Card>
-  <CardHeader class="flex flex-row items-center justify-between gap-2">
-    <CardTitle>Refs ({refs.length}{next ? '+' : ''})</CardTitle>
+  <CardHeader row>
+    <CardTitle>Refs{loading || error ? '' : ` (${refs.length}${next ? '+' : ''})`}</CardTitle>
     {#if canWrite}
       <Button size="sm" variant="outline" onclick={() => { name = ''; versionId = ''; fixed = false; createOpen = true }}>Create ref</Button>
     {/if}

@@ -67,7 +67,8 @@
     systemTab?: Snippet<[number]>;
     instanceTab?: Snippet;
     alertsTab?: Snippet;
-    alertsCount?: number;
+    /** Null when the count is not known. */
+    alertsCount?: number | null;
     activityTab?: Snippet;
     workerEventsTab?: Snippet;
   } = $props();
@@ -721,7 +722,9 @@
         onkeydown={(e) => onTabKeydown(e, i)}
       >
         {t.label}
-        {#if c > 0}
+        {#if c === null}
+          <span aria-hidden="true">[?]</span><span class="sr-only">count unknown</span>
+        {:else if c > 0}
           <span class="tabular-nums">[{c}]</span>
         {/if}
       </button>

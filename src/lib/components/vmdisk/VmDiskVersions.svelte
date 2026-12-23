@@ -85,7 +85,7 @@
 </script>
 
 <Card>
-  <CardHeader><CardTitle>Versions of disk {diskId} ({versions.length}{next ? '+' : ''})</CardTitle></CardHeader>
+  <CardHeader><CardTitle>Versions of disk {diskId}{loading || error ? '' : ` (${versions.length}${next ? '+' : ''})`}</CardTitle></CardHeader>
   <CardContent class="space-y-3">
     {#if loading}
       <TableSkeleton caption="Loading versions" rows={3} cells={[{ width: 'w-24' }, { width: 'w-16' }, { width: 'w-16' }, { width: 'w-16' }, { width: 'w-10' }, { width: 'w-24' }]}>

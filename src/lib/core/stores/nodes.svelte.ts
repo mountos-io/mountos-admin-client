@@ -47,12 +47,18 @@ const nodesByType = $derived.by(() => {
   return map
 })
 
+// The region and the filters of the nodes that the store has.
+let nodesScope = ''
+
 async function fetchNodes(regionId: number, opts: { metadataClusterId?: number } = {}) {
   fetchCtrl?.abort()
   const ctrl = fetchCtrl = new AbortController()
+  // The nodes of one region never show as the nodes of another.
+  if (selectedRegionId !== regionId) nodes = []
   selectedRegionId = regionId
   // Sync state so refetch() and getters reflect the active filter.
   if (opts.metadataClusterId !== undefined) metadataClusterFilter = opts.metadataClusterId
+  const scope = [regionId, serviceType, statusFilter, inactiveHoursFilter, metadataClusterFilter].join('/')
   loading = true
   error = ''
   try {
@@ -64,9 +70,14 @@ async function fetchNodes(regionId: number, opts: { metadataClusterId?: number }
       metadataClusterFilter,
       ctrl.signal,
     )
+    nodesScope = scope
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
-    if (fetchCtrl === ctrl) error = errorText(e, 'Failed to load nodes')
+    if (fetchCtrl === ctrl) {
+      error = errorText(e, 'Failed to load nodes')
+      // The nodes of one filter never show as the nodes of another.
+      if (nodesScope !== scope) nodes = []
+    }
     throw e
   } finally {
     if (fetchCtrl === ctrl) loading = false
@@ -76,6 +87,7 @@ async function fetchNodes(regionId: number, opts: { metadataClusterId?: number }
 async function fetchAllNodes(accountId: number) {
   fetchCtrl?.abort()
   const ctrl = fetchCtrl = new AbortController()
+  if (selectedRegionId !== null || allNodesAccountId !== accountId) nodes = []
   selectedRegionId = null
   allNodesAccountId = accountId
   loading = true

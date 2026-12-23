@@ -33,6 +33,9 @@ let recentCount = $state(0)
 let infoCount = $state(0)
 let warningCount = $state(0)
 let criticalCount = $state(0)
+// The counts are facts only after an answer, and only while the last request did not fail.
+let countLoaded = $state(false)
+let countError = $state('')
 
 let alerts = $state<ServiceAlert[]>([])
 let loading = $state(false)
@@ -73,8 +76,11 @@ async function fetchCount(signal?: AbortSignal) {
     }
     if (recentCount !== res.recent) recentCount = res.recent
     lastKnownRecentCount = res.recent
+    countLoaded = true
+    countError = ''
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
+    countError = errorText(e, 'Failed to load the alert count')
   }
 }
 
@@ -85,6 +91,8 @@ function startPolling() {
   pollCtrl = new AbortController()
   poll = createActivePoll(() => fetchCount(pollCtrl!.signal), POLL_INTERVAL)
   poll.start()
+  // The poll waits for focus. A page that opens without focus still gets its first count.
+  if (!document.hasFocus() || document.hidden) void fetchCount(pollCtrl.signal)
 }
 
 function stopPolling() {
@@ -152,6 +160,8 @@ function reset() {
   infoCount = 0
   warningCount = 0
   criticalCount = 0
+  countLoaded = false
+  countError = ''
   loading = false
   error = null
   totalAlerts = 0
@@ -172,6 +182,8 @@ export function useAlerts() {
     get infoCount() { return infoCount },
     get warningCount() { return warningCount },
     get criticalCount() { return criticalCount },
+    get countLoaded() { return countLoaded },
+    get countError() { return countError },
     get alerts() { return alerts },
     get loading() { return loading },
     get error() { return error },

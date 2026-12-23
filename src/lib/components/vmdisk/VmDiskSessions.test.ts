@@ -9,11 +9,18 @@ const session = (over: Partial<VmDiskSession> = {}): VmDiskSession => ({
 })
 
 const props = (over: Record<string, unknown> = {}) => ({
-  api: {} as VmDiskApi, sessions: [session()], loading: false, hasMore: false, canOperate: true,
+  api: {} as VmDiskApi, sessions: [session()], loading: false, loaded: true, hasMore: false, canOperate: true,
   onMore: vi.fn(), onChanged: vi.fn(), ...over,
 })
 
 describe('VmDiskSessions', () => {
+  it('does not say that there are no sessions when the list did not load', () => {
+    render(VmDiskSessions, props({ sessions: [], loaded: false }))
+    expect(screen.getByText('The sessions did not load.')).toBeInTheDocument()
+    expect(screen.getByText('Sessions')).toBeInTheDocument()
+    expect(screen.queryByText(/no sessions/i)).toBeNull()
+  })
+
   it('shows state, host and epoch', () => {
     render(VmDiskSessions, props())
     expect(screen.getByText('host-a')).toBeInTheDocument()

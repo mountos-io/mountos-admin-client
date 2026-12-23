@@ -98,8 +98,8 @@
 </script>
 
 <Card>
-  <CardHeader class="flex flex-row items-center justify-between gap-2">
-    <CardTitle>Hosts ({hosts.length})</CardTitle>
+  <CardHeader row>
+    <CardTitle>Hosts{loading || error ? '' : ` (${hosts.length})`}</CardTitle>
     {#if canOperate}
       <Button size="sm" variant="outline" onclick={() => { name = ''; enrolOpen = true }}>Enrol host</Button>
     {/if}

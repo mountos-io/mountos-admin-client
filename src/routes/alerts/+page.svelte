@@ -61,10 +61,14 @@
 <div class="space-y-4">
   <div class="flex items-center gap-3">
     <h1 class="min-w-0 text-2xl font-bold tracking-tight wrap-anywhere">Alerts</h1>
-    {#if store.activeCount > 0}
+    {#if store.activeCount > 0 && !store.countError}
       <Badge variant="destructive" aria-live="polite">{store.activeCount} active</Badge>
     {/if}
   </div>
+
+  {#if store.countError}
+    <LoadError compact message="The count of active alerts did not load. {store.countError}" onRetry={() => store.fetchCount()} />
+  {/if}
 
   <FilterPanel>
     <FilterSelect

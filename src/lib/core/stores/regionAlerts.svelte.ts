@@ -26,6 +26,9 @@ export function useRegionAlerts(
   let infoCount = $state(0)
   let warningCount = $state(0)
   let criticalCount = $state(0)
+  // The counts are facts only after an answer, and only while the last request did not fail.
+  let countLoaded = $state(false)
+  let countError = $state('')
 
   let alerts = $state<RegionAlert[]>([])
   let loading = $state(false)
@@ -53,8 +56,11 @@ export function useRegionAlerts(
       if (infoCount !== res.infoCount) infoCount = res.infoCount
       if (warningCount !== res.warningCount) warningCount = res.warningCount
       if (criticalCount !== res.criticalCount) criticalCount = res.criticalCount
+      countLoaded = true
+      countError = ''
     } catch (e) {
       if ((e as Error).name === 'AbortError') return
+      countError = errorText(e, 'Failed to load the alert count')
     }
   }
 
@@ -132,6 +138,8 @@ export function useRegionAlerts(
     infoCount = 0
     warningCount = 0
     criticalCount = 0
+    countLoaded = false
+    countError = ''
     loading = false
     error = null
     totalAlerts = 0
@@ -149,6 +157,8 @@ export function useRegionAlerts(
     get infoCount() { return infoCount },
     get warningCount() { return warningCount },
     get criticalCount() { return criticalCount },
+    get countLoaded() { return countLoaded },
+    get countError() { return countError },
     get alerts() { return alerts },
     get loading() { return loading },
     get error() { return error },

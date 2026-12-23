@@ -328,14 +328,18 @@
     });
   });
 
+  // Null while the nodes are not known, so the counts never show 0 for nodes that did not load.
   const topoStats = $derived.by(() => {
     const n = nodeStore.nodes
+    if (n.length === 0 && (nodeStore.loading || nodeStore.error)) return null
     return {
       total: n.length,
       healthy: n.filter((x) => x.status === 'healthy').length,
       types: nodeStore.nodesByType.size
     };
   });
+
+  const unknownStat = $derived(nodeStore.error ? 'Unknown' : '·')
 
   function statusColor(s: string) { return STATUS_COLORS[s] ?? 'var(--muted-foreground)' }
 
@@ -438,6 +442,8 @@
   // so without this gate the first fetch goes out unfiltered and is then
   // discarded once clusters arrive. Hub regions skip clusters entirely.
   const clustersReady = $derived(isHubRegion || !clusterStore.isLoading(regionId))
+  // The request for the logs starts after the clusters and the nodes. The logs are not known to be empty before that.
+  const auditLoading = $derived(regionAudit.loading || !clustersReady || (nodeStore.loading && nodeStore.nodes.length === 0))
 
   $effect(() => {
     const cluster = selectedCluster
@@ -676,7 +682,9 @@
         onkeydown={handleTabKeydown}
       >
         Alerts
-        {#if alertStore.activeCount > 0}
+        {#if alertStore.countError}
+          <Badge variant="warning" class="h-6 min-w-6 px-1 text-xs leading-none" title="The count did not load"><span aria-hidden="true">?</span><span class="sr-only"> count unknown</span></Badge>
+        {:else if alertStore.activeCount > 0}
           <Badge variant="destructive-solid" class="h-6 min-w-6 px-1 text-xs leading-none">{alertStore.activeCount}<span class="sr-only"> active</span></Badge>
         {/if}
       </button>
@@ -692,17 +700,17 @@
       <div class="relative flex flex-wrap items-end gap-x-6 gap-y-3">
           <div class="flex flex-wrap items-baseline gap-x-6 gap-y-2">
             <div class="flex items-baseline gap-1.5">
-            <span class="text-2xl font-bold tabular-nums leading-none tracking-tight">{topoStats.total}</span>
+            <span class="text-2xl font-bold tabular-nums leading-none tracking-tight">{topoStats ? topoStats.total : unknownStat}</span>
             <span class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">nodes</span>
             </div>
             <div class="h-7 w-px bg-border/40"></div>
             <div class="flex items-baseline gap-1.5">
-            <span class="text-2xl font-bold tabular-nums leading-none tracking-tight" style="color: {STATUS_COLORS.healthy};">{topoStats.healthy}</span>
+            <span class="text-2xl font-bold tabular-nums leading-none tracking-tight" style={topoStats ? `color: ${STATUS_COLORS.healthy}` : undefined}>{topoStats ? topoStats.healthy : unknownStat}</span>
             <span class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">healthy</span>
             </div>
             <div class="h-7 w-px bg-border/40"></div>
             <div class="flex items-baseline gap-1.5">
-            <span class="text-2xl font-bold tabular-nums leading-none tracking-tight">{topoStats.types}</span>
+            <span class="text-2xl font-bold tabular-nums leading-none tracking-tight">{topoStats ? topoStats.types : unknownStat}</span>
             <span class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">types</span>
             </div>
           </div>
@@ -815,8 +823,8 @@
                       aria-hidden="true"
                     ></span>
                   <span class="min-w-0 flex-1 truncate font-mono text-xs font-medium">{s.label}</span>
-                  <span class="shrink-0 text-xs uppercase tracking-wider text-muted-foreground" aria-label="{s.clusterCount} clusters">{s.clusterCount}c</span>
-                  <span class="shrink-0 font-mono text-xs tabular-nums text-muted-foreground" aria-label="{s.healthyCount} healthy of {s.nodeCount} nodes">{s.healthyCount}/{s.nodeCount}</span>
+                  <span class="shrink-0 text-xs uppercase tracking-wider text-muted-foreground"><span aria-hidden="true">{s.clusterCount}c</span><span class="sr-only">{s.clusterCount} clusters</span></span>
+                  <span class="shrink-0 font-mono text-xs tabular-nums text-muted-foreground"><span aria-hidden="true">{s.healthyCount}/{s.nodeCount}</span><span class="sr-only">{s.healthyCount} healthy of {s.nodeCount} nodes</span></span>
                   </button>
                 {/each}
               </div>
@@ -842,7 +850,7 @@
                   <span class="min-w-0 flex-1 truncate text-sm font-medium">{r.cluster.name}</span>
                   {#if r.cluster.defaultCluster}<span aria-hidden="true" class="rounded-sm bg-muted px-1 text-xs uppercase tracking-wider">def</span>{/if}
                   {#if !r.cluster.isReady}<span aria-hidden="true" class="rounded-sm bg-warning/15 px-1 text-xs uppercase tracking-wider text-warning">prep</span>{/if}
-                  <span class="shrink-0 font-mono text-xs tabular-nums text-muted-foreground" aria-label="{r.healthyCount} healthy of {r.nodeCount} nodes">{r.healthyCount}/{r.nodeCount}</span>
+                  <span class="shrink-0 font-mono text-xs tabular-nums text-muted-foreground"><span aria-hidden="true">{r.healthyCount}/{r.nodeCount}</span><span class="sr-only">{r.healthyCount} healthy of {r.nodeCount} nodes</span></span>
                   </button>
                 {/each}
               </div>
@@ -1136,7 +1144,7 @@
               </CardHeader>
               <CardContent aria-live="polite">
                 <div class="audit-content-scroll">
-                  {#if regionAudit.loading && regionAudit.logs.length === 0}
+                  {#if auditLoading && regionAudit.logs.length === 0}
                     <ListSkeleton rows={5} class="py-2" />
                   {:else if regionAudit.error && regionAudit.logs.length === 0}
                     <LoadError message={regionAudit.error} onRetry={() => regionAudit.fetchLogs(regionId, { limit: 200, reset: true, metadataClusterId: selectedCluster ?? undefined })} />
@@ -1155,7 +1163,7 @@
                   {:else}
                     <ActivityFeed
                       logs={regionAudit.logs}
-                      loading={regionAudit.loading}
+                      loading={auditLoading}
                       error={regionAudit.error}
                       hasMore={regionAudit.hasMore}
                       clusterNameById={clusterNameById}
@@ -1191,7 +1199,7 @@
         {:else}
           <ActivityFeed
             logs={regionAudit.logs}
-            loading={regionAudit.loading}
+            loading={auditLoading}
             error={regionAudit.error}
             hasMore={regionAudit.hasMore}
             clusterNameById={clusterNameById}
@@ -1205,7 +1213,9 @@
     <div role="tabpanel" tabindex="-1" id="panel-alerts" aria-labelledby="tab-alerts">
       <!-- Alerts tab -->
       <div class="space-y-4">
-        {#if alertStore.activeCount > 0}
+        {#if alertStore.countError}
+          <LoadError compact message="The count of active alerts did not load. {alertStore.countError}" onRetry={() => alertStore.fetchCount()} />
+        {:else if alertStore.activeCount > 0}
           <Badge variant="destructive" aria-live="polite">{alertStore.activeCount} active</Badge>
         {/if}
 

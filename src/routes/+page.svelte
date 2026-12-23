@@ -150,8 +150,8 @@
         { label: 'Regions', value: stats.regionCount, href: auth.isUserRole ? undefined : '/regions', icon: GlobeIcon },
         { label: 'Storages', value: stats.storageCount, href: auth.isUserRole ? undefined : '/storages', icon: HardDriveIcon },
         { label: 'Usage', value: formatBytes(stats.totalVolumeUsed), href: '/volumes', icon: DatabaseIcon },
-        ...(canReadNodes ? [{ label: 'Nodes', value: nodeStore.error ? 'Unknown' : nodeStore.nodes.length, href: '/nodes', icon: ServerIcon }] : []),
-        ...(canReadSessions ? [{ label: 'Sessions', value: sessionStore.summary.activeCount || stats.activeSessionCount, href: '/sessions', icon: MonitorDotIcon }] : []),
+        ...(canReadNodes ? [{ label: 'Nodes', value: nodeStore.error ? 'Unknown' : nodeStore.loading && nodeStore.nodes.length === 0 ? '·' : nodeStore.nodes.length, href: '/nodes', icon: ServerIcon }] : []),
+        ...(canReadSessions ? [{ label: 'Sessions', value: sessionStore.summaryLoaded ? sessionStore.summary.activeCount : sessionStore.summaryError ? 'Unknown' : '·', href: '/sessions', icon: MonitorDotIcon }] : []),
       ]}
       <div class="corner-brackets relative border border-border/30 rounded-sm">
         <div class="tech-grid absolute inset-0 pointer-events-none"></div>
@@ -224,17 +224,19 @@
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         {#if features.alerts && !auth.isUserRole}
           <Card cornerPlus>
-            <CardHeader>
-              <div class="flex items-center justify-between">
-                <CardTitle class="flex items-center gap-2">
-                  <ShieldAlertIcon class="h-4 w-4 {alertStore.activeCount > 0 ? 'text-destructive' : 'text-muted-foreground'}" />
-                  Active Alerts
-                </CardTitle>
-                <a href="/alerts" class="tap-link text-sm text-primary hover:underline">View All &rarr;</a>
-              </div>
+            <CardHeader row>
+              <CardTitle class="flex items-center gap-2">
+                <ShieldAlertIcon class="h-4 w-4 {alertStore.activeCount > 0 && !alertStore.countError ? 'text-destructive' : 'text-muted-foreground'}" />
+                Active Alerts
+              </CardTitle>
+              <a href="/alerts" class="tap-link text-sm text-primary hover:underline">View All &rarr;</a>
             </CardHeader>
             <CardContent>
-              {#if alertStore.activeCount > 0}
+              {#if alertStore.countError}
+                <LoadError compact message="The alert counts did not load. {alertStore.countError}" onRetry={() => alertStore.fetchCount()} />
+              {:else if !alertStore.countLoaded}
+                <div role="status" aria-label="Loading alert counts"><Skeleton class="h-6 w-40" /></div>
+              {:else if alertStore.activeCount > 0}
                 {@const severityItems = [
                   { count: alertStore.criticalCount, label: 'Critical', dotClass: 'dot-destructive' },
                   { count: alertStore.warningCount, label: 'Warning', dotClass: 'dot-warning' },
@@ -258,11 +260,9 @@
 
         {#if canReadSessions}
           <Card cornerPlus>
-            <CardHeader>
-              <div class="flex items-center justify-between">
-                <CardTitle>Sessions Summary</CardTitle>
-                <a href="/sessions" class="tap-link text-sm text-primary hover:underline">View All &rarr;</a>
-              </div>
+            <CardHeader row>
+              <CardTitle>Sessions Summary</CardTitle>
+              <a href="/sessions" class="tap-link text-sm text-primary hover:underline">View All &rarr;</a>
             </CardHeader>
             <CardContent>
               <SessionSummaryStrip summary={sessionStore.summary} loaded={sessionStore.summaryLoaded} error={sessionStore.summaryError} onRetry={() => sessionStore.refetch()} />

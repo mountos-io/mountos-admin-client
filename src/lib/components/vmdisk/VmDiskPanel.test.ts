@@ -44,6 +44,20 @@ describe('VmDiskPanel wire shape', () => {
   })
 })
 
+describe('VmDiskPanel after a failed load', () => {
+  it('shows no count of disks or sessions', async () => {
+    hooks.attached = () => { throw new Error('no answer') }
+    try {
+      render(VmDiskPanel, { volumeId: 7, forkOptions: [{ value: 'main', label: 'main' }], canWrite: false, canOperate: false })
+      expect(await screen.findByText('The disks did not load.')).toBeInTheDocument()
+      expect(screen.getByText('The sessions did not load.')).toBeInTheDocument()
+      expect(screen.queryByText(/^(Disks|Sessions) \(/)).toBeNull()
+    } finally {
+      hooks.attached = null
+    }
+  })
+})
+
 describe('VmDiskPanel live column', () => {
   it('reads attached sessions past the first page of the session table', async () => {
     hooks.sessions = () => ({ items: [{ ...session('30'), state: 'discarded' }], next: '0' })

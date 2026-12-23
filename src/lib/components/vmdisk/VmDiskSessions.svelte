@@ -11,10 +11,12 @@
   import { showSuccessToast } from '#lib/core/utils/toast.js'
 
   // canOperate: the caller may detach or discard. Other roles see no action.
-  let { api, sessions, loading, hasMore, canOperate, onMore, onChanged }: {
+  let { api, sessions, loading, loaded, hasMore, canOperate, onMore, onChanged }: {
     api: VmDiskApi
     sessions: VmDiskSession[]
     loading: boolean
+    /** False until the sessions are read. The list is then not known, which is not the same as empty. */
+    loaded: boolean
     hasMore: boolean
     canOperate: boolean
     onMore: () => void
@@ -52,9 +54,11 @@
 </script>
 
 <Card id="vmdisk-sessions">
-  <CardHeader><CardTitle>Sessions ({sessions.length}{hasMore ? '+' : ''})</CardTitle></CardHeader>
+  <CardHeader><CardTitle>Sessions{loaded ? ` (${sessions.length}${hasMore ? '+' : ''})` : ''}</CardTitle></CardHeader>
   <CardContent class="space-y-3">
-    {#if !loading && sessions.length === 0}
+    {#if !loading && !loaded}
+      <p class="text-sm text-muted-foreground">The sessions did not load.</p>
+    {:else if !loading && sessions.length === 0}
       <EmptyState title="No sessions" description="No host has attached a disk of this fork." />
     {:else if sessions.length > 0}
       <Table containerLabel="Disk sessions">

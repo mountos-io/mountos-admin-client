@@ -33,6 +33,7 @@
   import DetailSkeleton from '#lib/components/shared/DetailSkeleton.svelte';
   import TableSkeleton from '#lib/components/shared/TableSkeleton.svelte';
   import LoadError from '#lib/components/shared/LoadError.svelte';
+  import { Skeleton } from '#lib/components/ui/skeleton/index.js';
   import ListSkeleton from '#lib/components/shared/ListSkeleton.svelte';
 
   import {
@@ -98,7 +99,7 @@
   import { handleApiError, showErrorToast, showSuccessToast } from '#lib/core/utils/toast.js';
   import { copyText } from '#lib/core/utils/clipboard.js';
   import VolumeTypeBadge from '#lib/components/shared/VolumeTypeBadge.svelte';
-  import { isVmDiskVolume, volumeTypeLabel } from '#lib/core/utils/volume-type.js';
+  import { isVmDiskVolume } from '#lib/core/utils/volume-type.js';
   import { effectiveCleanup } from '#lib/core/utils/volumeCleanup.js'
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import InfoTip from '#lib/components/shared/InfoTip.svelte';
@@ -526,6 +527,9 @@
     copysetConfigCtrl?.abort();
     grantsCtrl?.abort();
     grantsResult = null;
+    forks = [];
+    forksLoaded = false;
+    forksError = '';
     loading = true;
 
     store.getVolume(id).then((v) => {
@@ -722,8 +726,9 @@
           accountId: volume.account.id,
           volumeId: id,
           userId: auth.isUserRole ? auth.userMountosUserId ?? undefined : undefined,
+          isActive: true,
           page,
-        limit: 10,
+          limit: 10,
       }, ctrl.signal)
       volSessions = res.items
       sessionsTotal = res.pagination?.total ?? 0
@@ -763,6 +768,8 @@
   let forks = $state<Fork[]>([]);
   let forksLoading = $state(false);
   let forksError = $state('');
+  // The oldest snapshot and the count need the forks. They are not known before the list is read.
+  let forksLoaded = $state(false);
 
   // Volume-scoped block placement: a block-backed volume's own copyset working set,
   // distinct from the storage-level K shown on the storage detail page. Block-backed only;
@@ -833,7 +840,7 @@
     return result
   }
 
-  const createForkAsOfMin = $derived(forkAsOfMin(volume, forks, createForkParent, tz.value))
+  const createForkAsOfMin = $derived(forksLoaded ? forkAsOfMin(volume, forks, createForkParent, tz.value) : '')
   const createForkAsOfMax = $derived(forkAsOfMax(tz.value, Date.now(), volume))
 
   type VolumeTabId = 'overview' | 'browse' | 'vmdisk' | 'forks' | 'sessions' | 'apikeys'
@@ -924,15 +931,21 @@
 
   async function fetchForks() {
     if (!volume) return
+    const forId = id
     forksLoading = true
     forksError = ''
     try {
-      forks = await store.listAllForks(id, volume.volumeType)
+      const list = await store.listAllForks(forId, volume.volumeType)
+      if (forId !== id) return
+      forks = list
+      forksLoaded = true
     } catch (e: unknown) {
+      if (forId !== id) return
       forks = []
+      forksLoaded = false
       forksError = errorText(e, 'The forks did not load.')
     }
-    finally { forksLoading = false }
+    finally { if (forId === id) forksLoading = false }
   }
 
   type ForkNode = Fork & { children: ForkNode[] }
@@ -1113,7 +1126,7 @@
     <h1 class="text-2xl font-bold tracking-tight min-w-0 truncate">{volume?.name ?? 'Volume'}</h1>
     {#if volume}
       <Badge variant="outline" style="border-color: var(--pastel-volume); color: var(--pastel-volume-text)">Volume</Badge>
-      <VolumeTypeBadge type={volume.volumeType} aria-label="Volume type {volumeTypeLabel(volume.volumeType)}" />
+      <VolumeTypeBadge type={volume.volumeType} />
     {/if}
   </div>
   {#if volume}
@@ -1169,7 +1182,7 @@
       {#await import('#lib/components/volume-tree/TreeTab.svelte')}
         <ListSkeleton rows={6} />
       {:then { default: TreeTab }}
-        <TreeTab volumeId={id} volume={volume} forks={forks} />
+        <TreeTab volumeId={id} volume={volume} forks={forks} forksLoaded={forksLoaded} />
       {:catch}
         <LoadError message="The file browser did not load. Reload the page to try again." onRetry={() => location.reload()} retryLabel="Reload page" />
       {/await}
@@ -1438,7 +1451,14 @@
                     Retention up to 
                   <InfoTip label="Retention up to" text={"The earliest reachable snapshot is today minus the retention window, or the oldest active fork's snapshot, whichever is older."} />
                   </span>
-                  <p class="text-sm">{formatTimestamp(gcFloorMs(volume, forks))}</p>
+                  {#if forksLoaded}
+                    <p class="text-sm">{formatTimestamp(gcFloorMs(volume, forks))}</p>
+                  {:else if forksError}
+                    <p class="text-sm">Unknown</p>
+                    <LoadError compact message="The forks did not load, so the oldest snapshot is not known. {forksError}" onRetry={fetchForks} />
+                  {:else}
+                    <div role="status" aria-label="Loading the oldest snapshot"><Skeleton class="h-6 w-40" /></div>
+                  {/if}
                 </div>
               </div>
             {/if}
@@ -1449,9 +1469,9 @@
                 <InfoTip label="Cleanup" text="You choose what is deleted when you deactivate the volume. Reactivate the volume to change it." />
                 </span>
               <div class="mt-1 flex gap-2" role="list" aria-label="Cleanup flags">
-                <span role="listitem"><Badge variant={volume.isCleanupMetaEnabled ? 'default' : 'outline'} aria-label="Meta: {volume.isCleanupMetaEnabled ? 'enabled' : 'disabled'}">Meta</Badge></span>
-                <span role="listitem"><Badge variant={volume.isCleanupStorageEnabled ? 'default' : 'outline'} aria-label="Storage: {volume.isCleanupStorageEnabled ? 'enabled' : 'disabled'}">Storage</Badge></span>
-                <span role="listitem"><Badge variant={volume.isCleanupVaultEnabled ? 'default' : 'outline'} aria-label="Vault: {volume.isCleanupVaultEnabled ? 'enabled' : 'disabled'}">Vault</Badge></span>
+                <span role="listitem"><Badge variant={volume.isCleanupMetaEnabled ? 'default' : 'outline'}>Meta<span class="sr-only">: {volume.isCleanupMetaEnabled ? 'enabled' : 'disabled'}</span></Badge></span>
+                <span role="listitem"><Badge variant={volume.isCleanupStorageEnabled ? 'default' : 'outline'}>Storage<span class="sr-only">: {volume.isCleanupStorageEnabled ? 'enabled' : 'disabled'}</span></Badge></span>
+                <span role="listitem"><Badge variant={volume.isCleanupVaultEnabled ? 'default' : 'outline'}>Vault<span class="sr-only">: {volume.isCleanupVaultEnabled ? 'enabled' : 'disabled'}</span></Badge></span>
                 </div>
               </div>
             {/if}
@@ -1647,7 +1667,7 @@
       <Card cornerBrackets>
         <CardHeader>
         <div class="flex items-center justify-between flex-wrap gap-2">
-            <CardTitle>Forks{forksError ? '' : ` (${forks.length})`}</CardTitle>
+            <CardTitle>Forks{forksLoaded ? ` (${forks.length})` : ''}</CardTitle>
             <div class="flex items-center gap-2 flex-wrap">
               {#if forks.length > 1}
             <div class="relative border border-border/30 rounded-sm px-3 py-2 w-fit hidden md:block">
@@ -1686,67 +1706,69 @@
                 {#if depth > 0}
                 <span class="shrink-0 text-muted-foreground/40 font-mono text-sm select-none" aria-hidden="true">{isLast ? '└─' : '├─'}</span>
                 {/if}
-                <div class="flex-1 min-w-0 py-0.5">
-                  <div class="flex items-center gap-2 flex-wrap">
-                    <Badge variant={node.fid === 0 ? 'default' : 'outline'}>{node.name}</Badge>
-                    {#if node.status === 'pending_deletion'}
-                      <Badge variant="warning" class="text-sm">Pending Deletion (Restorable)</Badge>
-                    {:else if node.status === 'cleanup_in_progress'}
-                      <span class="inline-flex items-center gap-1">
-                        <Badge variant="destructive" class="text-sm">Deleting (No Recovery)</Badge>
-                      <InfoTip label="Deleting (No Recovery)" text="Cleanup is in progress. This fork cannot be restored." />
-                      </span>
-                    {/if}
-                    {#if node.fid !== 0 && node.snapshotTs}
-                    <span class="text-sm text-muted-foreground">
-                      snapshot of <span class="font-medium">{node.parentName}</span> @ <span class="font-mono">{formatTimestamp(node.snapshotTs / 1000)}</span>
-                      </span>
-                    {/if}
-                    {#if node.size > 0}
-                    <Badge variant="outline" class="text-sm px-1.5 py-0 font-mono">{formatBytes(node.size)}</Badge>
-                    {/if}
-                    {#if node.childrenCount > 0}
-                    <Badge variant="secondary" class="text-sm px-1.5 py-0 inline-flex items-center gap-1"
-                        aria-label="{node.childrenCount} child fork{node.childrenCount === 1 ? '' : 's'}"
-                      title="{node.childrenCount} child fork{node.childrenCount === 1 ? '' : 's'}">
-                        <GitFork class="size-3" aria-hidden="true" />
-                        {node.childrenCount}
-                      </Badge>
+                <!-- The action goes below the fork when the row is too narrow for the two. -->
+                <div class="flex min-w-0 flex-1 flex-wrap items-start gap-x-2">
+                  <div class="flex-1 basis-40 min-w-0 py-0.5">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <Badge variant={node.fid === 0 ? 'default' : 'outline'} class="wrap-anywhere">{node.name}</Badge>
+                      {#if node.status === 'pending_deletion'}
+                        <Badge variant="warning" class="text-sm">Pending Deletion (Restorable)</Badge>
+                      {:else if node.status === 'cleanup_in_progress'}
+                        <span class="inline-flex items-center gap-1">
+                          <Badge variant="destructive" class="text-sm">Deleting (No Recovery)</Badge>
+                        <InfoTip label="Deleting (No Recovery)" text="Cleanup is in progress. This fork cannot be restored." />
+                        </span>
+                      {/if}
+                      {#if node.fid !== 0 && node.snapshotTs}
+                      <span class="text-sm text-muted-foreground">
+                        snapshot of <span class="font-medium">{node.parentName}</span> @ <span class="font-mono">{formatTimestamp(node.snapshotTs / 1000)}</span>
+                        </span>
+                      {/if}
+                      {#if node.size > 0}
+                      <Badge variant="outline" class="text-sm px-1.5 py-0 font-mono">{formatBytes(node.size)}</Badge>
+                      {/if}
+                      {#if node.childrenCount > 0}
+                      <Badge variant="secondary" class="text-sm px-1.5 py-0 inline-flex items-center gap-1"
+                        title="{node.childrenCount} child fork{node.childrenCount === 1 ? '' : 's'}">
+                          <GitFork class="size-3" aria-hidden="true" />
+                          {node.childrenCount}<span class="sr-only"> child fork{node.childrenCount === 1 ? '' : 's'}</span>
+                        </Badge>
+                      {/if}
+                    </div>
+                    {#if node.fid !== 0}
+                    <div class="flex flex-wrap items-center gap-x-2 mt-0.5 text-sm text-muted-foreground">
+                        {#if node.createdAt}
+                        <span>created <span class="font-mono">{formatRelative(node.createdAt / 1_000_000)}</span></span>
+                        {/if}
+                        {#if node.createdBy}
+                          <span title={`user#${node.createdBy}`}>by {(void userCache.rev, userCache.display(node.createdBy))}</span>
+                        {/if}
+                        {#if node.inactiveAt}
+                          <span class="text-warning">
+                          deleted <span class="font-mono">{formatRelative(node.inactiveAt / 1_000_000)}</span>
+                          </span>
+                        {/if}
+                      </div>
                     {/if}
                   </div>
-                  {#if node.fid !== 0}
-                  <div class="flex flex-wrap items-center gap-x-2 mt-0.5 text-sm text-muted-foreground">
-                      {#if node.createdAt}
-                      <span>created <span class="font-mono">{formatRelative(node.createdAt / 1_000_000)}</span></span>
-                      {/if}
-                      {#if node.createdBy}
-                        <span title={`user#${node.createdBy}`}>by {(void userCache.rev, userCache.display(node.createdBy))}</span>
-                      {/if}
-                      {#if node.inactiveAt}
-                        <span class="text-warning">
-                        deleted <span class="font-mono">{formatRelative(node.inactiveAt / 1_000_000)}</span>
-                        </span>
+                  {#if node.fid !== 0 && canEdit && auth.can('volumes', 'delete')}
+                    <div class="flex items-center gap-1 shrink-0">
+                      {#if node.status === 'active'}
+                      <Button variant="ghost" size="sm" class="h-9 min-h-[44px] sm:min-h-6 min-w-[44px] sm:min-w-6 px-3 text-xs text-destructive hover:text-destructive"
+                          aria-label="Delete fork {node.name}"
+                        onclick={() => confirmDeleteFork(node)}>
+                        Delete
+                      </Button>
+                      {:else if node.status === 'pending_deletion'}
+                      <Button variant="ghost" size="sm" class="h-9 min-h-[44px] sm:min-h-6 min-w-[44px] sm:min-w-6 px-3 text-xs text-success hover:text-success"
+                          aria-label="Restore fork {node.name}"
+                        onclick={() => confirmRestoreFork(node)}>
+                        Restore
+                      </Button>
                       {/if}
                     </div>
                   {/if}
                 </div>
-                {#if node.fid !== 0 && canEdit && auth.can('volumes', 'delete')}
-                  <div class="flex items-center gap-1 shrink-0">
-                    {#if node.status === 'active'}
-                    <Button variant="ghost" size="sm" class="h-9 min-h-[44px] sm:min-h-6 min-w-[44px] sm:min-w-6 px-3 text-xs text-destructive hover:text-destructive"
-                        aria-label="Delete fork {node.name}"
-                      onclick={() => confirmDeleteFork(node)}>
-                      Delete
-                    </Button>
-                    {:else if node.status === 'pending_deletion'}
-                    <Button variant="ghost" size="sm" class="h-9 min-h-[44px] sm:min-h-6 min-w-[44px] sm:min-w-6 px-3 text-xs text-success hover:text-success"
-                        aria-label="Restore fork {node.name}"
-                      onclick={() => confirmRestoreFork(node)}>
-                      Restore
-                    </Button>
-                    {/if}
-                  </div>
-                {/if}
               </div>
               {#if node.children.length > 0}
                 <div
@@ -1774,7 +1796,7 @@
             {@const svgW = G_LEFT + G_LABEL + G_TIMELINE + G_RIGHT}
             {@const svgH = G_TOP + g.totalRows * G_ROW + 8}
             <div class="overflow-x-auto -mx-2">
-            <svg width={svgW} height={svgH} class="select-none" aria-label="Fork branch graph">
+            <svg width={svgW} height={svgH} class="select-none" role="group" aria-label="Fork branch graph">
                 {#each g.rows as br}
                   {@const y = gRowY(br.row)}
                   {@const startX = br.fid === 0 ? G_LEFT + G_LABEL : gTimeX(br.branchNorm)}
@@ -1865,7 +1887,7 @@
         <Card>
           <CardHeader>
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle>Active Sessions{sessionsError ? '' : ` (${sessionsTotal})`}</CardTitle>
+              <CardTitle>Active Sessions{sessionsError || (sessionsLoading && volSessions.length === 0) ? '' : ` (${sessionsTotal})`}</CardTitle>
             <Button variant="outline" size="sm" class="text-sm font-normal text-muted-foreground" href="/sessions?volumeId={id}">
               View all sessions
             </Button>

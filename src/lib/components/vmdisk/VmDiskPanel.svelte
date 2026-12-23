@@ -166,6 +166,8 @@
   let sessions = $state<VmDiskSession[]>([])
   let sessionsNext = $state<string | undefined>()
   let loading = $state(true)
+  // The lists of this fork are read. A failed next page keeps this true, because the rows stay.
+  let loaded = $state(false)
   let loadingMore = $state(false)
   let error = $state<string | null>(null)
   let selectedDisk = $state<string | null>(null)
@@ -204,6 +206,7 @@
     ctrl?.abort()
     const c = ctrl = new AbortController()
     loading = true
+    loaded = false
     error = null
     selectedDisk = null
     try {
@@ -218,6 +221,7 @@
       sessions = s.items ?? []
       sessionsNext = nextCursor(s)
       attached = att
+      loaded = true
     } catch (e: unknown) {
       if ((e as Error).name === 'AbortError' || ctrl !== c) return
       disks = []
@@ -302,8 +306,8 @@
   <VmDiskSummary {api} reload={summaryReload} />
 
   <Card>
-    <CardHeader class="flex flex-row items-center justify-between space-y-0">
-      <CardTitle>Disks ({disks.length}{disksNext ? '+' : ''})</CardTitle>
+    <CardHeader row>
+      <CardTitle>Disks{loaded ? ` (${disks.length}${disksNext ? '+' : ''})` : ''}</CardTitle>
       {#if canWrite}
         <Button size="sm" variant="outline" onclick={openCreateDisk}>Add disk</Button>
       {/if}
@@ -409,9 +413,11 @@
             </TableRow>
           {/snippet}
         </TableSkeleton>
-      {:else if disks.length === 0 && !error}
+      {:else if !loaded}
+        <p class="text-sm text-muted-foreground">The disks did not load.</p>
+      {:else if disks.length === 0}
         <EmptyState title="No disks" description="This fork has no VM disks yet." />
-      {:else if disks.length > 0}
+      {:else}
         <Table containerLabel="VM disks">
           <TableHeader>
             <TableRow>
@@ -475,7 +481,7 @@
     <VmDiskRefs {api} {canWrite} />
   {/key}
 
-  <VmDiskSessions {api} {sessions} {loading} hasMore={!!sessionsNext} {canOperate}
+  <VmDiskSessions {api} {sessions} {loading} {loaded} hasMore={!!sessionsNext} {canOperate}
     onMore={moreSessions} onChanged={refreshSessions} />
 
   <VmDiskHosts api={hostApi} canOperate={canOperate && canWrite} />

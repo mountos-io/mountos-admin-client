@@ -31,7 +31,13 @@
   import TreeContextChip from './TreeContextChip.svelte';
   import { errorText } from '#lib/core/utils/message.js';
 
-  let { volumeId, volume, forks }: { volumeId: number; volume: Volume | null; forks: Fork[] } = $props();
+  let { volumeId, volume, forks, forksLoaded = true }: {
+    volumeId: number
+    volume: Volume | null
+    forks: Fork[]
+    /** False while the forks are not known. */
+    forksLoaded?: boolean
+  } = $props();
   const PAGE_SIZE = 20;
 
   // ── URL-backed state ────────────────────────────────────────────────
@@ -296,7 +302,7 @@
     // timestamp lives outside it, drop to Live and tell the operator
     // why (avoids a backend 4xx and a confusing "Failed to load directory").
     const next: Record<string, string | number | null> = { fork: value === MAIN_FORK ? null : value, path: '/' }
-    if (asOf != null && volume) {
+    if (asOf != null && volume && forksLoaded) {
       const minMs = Math.max(gcFloorMs(volume, forks), forkAnchorFloorMs(forks, value))
       const maxMs = asOfCeilingMs()
       if (asOf < minMs || asOf > maxMs) {
@@ -428,6 +434,7 @@
         <TreeTimePicker
           volume={volume}
           forks={forks}
+          forksLoaded={forksLoaded}
           forkName={forkName}
           asOf={asOf}
           onchange={changeAsOf}
@@ -488,14 +495,17 @@
       </div>
     {/if}
 
-    <TreeList
-      entries={entries}
-      loading={loading}
-      hasMore={cursor != null}
-      loadingMore={loadingMore}
-      onenter={enterDir}
-      onselect={selectFile}
-      onloadMore={() => loadDir(true)} />
+    <!-- A folder that did not load is not an empty folder. -->
+    {#if !listError || entries.length > 0}
+      <TreeList
+        entries={entries}
+        loading={loading}
+        hasMore={cursor != null}
+        loadingMore={loadingMore}
+        onenter={enterDir}
+        onselect={selectFile}
+        onloadMore={() => loadDir(true)} />
+    {/if}
   </CardContent>
 </Card>
 
