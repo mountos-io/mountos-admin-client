@@ -84,7 +84,7 @@
       </div>
     {/if}
     <p class="text-sm text-muted-foreground">
-      {#if required}Two-factor authentication is required for this account. {/if}Scan this in your
+      {required ? 'Two-factor authentication is required for this account. ' : ''}Scan this in your
       authenticator app, or enter the key manually, then enter the 6-digit code it shows.
     </p>
     <!-- Fixed white backdrop regardless of theme: a QR code needs strong, stable

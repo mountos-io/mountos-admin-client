@@ -826,8 +826,8 @@
               {#if securityStep === 'idle'}
                 {#if totpStatus?.totpEnabled}
                   <p class="text-sm text-muted-foreground">
-                    Rotating replaces your current authenticator and backup codes, and signs you out
-                    everywhere. You'll need your current code to confirm.
+                    Rotating replaces your current authenticator and backup codes, and ends your other
+                    sessions. This tab stays signed in. You need your current code to confirm.
                   </p>
                   <Button variant="outline" size="sm" onclick={startRotate} disabled={securitySubmitting}>Rotate 2FA</Button>
                 {:else}
