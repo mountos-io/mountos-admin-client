@@ -11,7 +11,10 @@ export const WRONG_CODE_WINDOW = 15 * 60 // seconds
 // Longer than the 150 seconds in which verifyTotpCode accepts one code.
 const USED_CODE_TTL = 180 // seconds
 
-const keyWrongCodes = (userId: string) => `mountos:localauth:wrongcodes:${userId}`
+// The code step of a sign-in has its own count, so a stolen session cannot stop the sign-in.
+export type CodeUse = 'signin' | 'session'
+
+const keyWrongCodes = (use: CodeUse, userId: string) => `mountos:localauth:wrongcodes:${use}:${userId}`
 const keyUsedCode = (userId: string, code: string) => `mountos:localauth:usedcode:${userId}:${code}`
 
 // The user has sent too many wrong codes. The server answers 429.
@@ -21,12 +24,12 @@ export class CodeLimitError extends Error {
   }
 }
 
-// Runs a code check under the limit of wrong codes, which is one count for each user over all
-// routes. The try is counted before the check and removed after a correct code, so parallel
+// Runs a code check under the limit of wrong codes, which has one count for each user and
+// use. The try is counted before the check and removed after a correct code, so parallel
 // requests cannot pass the limit. A Redis error refuses the code.
-async function limited(userId: string, check: () => Promise<boolean>): Promise<boolean> {
+async function limited(use: CodeUse, userId: string, check: () => Promise<boolean>): Promise<boolean> {
   const redis = dashboardAuth.redisClient
-  const key = keyWrongCodes(userId)
+  const key = keyWrongCodes(use, userId)
   const id = randomUUID()
   const [allowed] = await redis.eval(LUA_SLIDE, 1, key, Date.now(), WRONG_CODE_WINDOW * 1000, MAX_WRONG_CODES, id) as [number]
   if (!allowed) {
@@ -45,9 +48,9 @@ async function useTotpCode(userId: string, secretBase32: string, code: string): 
 }
 
 // Checks the first code of a new authenticator.
-export async function verifyNewTotp(userId: string, secretBase32: string, code: unknown): Promise<boolean> {
+export async function verifyNewTotp(use: CodeUse, userId: string, secretBase32: string, code: unknown): Promise<boolean> {
   if (typeof code !== 'string' || !code) return false
-  return limited(userId, () => useTotpCode(userId, secretBase32, code))
+  return limited(use, userId, () => useTotpCode(userId, secretBase32, code))
 }
 
 // Shared "prove you still control the current factor" check, used by every
@@ -55,9 +58,9 @@ export async function verifyNewTotp(userId: string, secretBase32: string, code: 
 // regeneration, passkey removal, a further passkey) and by the sign-in. A TOTP
 // code takes priority; a backup code is only consumed when the TOTP check
 // itself didn't match.
-export async function verifyCurrentFactor(store: PortalStore, cfg: LocalAuthConfig, user: PortalUser, code: unknown): Promise<boolean> {
+export async function verifyCurrentFactor(use: CodeUse, store: PortalStore, cfg: LocalAuthConfig, user: PortalUser, code: unknown): Promise<boolean> {
   if (typeof code !== 'string' || !code) return false
-  return limited(user.id, async () =>
+  return limited(use, user.id, async () =>
     (!!user.totpSecretEnc && await useTotpCode(user.id, decryptTotpSecret(user.totpSecretEnc, cfg.totpEncKey), code))
     || store.consumeBackupCode(user.id, hashBackupCode(code, cfg.passwordPepper)))
 }

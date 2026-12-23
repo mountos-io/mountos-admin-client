@@ -41,13 +41,12 @@ it('asks for the proof before the passkey dialog of the browser, and again after
   expect(browser.startRegistration).toHaveBeenCalledOnce()
 })
 
-it('at the limit of wrong codes offers the passkey, and no sign-in, which needs a code too', async () => {
+it('shows the limit of wrong codes and keeps the other proofs', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => json({ status: 'passkey-proof-required', message: 'Too many wrong codes.', codeAllowed: false }, 429)))
   render(StepUpModal)
   const added = useWebAuthn().registerCredential().catch(() => 'cancelled')
   await waitFor(() => expect(screen.getByText('Too many wrong codes.')).toBeInTheDocument())
   expect(screen.queryByLabelText('Authenticator or backup code')).toBeNull()
-  expect(screen.queryByText('Sign in again')).toBeNull()
   expect(screen.getByText('Use an existing passkey')).toBeInTheDocument()
   await fireEvent.click(screen.getByText('Cancel'))
   expect(await added).toBe('cancelled')

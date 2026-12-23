@@ -101,8 +101,9 @@ existing passkey, an authenticator or backup code (native login), or a sign-in
 not older than 5 minutes.
 
 After 5 wrong authenticator or backup codes in 15 minutes, no code of that user
-is accepted until the 15 minutes end. A passkey and the open sessions continue
-to work. An authenticator code works one time only.
+is accepted until the 15 minutes end. The code step of a sign-in has its own
+count of 5. A passkey and the open sessions continue to work. An authenticator
+code works one time only.
 
 A superadmin can remove the passkeys of another admin: for a native login in
 Settings, Invite Admin, Remove Passkeys, and for a Provider admin on the user

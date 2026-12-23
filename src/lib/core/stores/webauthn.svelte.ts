@@ -49,9 +49,9 @@ async function registrationOptions() {
         proof && 'code' in proof ? proof : undefined,
         proof && 'token' in proof ? { 'X-StepUp-Token': proof.token } : undefined)
     } catch (e) {
-      const err = e as Error & { status?: string; httpStatus?: number; codeAllowed?: boolean }
+      const err = e as Error & { status?: string; codeAllowed?: boolean }
       if (err.status !== 'passkey-proof-required') throw e
-      proof = await askPasskeyProof(err.codeAllowed === true, err.message, err.httpStatus !== 429)
+      proof = await askPasskeyProof(err.codeAllowed === true, err.message)
     }
   }
 }

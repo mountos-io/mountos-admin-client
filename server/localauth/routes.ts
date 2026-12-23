@@ -9,7 +9,7 @@ import { loadLocalAuthConfig } from './config'
 import { initPortalDb } from './db'
 import { PortalStore } from './store'
 import { PORTAL_STATUS, TOKEN_KIND, type PortalUser } from './types'
-import { verifyCurrentFactor, verifyNewTotp } from './factor'
+import { verifyCurrentFactor, verifyNewTotp, type CodeUse } from './factor'
 import { portalSessionKeys, portalUsername, portalUserToAdmin } from './identity'
 import { initEmailSender, sendInviteEmail, sendPasswordResetEmail } from './email'
 import {
@@ -121,7 +121,7 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
     return backupCodes
   }
 
-  const verifyFactor = (user: PortalUser, code: unknown) => verifyCurrentFactor(store, cfg, user, code)
+  const verifyFactor = (use: CodeUse, user: PortalUser, code: unknown) => verifyCurrentFactor(use, store, cfg, user, code)
 
   const requireSession = sessionAuth({ cookie: true })
   // For the routes that give or change access.
@@ -173,7 +173,7 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
 
     // Before the factor check, which uses up a backup code.
     await dashboardAuth.requireActive(portalUserToAdmin(user))
-    if (!await verifyFactor(user, code)) {
+    if (!await verifyFactor('signin', user, code)) {
       authFailuresTotal.inc({ type: 'local_mfa' })
       return c.json({ status: 'failure', message: CODE_REFUSED }, 401)
     }
@@ -233,7 +233,7 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
     if (user.totpEnabledAt || await webauthnManager.hasCredentials(user.id)) {
       return c.json({ status: 'failure', message: 'setup expired' }, 401)
     }
-    if (!await verifyNewTotp(user.id, pending.secretBase32, code)) {
+    if (!await verifyNewTotp('signin', user.id, pending.secretBase32, code)) {
       return c.json({ status: 'failure', message: CODE_REFUSED }, 401)
     }
     const backupCodes = await finishTotpEnrollment(user, pending.secretBase32)
@@ -265,7 +265,7 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
       return c.json({ status: 'failure', message: 'enable two-factor authentication first' }, 400)
     }
     const { currentCode } = await readJson<{ currentCode: string }>(c)
-    if (!await verifyFactor(user, currentCode)) {
+    if (!await verifyFactor('session', user, currentCode)) {
       return c.json({ status: 'failure', message: currentCode ? CODE_REFUSED : 'current authenticator or backup code required' }, 403)
     }
     const backupCodes = generateBackupCodes()
@@ -288,7 +288,7 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
     if (!user) return c.json({ status: 'failure', message: 'not found' }, 404)
     const { credentialId, code } = await readJson<{ credentialId: string; code: string }>(c)
     if (!credentialId) return c.json({ status: 'failure', message: 'invalid request' }, 400)
-    if (!await verifyFactor(user, code)) {
+    if (!await verifyFactor('session', user, code)) {
       return c.json({ status: 'failure', message: code ? CODE_REFUSED : 'current authenticator or backup code required' }, 403)
     }
     const deleted = await webauthnManager.deleteCredential(user.id, credentialId)
@@ -308,7 +308,7 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
     const proven = !!user.totpEnabledAt || await webauthnManager.hasCredentials(user.id)
     if (user.totpEnabledAt) {
       const { currentCode } = await readJson<{ currentCode: string }>(c)
-      if (!await verifyFactor(user, currentCode)) {
+      if (!await verifyFactor('session', user, currentCode)) {
         return c.json({ status: 'failure', message: currentCode ? CODE_REFUSED : 'current authenticator or backup code required to rotate 2FA' }, 403)
       }
     } else {
@@ -338,7 +338,7 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
       await redis.del(keyEnroll(user.id))
       return c.json({ status: 'failure', message: 'Your sign-in factors have changed. Start the setup again.' }, 403)
     }
-    if (!await verifyNewTotp(user.id, pending.secretBase32, code)) {
+    if (!await verifyNewTotp('session', user.id, pending.secretBase32, code)) {
       return c.json({ status: 'failure', message: CODE_REFUSED }, 401)
     }
     const finish = () => finishTotpEnrollment(user, pending.secretBase32)

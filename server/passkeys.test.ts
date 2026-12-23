@@ -278,7 +278,7 @@ describe.skipIf(!hasRedis)('passkeys', () => {
     beforeEach(async () => { portalRow!.password_hash = await hashPassword('pw', 'x') })
     afterEach(() => { vi.useRealTimers() })
 
-    it('five wrong codes over all routes stop every code of the user for 15 minutes, and no other proof', async () => {
+    it('five wrong codes over all routes of a session stop its codes for 15 minutes, and not the sign-in or another proof', async () => {
       const key = await enroll(portal)
       const { challengeId } = (await login('pw')).body
       expect((await local('totp/enroll/start', { currentCode: 'BACKUP' })).status).toBe(200)
@@ -287,21 +287,27 @@ describe.skipIf(!hasRedis)('passkeys', () => {
         () => local('passkey/delete', { credentialId: key.id, code }),
         () => local('totp/backup-codes/regenerate', { currentCode: code }),
         () => local('totp/enroll/verify', { code }),
-        () => local('mfa/verify', { challengeId, code }),
         () => local('totp/enroll/start', { currentCode: code }),
       ]
       const statuses = []
-      for (const route of routes('wrong').slice(0, 5)) statuses.push((await route()).status)
-      expect(statuses).toEqual([403, 403, 403, 401, 401])
-      expect(await redis.ttl(`mountos:localauth:wrongcodes:${portal.id}`)).toBeGreaterThan(890)
+      for (const route of routes('wrong')) statuses.push((await route()).status)
+      expect(statuses).toEqual([403, 403, 403, 401, 403])
+      expect(await redis.ttl(`mountos:localauth:wrongcodes:session:${portal.id}`)).toBeGreaterThan(890)
       for (const route of routes(totp())) {
         const { status, body } = await route()
         expect([status, body.message.slice(0, LIMIT.length)]).toEqual([429, LIMIT])
       }
+      expect((await local('mfa/verify', { challengeId, code: totp() })).status).toBe(200)
       expect((await options(portal, {}, { token: await stepUp(portal, key, 'register') })).status).toBe(200)
       expect((await options(portal, {}, { age: 0 })).status).toBe(200)
       vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 15 * 60_000 })
       expect((await options(portal, { code: totp() })).status).toBe(200)
+    })
+
+    it('five wrong codes at a sign-in stop the codes of the sign-in', async () => {
+      const { challengeId } = (await login('pw')).body
+      for (let i = 0; i < 5; i++) expect((await local('mfa/verify', { challengeId, code: 'wrong' })).status).toBe(401)
+      expect((await local('mfa/verify', { challengeId, code: totp() })).status).toBe(429)
     })
 
     it('parallel tries do not pass the limit', async () => {

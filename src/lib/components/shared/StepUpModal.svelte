@@ -100,12 +100,10 @@
               </div>
             </form>
           {/if}
-          {#if adding.signInAllowed}
-            <p class="text-sm text-muted-foreground">
-              You can also sign in again and add the passkey in the 5 minutes after it.
-            </p>
-            <Button variant="outline" size="sm" onclick={signInAgain}>Sign in again</Button>
-          {/if}
+          <p class="text-sm text-muted-foreground">
+            You can also sign in again and add the passkey in the 5 minutes after it.
+          </p>
+          <Button variant="outline" size="sm" onclick={signInAgain}>Sign in again</Button>
         {:else if error}
           <Button variant="outline" size="sm" onclick={authenticate}>Retry</Button>
         {/if}
