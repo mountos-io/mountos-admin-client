@@ -4,7 +4,7 @@ import { createHash, generateKeyPairSync, randomBytes, sign, type KeyObject } fr
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Hono } from 'hono'
 import Redis from 'ioredis'
 import * as OTPAuth from 'otpauth'
@@ -18,14 +18,16 @@ import { createRevokeRoute, createSessionRoutes } from './sessionroutes'
 import { createStepUpMiddleware } from './stepup'
 import { WebAuthnManager } from './webauthn'
 import { createLocalAuthRoutes } from './localauth/routes'
-import { encryptTotpSecret, generateTotpSecret, hashBackupCode } from './localauth/crypto'
+import { encryptTotpSecret, generateTotpSecret, hashBackupCode, hashPassword } from './localauth/crypto'
 import { PortalStore } from './localauth/store'
 import { ROLE, type AdminUser, type StoredCredential } from './types'
 import { parseSigningKey, parseVerifyKey } from '../src/lib/core/auth/jwt-keys'
 
 let portalRow: Record<string, unknown> | undefined // the one row of portal_users
 let backupHash = ''
+let writes: string[] = [] // the changes of portal_users
 const portalQuery = async (sql: string, args: unknown[] = []) => {
+  if (sql.includes('UPDATE portal_users')) writes.push(sql)
   if (sql.includes('UPDATE portal_backup_codes')) {
     const ok = args[1] === backupHash
     if (ok) backupHash = ''
@@ -33,7 +35,7 @@ const portalQuery = async (sql: string, args: unknown[] = []) => {
   }
   return { rows: sql.includes('FROM portal_users') && portalRow && (args[0] === portalRow.id || args[0] === portalRow.email) ? [portalRow] : [] }
 }
-const pool = { query: portalQuery } as never
+const pool = { query: portalQuery, connect: async () => ({ query: portalQuery, release: () => {} }) } as never
 vi.mock('./localauth/db', () => ({ initPortalDb: () => pool, portalDb: () => pool }))
 vi.mock('./localauth/email', () => ({ initEmailSender: async () => {} }))
 
@@ -91,7 +93,7 @@ describe.skipIf(!hasRedis)('passkeys', () => {
   let app: Hono
   const totpKey = Buffer.alloc(32, 1).toString('base64')
   const totpSecret = generateTotpSecret()
-  const totp = () => new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(totpSecret) }).generate()
+  const totp = (secret = totpSecret) => new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) }).generate()
   const provider: AdminUser = { id: 'sub-1', name: 'p', role: ROLE.l1admin, username: 'prov' }
   const portal: AdminUser = { id: '3f2b8c1e-9a4d-4e7b-8c2a-1d5e6f7a8b9c', name: 'n', role: ROLE.superadmin, username: 'local:3f2b8c1e-9a4d-4e7b-8c2a-1d5e6f7a8b9c' }
   const root: AdminUser = { id: 'root', name: 'r', role: ROLE.superadmin, username: 'root' }
@@ -160,6 +162,7 @@ describe.skipIf(!hasRedis)('passkeys', () => {
 
   beforeEach(async () => {
     await redis.flushall()
+    writes = []
     backupHash = hashBackupCode('BACKUP', 'x')
     portalRow = {
       id: portal.id, email: 'e@example.com', name: 'n', role: ROLE.superadmin, status: 'active',
@@ -235,7 +238,7 @@ describe.skipIf(!hasRedis)('passkeys', () => {
     const res = await options(provider)
     list.mockRestore()
     expect(res.status).toBe(500)
-    expect(await redis.keys('mountos:webauthn:*')).toEqual([])
+    expect(await redis.keys('mountos:webauthn:register:*')).toEqual([])
   })
 
   it('a fifth passkey is refused and none is removed', async () => {
@@ -265,6 +268,120 @@ describe.skipIf(!hasRedis)('passkeys', () => {
     expect(log.mock.calls.flat().join()).toBe(`audit: admin root removed 1 passkeys of admin ${target.id} and ended its sessions`)
     expect((await options(target)).status).toBe(401)
     log.mockRestore()
+  })
+
+  describe('codes', () => {
+    const local = (path: string, body: object) => send(portal, `/api/auth/local/${path}`, body)
+    const login = (password: string) => local('login', { email: 'e@example.com', password })
+    const wrong = () => options(portal, { code: 'wrong' })
+    const LIMIT = 'Too many wrong codes. No code is accepted for up to 15 minutes.'
+    beforeEach(async () => { portalRow!.password_hash = await hashPassword('pw', 'x') })
+    afterEach(() => { vi.useRealTimers() })
+
+    it('five wrong codes over all routes stop every code of the user for 15 minutes, and no other proof', async () => {
+      const key = await enroll(portal)
+      const { challengeId } = (await login('pw')).body
+      expect((await local('totp/enroll/start', { currentCode: 'BACKUP' })).status).toBe(200)
+      const routes = (code: string) => [
+        () => options(portal, { code }),
+        () => local('passkey/delete', { credentialId: key.id, code }),
+        () => local('totp/backup-codes/regenerate', { currentCode: code }),
+        () => local('totp/enroll/verify', { code }),
+        () => local('mfa/verify', { challengeId, code }),
+        () => local('totp/enroll/start', { currentCode: code }),
+      ]
+      const statuses = []
+      for (const route of routes('wrong').slice(0, 5)) statuses.push((await route()).status)
+      expect(statuses).toEqual([403, 403, 403, 401, 401])
+      expect(await redis.ttl(`mountos:localauth:wrongcodes:${portal.id}`)).toBeGreaterThan(890)
+      for (const route of routes(totp())) {
+        const { status, body } = await route()
+        expect([status, body.message.slice(0, LIMIT.length)]).toEqual([429, LIMIT])
+      }
+      expect((await options(portal, {}, { token: await stepUp(portal, key, 'register') })).status).toBe(200)
+      expect((await options(portal, {}, { age: 0 })).status).toBe(200)
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 15 * 60_000 })
+      expect((await options(portal, { code: totp() })).status).toBe(200)
+    })
+
+    it('parallel tries do not pass the limit', async () => {
+      await enroll(portal)
+      const statuses = (await Promise.all(Array.from({ length: 20 }, wrong))).map(r => r.status)
+      expect([statuses.filter(s => s === 403).length, statuses.filter(s => s === 429).length]).toEqual([5, 15])
+    })
+
+    it('a correct code does not count', async () => {
+      await enroll(portal)
+      for (let i = 0; i < 4; i++) await wrong()
+      expect((await options(portal, { code: totp() })).status).toBe(200)
+      expect((await options(portal, { code: 'BACKUP' })).status).toBe(200)
+      expect([(await wrong()).status, (await wrong()).status]).toEqual([403, 429])
+    })
+
+    it('an authenticator code works once', async () => {
+      await enroll(portal)
+      const code = totp()
+      expect((await Promise.all([options(portal, { code }), options(portal, { code })])).map(r => r.status).sort()).toEqual([200, 403])
+      const { challengeId } = (await login('pw')).body
+      expect((await local('mfa/verify', { challengeId, code })).status).toBe(401)
+    })
+
+    it('a Redis error refuses the code and uses up no backup code', async () => {
+      await enroll(portal)
+      const down = vi.spyOn(redis, 'eval').mockRejectedValue(new Error('down'))
+      const res = await options(portal, { code: 'BACKUP' })
+      down.mockRestore()
+      expect([res.status, backupHash !== '']).toEqual([500, true])
+    })
+
+    it('a person without the password cannot use up the tries of a sign-in', async () => {
+      for (let i = 0; i < 6; i++) {
+        expect((await login('bad')).status).toBe(401)
+        expect((await local('mfa/verify', { challengeId: 'x', code: 'wrong' })).status).toBe(401)
+      }
+      const { challengeId } = (await login('pw')).body
+      expect((await local('mfa/verify', { challengeId, code: totp() })).status).toBe(200)
+      expect(await manager.adminOwner(portal.username!)).toBe(portal.id)
+    })
+
+    it('an authenticator setup from before the first passkey needs a new start with the passkey', async () => {
+      Object.assign(portalRow!, { totp_secret_enc: null, totp_enabled_at: null, totp_setup_required: true })
+      const start = async (token?: string) => (await send(portal, '/api/auth/local/totp/enroll/start', {}, { token })).body.secretBase32
+      const setup = (await login('pw')).body
+      const early = await start()
+      const key = await enroll(portal)
+      expect((await local('totp/enroll/verify', { code: totp(early) })).status).toBe(403)
+      expect((await local('totp/setup/verify', { setupToken: setup.setupToken, code: totp(setup.secretBase32) })).status).toBe(401)
+      expect(writes).toEqual([])
+      const proven = await start(await stepUp(portal, key))
+      expect((await local('totp/enroll/verify', { code: totp(proven) })).status).toBe(200)
+      expect(writes.length).toBe(1)
+    })
+  })
+
+  it('an admin at the limit is found by its session name', async () => {
+    await fill(provider, 4)
+    expect((await options(provider)).status).toBe(409)
+    expect(await manager.adminOwner('prov')).toBe(provider.id)
+  })
+
+  it('a revoke that Redis does not store fails, and changes nothing', async () => {
+    const key = await enroll(root)
+    await enroll(portal)
+    const email = 'e@example.com'
+    const calls: [string, object, string][] = []
+    for (const [path, body] of [['remove-passkeys', { email }], ['revoke-user', { email }], ['local/admin/role', { email, role: ROLE.l1admin }]] as const) {
+      calls.push([path, body, await stepUp(root, key)])
+    }
+    await redis.config('SET', 'maxmemory', '1') // Redis refuses each SET and accepts each DEL
+    const results = []
+    try {
+      for (const [path, body, token] of calls) results.push(await send(root, `/api/auth/${path}`, body, { token }))
+    } finally {
+      await redis.config('SET', 'maxmemory', '0')
+    }
+    for (const res of results) expect(res).toEqual({ status: 503, body: { status: 'failure', message: 'cannot end the sessions of the user now, try again' } })
+    expect([await count(portal), writes]).toEqual([1, []])
   })
 
   it('only a superadmin removes passkeys, and not its own', async () => {

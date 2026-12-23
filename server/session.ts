@@ -1,6 +1,6 @@
 import type { Context } from 'hono'
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
-import type { AdminUser } from './types'
+import { isAdmin, type AdminUser } from './types'
 import { dashboardAuth } from './auth'
 import type { WebAuthnManager } from './webauthn'
 
@@ -58,6 +58,7 @@ export async function enrichUserResponse(webauthnManager: WebAuthnManager, user:
 export async function issueSession(c: Context, webauthnManager: WebAuthnManager, user: AdminUser, authTime: number) {
   await dashboardAuth.refuseRevoked(user.username, authTime)
   const account = await dashboardAuth.requireActive(user)
+  if (user.username && isAdmin(user.role)) await webauthnManager.setAdminOwner(user.username, user.id)
   const [token, refreshToken] = await Promise.all([
     dashboardAuth.signSessionToken(user, authTime),
     dashboardAuth.signRefreshToken(user, authTime),

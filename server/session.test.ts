@@ -9,7 +9,7 @@ import { ROLE, type AdminUser } from './types'
 import { parseSigningKey, parseVerifyKey } from '../src/lib/core/auth/jwt-keys'
 import { ml_dsa44 } from '@noble/post-quantum/ml-dsa.js'
 
-const webauthn = { listCredentials: async () => [] } as never
+const webauthn = { listCredentials: async () => [], setAdminOwner: async () => {} } as never
 
 function stubAuth(seed: Uint8Array) {
   const store = new Map<string, string>()

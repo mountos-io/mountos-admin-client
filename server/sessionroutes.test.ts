@@ -36,6 +36,7 @@ const stepUpTokens = new Set<string>()
 const webauthn = {
   listCredentials: async () => [],
   hasCredentials: async () => hasPasskey,
+  setAdminOwner: async () => {},
   consumeStepUpToken: async (token: string) => stepUpTokens.delete(token),
   generateAuthenticationOptions: async () => { passkeyChecks++; return {} },
   verifyAuthentication: async () => { passkeyChecks++; return 't' },
@@ -46,7 +47,9 @@ const setKey = (k: string, v: string, ttl: number) => { store.set(k, v); expiry.
 const live = (k: string) => store.has(k) && expiry.get(k)! > Date.now()
 const redis = {
   get: async (k: string) => live(k) ? store.get(k)! : null,
-  set: async (k: string, v: string, _: string, ttl: number) => { setKey(k, v, ttl) },
+  set: async (k: string, v: string, _: string, ttl: number) => { setKey(k, v, ttl); return 'OK' },
+  eval: async () => [1, 1, 5],
+  zrem: async () => 1,
   exists: async (k: string) => live(k) ? 1 : 0,
   del: async (k: string) => store.delete(k) ? 1 : 0,
   srem: async () => 1,

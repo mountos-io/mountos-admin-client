@@ -100,6 +100,10 @@ An admin can have up to 4 passkeys. A further passkey needs a proof: an
 existing passkey, an authenticator or backup code (native login), or a sign-in
 not older than 5 minutes.
 
+After 5 wrong authenticator or backup codes in 15 minutes, no code of that user
+is accepted until the 15 minutes end. A passkey and the open sessions continue
+to work. An authenticator code works one time only.
+
 A superadmin can remove the passkeys of another admin: for a native login in
 Settings, Invite Admin, Remove Passkeys, and for a Provider admin on the user
 page. This also ends the sessions of that admin, and the server writes a log
@@ -119,6 +123,9 @@ Redis. `REDIS_URL` is the value that the admin server uses.
      ```sh
      redis-cli -u "$REDIS_URL" GET "mountos:webauthn:owner:<username>"
      ```
+     Each sign-in of an admin writes this record. When the command gives
+     `(nil)`, sign out, sign in, and run the command again, or read the `sub`
+     value of the admin at the Provider.
 2. End the sessions. 604860 is the refresh token life of 7 days plus 60
    seconds. Use a larger value when the Provider sets a longer life.
    ```sh

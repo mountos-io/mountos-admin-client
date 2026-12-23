@@ -9,12 +9,12 @@ import { loadLocalAuthConfig } from './config'
 import { initPortalDb } from './db'
 import { PortalStore } from './store'
 import { PORTAL_STATUS, TOKEN_KIND, type PortalUser } from './types'
-import { verifyCurrentFactor } from './factor'
+import { verifyCurrentFactor, verifyNewTotp } from './factor'
 import { portalSessionKeys, portalUsername, portalUserToAdmin } from './identity'
 import { initEmailSender, sendInviteEmail, sendPasswordResetEmail } from './email'
 import {
   hashPassword, verifyPassword, PASSWORD_ALGO, MIN_PASSWORD_LENGTH,
-  generateTotpSecret, totpEnrollUri, verifyTotpCode,
+  generateTotpSecret, totpEnrollUri,
   encryptTotpSecret,
   generateBackupCodes, hashBackupCode,
   generateOpaqueToken, hashOpaqueToken,
@@ -33,9 +33,25 @@ const keyEnroll = (userId: string) => `mountos:localauth:enroll:${userId}`
 const revokePortalSessions = (user: PortalUser) =>
   Promise.all(portalSessionKeys(user).map((k) => dashboardAuth.revokeUserSessions(k)))
 
+// Makes a change that must end all sessions of the user. The first revoke stops the change when
+// Redis cannot store it. The second one ends a sign-in that used the old data during the change.
+async function changeAndRevoke<T>(user: PortalUser, change: () => Promise<T>): Promise<T> {
+  await revokePortalSessions(user)
+  const result = await change()
+  await revokePortalSessions(user)
+  return result
+}
+
+const CODE_REFUSED = 'The code is not correct or was already used.'
+
 interface PendingTotp {
   userId: string
   secretBase32: string
+}
+
+// proven: the start had a proof of a factor that the user had then.
+interface PendingEnroll extends PendingTotp {
+  proven: boolean
 }
 
 // A sign-in that waits for a second factor. authTime is the time of its password check.
@@ -105,7 +121,7 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
     return backupCodes
   }
 
-  const verifyFactor = (user: PortalUser, code: string | undefined) => verifyCurrentFactor(store, cfg, user, code)
+  const verifyFactor = (user: PortalUser, code: unknown) => verifyCurrentFactor(store, cfg, user, code)
 
   const requireSession = sessionAuth({ cookie: true })
   // For the routes that give or change access.
@@ -159,7 +175,7 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
     await dashboardAuth.requireActive(portalUserToAdmin(user))
     if (!await verifyFactor(user, code)) {
       authFailuresTotal.inc({ type: 'local_mfa' })
-      return c.json({ status: 'failure', message: 'invalid code' }, 401)
+      return c.json({ status: 'failure', message: CODE_REFUSED }, 401)
     }
 
     await redis.del(keyMfa(challengeId))
@@ -207,15 +223,19 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
     const raw = await redis.get(keySetup(setupToken))
     if (!raw) return c.json({ status: 'failure', message: 'setup expired' }, 401)
     const pending = JSON.parse(raw) as PendingTotp & PendingSignIn
-    if (!verifyTotpCode(pending.secretBase32, code)) {
-      return c.json({ status: 'failure', message: 'invalid code' }, 401)
-    }
     const user = await store.findById(pending.userId)
     if (!user) return c.json({ status: 'failure', message: 'invalid setup' }, 401)
 
     // Before the enrollment: a refusal after it would lose the backup codes, which show only once.
     await dashboardAuth.refuseRevoked(portalUsername(user), pending.authTime)
     await dashboardAuth.requireActive(portalUserToAdmin(user))
+    // The setup had only the password as proof, so it cannot replace a factor that exists now.
+    if (user.totpEnabledAt || await webauthnManager.hasCredentials(user.id)) {
+      return c.json({ status: 'failure', message: 'setup expired' }, 401)
+    }
+    if (!await verifyNewTotp(user.id, pending.secretBase32, code)) {
+      return c.json({ status: 'failure', message: CODE_REFUSED }, 401)
+    }
     const backupCodes = await finishTotpEnrollment(user, pending.secretBase32)
     await redis.del(keySetup(setupToken))
     return c.json({ ...(await issueSession(c, webauthnManager, portalUserToAdmin(user), pending.authTime)), backupCodes })
@@ -246,7 +266,7 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
     }
     const { currentCode } = await readJson<{ currentCode: string }>(c)
     if (!await verifyFactor(user, currentCode)) {
-      return c.json({ status: 'failure', message: 'current authenticator or backup code required' }, 403)
+      return c.json({ status: 'failure', message: currentCode ? CODE_REFUSED : 'current authenticator or backup code required' }, 403)
     }
     const backupCodes = generateBackupCodes()
     await store.replaceBackupCodes(user.id, backupCodes.map((code) => hashBackupCode(code, cfg.passwordPepper)))
@@ -269,7 +289,7 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
     const { credentialId, code } = await readJson<{ credentialId: string; code: string }>(c)
     if (!credentialId) return c.json({ status: 'failure', message: 'invalid request' }, 400)
     if (!await verifyFactor(user, code)) {
-      return c.json({ status: 'failure', message: 'current authenticator or backup code required' }, 403)
+      return c.json({ status: 'failure', message: code ? CODE_REFUSED : 'current authenticator or backup code required' }, 403)
     }
     const deleted = await webauthnManager.deleteCredential(user.id, credentialId)
     if (!deleted) return c.json({ status: 'failure', message: 'credential not found' }, 404)
@@ -285,10 +305,11 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
     const user = await store.findById(caller.id)
     if (!user) return c.json({ status: 'failure', message: 'not found' }, 404)
 
+    const proven = !!user.totpEnabledAt || await webauthnManager.hasCredentials(user.id)
     if (user.totpEnabledAt) {
       const { currentCode } = await readJson<{ currentCode: string }>(c)
       if (!await verifyFactor(user, currentCode)) {
-        return c.json({ status: 'failure', message: 'current authenticator or backup code required to rotate 2FA' }, 403)
+        return c.json({ status: 'failure', message: currentCode ? CODE_REFUSED : 'current authenticator or backup code required to rotate 2FA' }, 403)
       }
     } else {
       // A code of the new authenticator is a proof for a further passkey, so a user who has a
@@ -298,7 +319,7 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
     }
 
     const secretBase32 = generateTotpSecret()
-    const pending: PendingTotp = { userId: user.id, secretBase32 }
+    const pending: PendingEnroll = { userId: user.id, secretBase32, proven }
     await redis.set(keyEnroll(user.id), JSON.stringify(pending), 'EX', TOTP_SETUP_TTL)
     return c.json({ secretBase32, otpauthUri: totpEnrollUri(secretBase32, user.email) })
   })
@@ -309,18 +330,22 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
     if (!code) return c.json({ status: 'failure', message: 'invalid request' }, 400)
     const raw = await redis.get(keyEnroll(caller.id))
     if (!raw) return c.json({ status: 'failure', message: 'enrollment expired' }, 401)
-    const pending = JSON.parse(raw) as PendingTotp
-    if (!verifyTotpCode(pending.secretBase32, code)) {
-      return c.json({ status: 'failure', message: 'invalid code' }, 401)
-    }
+    const pending = JSON.parse(raw) as PendingEnroll
     const user = await store.findById(caller.id)
     if (!user) return c.json({ status: 'failure', message: 'not found' }, 404)
-    const wasRotation = !!user.totpEnabledAt
-    const backupCodes = await finishTotpEnrollment(user, pending.secretBase32)
-    await redis.del(keyEnroll(caller.id))
+    // The user got a passkey or an authenticator after the start, so the start had no proof of it.
+    if (!pending.proven && (user.totpEnabledAt || await webauthnManager.hasCredentials(user.id))) {
+      await redis.del(keyEnroll(user.id))
+      return c.json({ status: 'failure', message: 'Your sign-in factors have changed. Start the setup again.' }, 403)
+    }
+    if (!await verifyNewTotp(user.id, pending.secretBase32, code)) {
+      return c.json({ status: 'failure', message: CODE_REFUSED }, 401)
+    }
+    const finish = () => finishTotpEnrollment(user, pending.secretBase32)
     // A rotation invalidates every session, including this one: the whole
     // point is to shut out anyone who rode a hijacked session to get here.
-    if (wasRotation) await revokePortalSessions(user)
+    const backupCodes = await (user.totpEnabledAt ? changeAndRevoke(user, finish) : finish())
+    await redis.del(keyEnroll(caller.id))
     return c.json({ status: 'ok', backupCodes })
   })
 
@@ -351,8 +376,7 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
     const user = await store.consumeToken(hashOpaqueToken(token), TOKEN_KIND.resetPassword)
     if (!user) return c.json({ status: 'failure', message: 'invalid or expired token' }, 400)
     const passwordHash = await hashPassword(newPassword, cfg.passwordPepper)
-    await store.setPassword(user.id, passwordHash, PASSWORD_ALGO)
-    await revokePortalSessions(user)
+    await changeAndRevoke(user, () => store.setPassword(user.id, passwordHash, PASSWORD_ALGO))
     return c.json({ status: 'ok' })
   })
 
@@ -423,9 +447,8 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
     const user = await store.findByEmail(email.trim().toLowerCase())
     if (!user) return c.json({ status: 'failure', message: 'no portal account exists for this email yet. Invite them first.' }, 404)
 
-    await store.switchToAdminRole(user.id, role)
     // The role is a claim that a refresh copies, so a session keeps the old role until it ends.
-    await revokePortalSessions(user)
+    await changeAndRevoke(user, () => store.switchToAdminRole(user.id, role))
     return c.json({ status: 'ok' })
   })
 

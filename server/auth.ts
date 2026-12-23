@@ -25,6 +25,10 @@ export const nowSeconds = () => Math.floor(Date.now() / 1000)
 // The sessions of the user were revoked after the sign-in that made this token.
 export class SessionRevokedError extends Error {}
 
+// Redis did not store that the sessions of a user have ended, so they can still be valid. The
+// server answers 503.
+export class SessionRevokeError extends Error {}
+
 // The appserv user of the session, or its account, is deactivated. The server answers 401 and
 // clears the cookies.
 export class SessionInactiveError extends Error {}
@@ -345,17 +349,24 @@ class DashboardAuth {
     }
   }
 
+  // Ends all sessions of a user, or throws SessionRevokeError. The mark comes first, because it
+  // alone refuses every session and refresh token.
   async revokeUserSessions(username: string): Promise<number> {
-    const setKey = `mountos:user-refresh:${username}`
-    const jtis = await this.redis.smembers(setKey)
+    try {
+      await this.redis.set(`mountos:revoked:${username}`, String(nowSeconds()), 'EX', Math.max(this.config.sessionTTL, this.config.refreshTTL) + REVOKE_MARGIN)
 
-    const pipeline = this.redis.pipeline()
-    for (const jti of jtis) pipeline.del(`mountos:refresh:${jti}`)
-    pipeline.del(setKey)
-    pipeline.set(`mountos:revoked:${username}`, String(nowSeconds()), 'EX', Math.max(this.config.sessionTTL, this.config.refreshTTL) + REVOKE_MARGIN)
-    await pipeline.exec()
-
-    return jtis.length
+      const setKey = `mountos:user-refresh:${username}`
+      const jtis = await this.redis.smembers(setKey)
+      const pipeline = this.redis.pipeline()
+      for (const jti of jtis) pipeline.del(`mountos:refresh:${jti}`)
+      pipeline.del(setKey)
+      // exec resolves also when a command failed.
+      const failed = (await pipeline.exec())?.find(([err]) => err)
+      if (failed) throw failed[0]
+      return jtis.length
+    } catch (err) {
+      throw new SessionRevokeError('session revoke failed', { cause: err })
+    }
   }
 
   // Refuses a sign-in that is not later than the last revoke. A later sign-in passes, so a

@@ -6,7 +6,7 @@ import { PasskeyLimitError, PasskeyProofError, STEPUP_REGISTER, summarizeUserAge
 import { MAX_PASSKEYS } from '../src/lib/core/auth/passkeys'
 import type { LocalAuthConfig } from './localauth/types'
 import type { PortalStore } from './localauth/store'
-import { verifyCurrentFactor } from './localauth/factor'
+import { CodeLimitError, verifyCurrentFactor } from './localauth/factor'
 
 // A sign-in counts as a proof for this long.
 const FRESH_SIGN_IN = 5 * 60 // seconds
@@ -14,8 +14,8 @@ const FRESH_SIGN_IN = 5 * 60 // seconds
 const limitReached = (c: Context) =>
   c.json({ status: 'passkey-limit', message: `You have ${MAX_PASSKEYS} passkeys, which is the limit. Remove one first.` }, 409)
 
-const proofRequired = (c: Context, codeAllowed: boolean, message = 'Confirm your identity to add another passkey.') =>
-  c.json({ status: 'passkey-proof-required', message, codeAllowed }, 403)
+const proofRequired = (c: Context, codeAllowed: boolean, message = 'Confirm your identity to add another passkey.', status: 403 | 429 = 403) =>
+  c.json({ status: 'passkey-proof-required', message, codeAllowed }, status)
 
 // The WebAuthn ceremonies. They run after the auth middleware and before the general step-up,
 // because the authenticate routes make the step-up token. A user who has a passkey must give a
@@ -43,19 +43,26 @@ export function createPasskeyRoutes({ webauthnManager, portal }: {
     }
     const { code } = await c.req.json<{ code?: unknown }>().catch(() => ({ code: undefined }))
     if (typeof code !== 'string' || !code) return proofRequired(c, codeAllowed)
-    if (portal && portalUser && codeAllowed && await verifyCurrentFactor(portal.store, portal.cfg, portalUser, code)) return null
-    return proofRequired(c, codeAllowed, 'The code is not correct.')
+    try {
+      if (portal && portalUser && codeAllowed && await verifyCurrentFactor(portal.store, portal.cfg, portalUser, code)) return null
+    } catch (err) {
+      if (!(err instanceof CodeLimitError)) throw err
+      // The other proofs stay open.
+      return proofRequired(c, false, `${err.message} Use a passkey or sign in again.`, 429)
+    }
+    return proofRequired(c, codeAllowed, 'The code is not correct or was already used.')
   }
 
   app.post('/api/webauthn/register/options', async (c) => {
     const user = c.get('mountosUser')
+    // Before the refusals: an admin who cannot use its passkeys must be found too.
+    if (user.username && isAdmin(user.role)) await webauthnManager.setAdminOwner(user.username, user.id)
     const existing = await webauthnManager.listCredentials(user.id)
     if (existing.length >= MAX_PASSKEYS) return limitReached(c)
     if (existing.length > 0) {
       const refusal = await refuseWithoutProof(c)
       if (refusal) return refusal
     }
-    if (user.username && isAdmin(user.role)) await webauthnManager.setAdminOwner(user.username, user.id)
     return c.json(await webauthnManager.generateRegistrationOptions(user.id, user.name, existing))
   })
 

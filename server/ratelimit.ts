@@ -9,7 +9,8 @@ export interface RateLimitConfig {
   providerRules?: RateLimitRule[]
 }
 
-const LUA_SLIDE = `
+// Counts one try in a sliding window, unless the window is full.
+export const LUA_SLIDE = `
 local key = KEYS[1]
 local now = tonumber(ARGV[1])
 local window_ms = tonumber(ARGV[2])
