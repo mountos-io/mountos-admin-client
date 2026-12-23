@@ -481,27 +481,41 @@ describe.skipIf(!hasRedis)('passkeys', () => {
     expect([res.status, await count(portal), await status(session)]).toEqual([200, 0, 401])
   })
 
-  it('a revoke while the body of a request is open stops each change of a factor', async () => {
-    const held = async (user: AdminUser, path: string, body: object, { method = 'POST', token = '' } = {}) => {
-      const session = await dashboardAuth.signSessionToken(user, nowSeconds() - OLD)
-      let revokes = 0
-      // The first read of the body comes after the session check.
-      const stream = new ReadableStream({
-        async pull(controller) {
-          revokes++
-          await dashboardAuth.revokeUserSessions(user.username!)
-          controller.enqueue(new TextEncoder().encode(JSON.stringify(body)))
-          controller.close()
-        },
-      }, { highWaterMark: 0 })
-      const res = await app.request(path, {
-        method, body: stream, duplex: 'half',
-        headers: { authorization: `Bearer ${session}`, ...(token && { 'X-StepUp-Token': token }) },
-      } as RequestInit)
-      await redis.del(`mountos:revoked:${user.username}`)
-      return [res.status, revokes, (await res.json() as { message: string }).message]
+  const held = async (user: AdminUser, path: string, body: object, { method = 'POST', token = '' } = {}) => {
+    const session = await dashboardAuth.signSessionToken(user, nowSeconds() - OLD)
+    let revokes = 0
+    // The first read of the body comes after the session check.
+    const stream = new ReadableStream({
+      async pull(controller) {
+        revokes++
+        await dashboardAuth.revokeUserSessions(user.username!)
+        controller.enqueue(new TextEncoder().encode(JSON.stringify(body)))
+        controller.close()
+      },
+    }, { highWaterMark: 0 })
+    const res = await app.request(path, {
+      method, body: stream, duplex: 'half',
+      headers: { authorization: `Bearer ${session}`, ...(token && { 'X-StepUp-Token': token }) },
+    } as RequestInit)
+    await redis.del(`mountos:revoked:${user.username}`)
+    return [res.status, revokes, (await res.json() as { message: string }).message]
+  }
+  const refused = [401, 1, 'session revoked, sign in again']
+
+  it('a revoke while the body of a request is open stops each route that needs a session', async () => {
+    // The routes that take no session. Each other route that is not a GET must refuse.
+    const open = ['exchange', 'refresh', 'logout', 'local/login', 'local/mfa/verify', 'local/mfa/passkey/options',
+      'local/mfa/passkey/verify', 'local/totp/setup/verify', 'local/password/forgot', 'local/password/reset', 'local/invite/accept']
+      .map(path => `/api/auth/${path}`)
+    const routes = new Map(app.routes.filter(r => !['ALL', 'GET'].includes(r.method) && !open.includes(r.path)).map(r => [`${r.method} ${r.path}`, r]))
+    expect([...routes.keys()]).toEqual(expect.arrayContaining(['admin/role', 'invite/admin', 'invite/user', 'invite/resend']
+      .map(path => `POST /api/auth/local/${path}`).concat('POST /api/auth/revoke-user', 'POST /api/auth/remove-passkeys')))
+    for (const [name, { method, path }] of routes) {
+      expect([name, ...await held(root, path, {}, { method })]).toEqual([name, ...refused])
     }
-    const refused = [401, 1, 'session revoked, sign in again']
+  })
+
+  it('a revoke while the body of a request is open stops each change of a factor', async () => {
     const enrolled = { ...portalRow }
     Object.assign(portalRow!, { totp_secret_enc: null, totp_enabled_at: null })
     const { secretBase32 } = (await send(portal, '/api/auth/local/totp/enroll/start')).body

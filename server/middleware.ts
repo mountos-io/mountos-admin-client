@@ -6,7 +6,8 @@ import type { AdminUser } from './types'
 
 // Lets a request pass with the session of an active user. The state of the user can be up to
 // 60 seconds old, and fresh asks appserv each time. handleError answers for an inactive user and
-// for a failed lookup. cookie also accepts the session cookie.
+// for a failed lookup. cookie also accepts the session cookie. It reads the whole body and then asks
+// for a revoke again, because a slow body can hold a request open past the revoke of its session.
 export function sessionAuth({ cookie = false, fresh = false } = {}): MiddlewareHandler {
   return async (c, next) => {
     const authHeader = c.req.header('authorization')
@@ -26,13 +27,18 @@ export function sessionAuth({ cookie = false, fresh = false } = {}): MiddlewareH
     else await dashboardAuth.requireActiveCached(user)
     c.set('mountosUser', user)
     c.set('mountosAuthTime', authTime)
+    if (!['GET', 'HEAD'].includes(c.req.method)) {
+      // The request keeps the body for the route. A failed read fails there again.
+      await c.req.arrayBuffer().catch(() => {})
+      await refuseRevokedSession(c)
+    }
     await next()
   }
 }
 
 export const auth = sessionAuth()
 
-// Refuses a request whose session was revoked after its session check. A route calls it after it
-// read the body and just before the change, because a slow body can hold the request open.
+// Refuses a request whose session was revoked after its session check. sessionAuth calls it for each
+// request with a body, and a route that changes a factor calls it again just before the change.
 export const refuseRevokedSession = (c: Context) =>
   dashboardAuth.refuseRevoked(c.get('mountosUser').username, c.get('mountosAuthTime'))
