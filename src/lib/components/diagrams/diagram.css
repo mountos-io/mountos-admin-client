@@ -54,22 +54,21 @@
 
 .diagram-svg {
   display: block;
-  width: auto;
+  /* One user unit is 1rem / 12, so the smallest label (12 units) is 1rem high. */
+  width: var(--diagram-width, calc(var(--diagram-units) / 12 * 1rem * var(--diagram-scale, 1)));
   height: auto;
-  max-width: 100%;
-  max-height: 60vh;
   font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
 .diagram-svg text {
   fill: var(--d-text);
-  font-size: 1rem;
+  font-size: 16px;
   letter-spacing: -0.01em;
 }
 
-.diagram-svg .t-small { font-size: 0.7rem; fill: var(--d-text-muted); }
-.diagram-svg .t-mono { font-family: ui-monospace, Menlo, monospace; font-size: 0.7rem; }
-.diagram-svg .t-title { font-weight: 600; font-size: 1rem; }
+.diagram-svg .t-small { font-size: 12px; fill: var(--d-text-muted); }
+.diagram-svg .t-mono { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+.diagram-svg .t-title { font-weight: 600; font-size: 16px; }
 .diagram-svg .t-label { font-weight: 500; }
 .diagram-svg .t-muted { fill: var(--d-text-muted); }
 

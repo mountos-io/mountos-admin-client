@@ -1,6 +1,7 @@
 <script lang="ts">
   import * as Dialog from '#lib/components/ui/dialog/index.js'
   import { Button } from '#lib/components/ui/button/index.js'
+  import LoadingSpinner from '#lib/components/shared/LoadingSpinner.svelte'
   import BookOpen from '@lucide/svelte/icons/book-open'
   import { EXPLAINERS, explainerHref, type ExplainerTopic } from '#lib/components/explainers/index.js'
   import { useAuth } from '#lib/core/stores/auth.svelte.js'
@@ -41,10 +42,15 @@
       {/snippet}
     </Dialog.Trigger>
     <Dialog.Content class="sm:max-w-[82vw] w-full">
-      {@const Explainer = meta.component}
       <Dialog.Title class="text-base font-semibold">{meta.title}</Dialog.Title>
       <Dialog.Description class="text-sm text-muted-foreground">{meta.description}</Dialog.Description>
-      <Explainer />
+      {#await meta.load()}
+        <LoadingSpinner />
+      {:then { default: Explainer }}
+        <Explainer />
+      {:catch}
+        <p role="alert" class="text-sm text-destructive">The explainer did not load. Close this dialog and try again.</p>
+      {/await}
     </Dialog.Content>
   </Dialog.Root>
 {/if}

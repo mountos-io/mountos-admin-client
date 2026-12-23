@@ -7,9 +7,8 @@
      copysets), so the client never reaches the object store directly. -->
 <svg
   class="diagram-svg"
+  style="--diagram-units: 960"
   viewBox="0 0 960 312"
-  width="960"
-  height="312"
   xmlns="http://www.w3.org/2000/svg"
   role="img"
   aria-label="Two storage types over the same S3-compatible object store. Object: the client reads and writes objects directly against the object store. Block: the client does block I/O against a block-volume facade (the blockserv copysets), which hides the same object store behind it. The client never reaches the object store directly in block mode."
@@ -65,8 +64,8 @@
   <g transform="translate(300,188)">
     <rect class="n-core" x="0" y="0" width="240" height="88" rx="8" />
     <text x="16" y="28" class="t-title" style="font-size:13px">Block volume</text>
-    <text x="16" y="50" class="t-small" style="font-size:10px">blockserv copysets</text>
-    <text x="16" y="70" class="t-small" style="font-size:10px">fronts object store · caches parts</text>
+    <text x="16" y="50" class="t-small" style="font-size:12px">blockserv copysets</text>
+    <text x="16" y="70" class="t-small" style="font-size:12px">fronts object store · caches parts</text>
   </g>
 
   <!-- Same object store box as the object row -->

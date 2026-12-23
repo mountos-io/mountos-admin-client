@@ -4,6 +4,7 @@
   import { Button } from '#lib/components/ui/button/index.js';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import { EXPLAINERS, isExplainerTopic } from '#lib/components/explainers/index.js';
+  import LoadingSpinner from '#lib/components/shared/LoadingSpinner.svelte';
   import { useAuth } from '#lib/core/stores/auth.svelte.js';
   import { showErrorToast } from '#lib/core/utils/toast.js';
 
@@ -28,13 +29,12 @@
 
 <svelte:head><title>{meta ? meta.title : 'How it works'} · mountOS Admin</title></svelte:head>
 
-<div class={`mx-auto space-y-5 p-4 sm:p-6 ${meta?.fullPage ? 'max-w-[1720px]' : 'max-w-3xl'}`}>
+<div class="mx-auto max-w-[1720px] space-y-5">
   {#if !meta}
     <h1 class="text-xl font-bold tracking-tight">How it works</h1>
     <p class="text-sm text-muted-foreground">Unknown topic.</p>
     <Button variant="outline" size="sm" onclick={back}>Go back</Button>
   {:else}
-    {@const Explainer = meta.component}
     <div class="flex items-center gap-2">
       <Button variant="ghost" size="icon" class="min-h-[44px] min-w-[44px]" aria-label="Go back" onclick={back}>
         <ArrowLeft class="size-4" aria-hidden="true" />
@@ -42,6 +42,12 @@
       <h1 class="text-xl font-bold tracking-tight">{meta.title}</h1>
     </div>
     <p class="text-sm text-muted-foreground">{meta.description}</p>
-    <Explainer />
+    {#await meta.load()}
+      <LoadingSpinner />
+    {:then { default: Explainer }}
+      <Explainer />
+    {:catch}
+      <p role="alert" class="text-sm text-destructive">The explainer did not load. Reload the page to try again.</p>
+    {/await}
   {/if}
 </div>

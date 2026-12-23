@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DiagramViewer from '#lib/components/shared/DiagramViewer.svelte'
   import SystemMotion from '#lib/components/diagrams/SystemMotion.svelte'
 
   const facets = [
@@ -26,11 +27,13 @@
 </script>
 
 <div class="space-y-4">
-  <SystemMotion />
+  <DiagramViewer ariaLabel="mountOS system diagram">
+    <SystemMotion />
+  </DiagramViewer>
 
   <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
     {#each facets as facet (facet.title)}
-      <div class="rounded-lg border bg-card p-4">
+      <div class="border bg-card p-4">
         <div class="text-sm font-semibold text-foreground">{facet.title}</div>
         <p class="mt-1.5 text-sm leading-relaxed text-muted-foreground">{facet.body}</p>
       </div>

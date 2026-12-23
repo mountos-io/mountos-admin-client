@@ -327,8 +327,8 @@
 
       <rect class="box-outer" x="680" y="-70" width="120" height="48" rx="3" />
       <rect class="box-inner" x="684" y="-66" width="112" height="40" rx="2" />
-      <text class="t-box" x="740" y="-50" text-anchor="middle" style="font-size:0.7rem">SDK</text>
-      <text class="t-boxsm" x="740" y="-34" text-anchor="middle">ts · go · rust</text>
+      <text class="t-box" x="740" y="-50" text-anchor="middle" style="font-size:12px">SDK</text>
+      <text class="t-boxsm" x="740" y="-34" text-anchor="middle" style="letter-spacing:0">ts · go · rust</text>
 
       <text class="t-lbl" x="736" y="-88" text-anchor="middle">delegation · ?token=xxx</text>
       <text class="t-lbl" x="752" y="16">admin api</text>
@@ -394,21 +394,21 @@
     <g>
       <rect class="box-outer" x="600" y="303" width="120" height="68" rx="3" />
       <rect class="box-inner" x="604" y="307" width="112" height="60" rx="2" />
-      <text class="t-box" x="660" y="322" text-anchor="middle" style="font-size:0.7rem">metadata</text>
+      <text class="t-box" x="660" y="322" text-anchor="middle" style="font-size:12px">metadata</text>
       <text class="t-boxsm" x="660" y="337" text-anchor="middle">meta</text>
       <path class="divider" d="M612,345 H708" />
       <text class="t-boxsm" x="660" y="360" text-anchor="middle">+ gc</text>
 
       <rect class="box-outer" x="760" y="303" width="120" height="68" rx="3" />
       <rect class="box-inner" x="764" y="307" width="112" height="60" rx="2" />
-      <text class="t-box" x="820" y="322" text-anchor="middle" style="font-size:0.7rem">metadata</text>
+      <text class="t-box" x="820" y="322" text-anchor="middle" style="font-size:12px">metadata</text>
       <text class="t-boxsm" x="820" y="337" text-anchor="middle">meta</text>
       <path class="divider" d="M772,345 H868" />
       <text class="t-boxsm" x="820" y="360" text-anchor="middle">+ gc</text>
 
       <rect class="box-outer" x="920" y="303" width="120" height="68" rx="3" />
       <rect class="box-inner" x="924" y="307" width="112" height="60" rx="2" />
-      <text class="t-box" x="980" y="322" text-anchor="middle" style="font-size:0.7rem">metadata</text>
+      <text class="t-box" x="980" y="322" text-anchor="middle" style="font-size:12px">metadata</text>
       <text class="t-boxsm" x="980" y="337" text-anchor="middle">meta</text>
       <path class="divider" d="M932,345 H1028" />
       <text class="t-boxsm" x="980" y="360" text-anchor="middle">+ gc</text>
@@ -474,16 +474,16 @@
 
       <rect class="box-outer" x="640" y="630" width="120" height="54" rx="3" />
       <rect class="box-inner" x="644" y="634" width="112" height="46" rx="2" />
-      <text class="t-box" x="700" y="652" text-anchor="middle" style="font-size:0.7rem">storage</text>
+      <text class="t-box" x="700" y="652" text-anchor="middle" style="font-size:12px">storage</text>
       <text class="t-boxsm" x="700" y="670" text-anchor="middle">placement a</text>
 
       <rect class="box-outer" x="900" y="630" width="120" height="54" rx="3" />
       <rect class="box-inner" x="904" y="634" width="112" height="46" rx="2" />
-      <text class="t-box" x="960" y="652" text-anchor="middle" style="font-size:0.7rem">storage</text>
+      <text class="t-box" x="960" y="652" text-anchor="middle" style="font-size:12px">storage</text>
       <text class="t-boxsm" x="960" y="670" text-anchor="middle">placement b</text>
 
       <text class="t-lbl t-cyan" x="830" y="645" text-anchor="middle">COPYSET</text>
-      <text class="t-lbl" x="830" y="670" text-anchor="middle" style="font-size:0.6rem">sync</text>
+      <text class="t-lbl" x="830" y="670" text-anchor="middle" style="font-size:12px">sync</text>
     </g>
 
     <!-- object storage -->
@@ -542,7 +542,7 @@
     --sm-dot: oklch(0.66 0.02 248);
     --sm-green: oklch(0.59 0.14 153);
     --sm-blue: oklch(0.57 0.15 259);
-    --sm-amber: oklch(0.58 0.11 76);
+    --sm-amber: oklch(0.52 0.11 76);
     --sm-panel: oklch(1 0 0);
     --sm-hub-fill: oklch(0.97 0.01 158);
     --sm-cyl-fill: oklch(0.96 0.01 260);
@@ -558,11 +558,8 @@
     --sm-bright: oklch(0.42 0.02 248);
     --sm-cyan-lbl: oklch(0.51 0.09 215);
     position: relative;
-    margin: 0 0 24px;
-    padding: 8px;
+    margin: 0;
     background: var(--sm-bg);
-    border-radius: var(--radius-xl);
-    border: 1px solid var(--sm-border);
   }
   :global(.dark) .system-motion {
     --sm-bg: oklch(0.15 0.01 258);
@@ -588,15 +585,16 @@
     --sm-bright: oklch(0.76 0.02 254);
     --sm-cyan-lbl: oklch(0.74 0.07 208);
   }
-  .system-motion svg {
-    width: 100%;
+  .system-motion > svg {
+    /* One user unit is 1rem / 12, so the smallest label (12 units) is 1rem high. */
+    width: var(--diagram-width, calc(1680 / 12 * 1rem * var(--diagram-scale, 1)));
     height: auto;
     display: block;
   }
   .ctl {
-    position: absolute;
-    top: 10px;
-    right: 10px;
+    position: sticky;
+    top: 0;
+    left: 0;
     z-index: 2;
     display: inline-flex;
     align-items: center;
@@ -604,7 +602,7 @@
     width: 32px;
     height: 32px;
     padding: 0;
-    border-radius: 4px;
+    border-radius: 0;
     border: 1px solid var(--sm-border);
     background: var(--sm-panel);
     color: var(--sm-dim);
@@ -635,13 +633,13 @@
   text {
     font-family: ui-monospace, Menlo, monospace;
   }
-  .t-title { fill: var(--sm-ink); font-size: 1.5rem; font-weight: 700; letter-spacing: 2px; }
-  .t-sub   { fill: var(--sm-dim); font-size: 0.7rem; letter-spacing: 1px; }
-  .t-box   { fill: var(--sm-ink); font-size: 1rem; font-weight: 600; letter-spacing: 2px; }
-  .t-boxsm { fill: var(--sm-dim); font-size: 0.7rem; letter-spacing: 1px; }
-  .t-lbl   { fill: var(--sm-dim); font-size: 0.7rem; letter-spacing: 1px; }
-  .t-hub   { fill: var(--sm-green); font-size: 1rem; font-weight: 700; letter-spacing: 3px; }
-  .t-ssd   { fill: var(--sm-dim); font-size: 0.7rem; letter-spacing: 2px; }
+  .t-title { fill: var(--sm-ink); font-size: 24px; font-weight: 700; letter-spacing: 2px; }
+  .t-sub   { fill: var(--sm-dim); font-size: 12px; letter-spacing: 1px; }
+  .t-box   { fill: var(--sm-ink); font-size: 16px; font-weight: 600; letter-spacing: 2px; }
+  .t-boxsm { fill: var(--sm-dim); font-size: 12px; letter-spacing: 1px; }
+  .t-lbl   { fill: var(--sm-dim); font-size: 12px; letter-spacing: 1px; }
+  .t-hub   { fill: var(--sm-green); font-size: 16px; font-weight: 700; letter-spacing: 3px; }
+  .t-ssd   { fill: var(--sm-dim); font-size: 12px; letter-spacing: 2px; }
   .t-amber { fill: var(--sm-amber); }
   .t-bright { fill: var(--sm-bright); }
   .t-cyan  { fill: var(--sm-cyan-lbl); }

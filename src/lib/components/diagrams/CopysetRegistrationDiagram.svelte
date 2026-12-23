@@ -7,9 +7,8 @@
      that's covered by the block-storage explainer, not this one. -->
 <svg
   class="diagram-svg"
+  style="--diagram-units: 700"
   viewBox="0 0 700 300"
-  width="700"
-  height="300"
   xmlns="http://www.w3.org/2000/svg"
   role="img"
   aria-label="Registering a copyset: give it a name (or leave it blank to auto-generate one), and two paired servers, each with its own SSD, are created together, named from it. Add multiple registers several such pairs in one step, every name auto-generated."
@@ -47,18 +46,18 @@
     <g transform="translate(16,44)">
       <rect class="n-core" x="0" y="0" width="106" height="50" rx="6" />
       <text x="53" y="22" text-anchor="middle" class="t-title" style="font-size:12px">Server</text>
-      <text x="53" y="40" text-anchor="middle" class="t-mono" style="font-size:10px">web-tier-1-a</text>
+      <text x="53" y="40" text-anchor="middle" class="t-mono" style="font-size:12px">web-tier-1-a</text>
       <line class="edge" x1="53" y1="50" x2="53" y2="60" />
       <rect class="n-storage" x="18" y="60" width="70" height="32" rx="5" />
-      <text x="53" y="80" text-anchor="middle" class="t-label" style="font-size:11px">SSD</text>
+      <text x="53" y="80" text-anchor="middle" class="t-label" style="font-size:12px">SSD</text>
     </g>
     <g transform="translate(138,44)">
       <rect class="n-core" x="0" y="0" width="106" height="50" rx="6" />
       <text x="53" y="22" text-anchor="middle" class="t-title" style="font-size:12px">Server</text>
-      <text x="53" y="40" text-anchor="middle" class="t-mono" style="font-size:10px">web-tier-1-b</text>
+      <text x="53" y="40" text-anchor="middle" class="t-mono" style="font-size:12px">web-tier-1-b</text>
       <line class="edge" x1="53" y1="50" x2="53" y2="60" />
       <rect class="n-storage" x="18" y="60" width="70" height="32" rx="5" />
-      <text x="53" y="80" text-anchor="middle" class="t-label" style="font-size:11px">SSD</text>
+      <text x="53" y="80" text-anchor="middle" class="t-label" style="font-size:12px">SSD</text>
     </g>
     <line class="edge-accent" x1="122" y1="69" x2="138" y2="69" marker-start="url(#crd-bi-start)" marker-end="url(#crd-bi-end)" />
     <text x="130" y="178" text-anchor="middle" class="t-small t-muted">paired together,</text>
@@ -66,13 +65,13 @@
   </g>
 
   <!-- Bulk hint: a faint stack behind/beside, "many at once" -->
-  <g transform="translate(520,75)" opacity="0.55">
+  <g transform="translate(520,75)" opacity="0.75">
     <rect x="10" y="10" width="150" height="120" rx="10" fill="var(--d-surface-alt)" stroke="var(--d-stroke-muted)" stroke-width="1" stroke-dasharray="5 3" />
     <rect x="5" y="5" width="150" height="120" rx="10" fill="var(--d-surface-alt)" stroke="var(--d-stroke-muted)" stroke-width="1" stroke-dasharray="5 3" />
     <rect x="0" y="0" width="150" height="120" rx="10" fill="var(--d-surface-alt)" stroke="var(--d-stroke-muted)" stroke-width="1" stroke-dasharray="5 3" />
     <text x="75" y="30" text-anchor="middle" class="t-title" style="font-size:12px">Copyset</text>
-    <text x="75" y="60" text-anchor="middle" class="t-mono" style="font-size:9px">···-a</text>
-    <text x="75" y="76" text-anchor="middle" class="t-mono" style="font-size:9px">···-b</text>
+    <text x="75" y="60" text-anchor="middle" class="t-mono" style="font-size:12px">···-a</text>
+    <text x="75" y="76" text-anchor="middle" class="t-mono" style="font-size:12px">···-b</text>
   </g>
   <path class="edge-muted" d="M 490 145 C 500 120, 510 110, 520 110" />
   <text x="595" y="230" text-anchor="middle" class="t-small t-muted">"Add multiple":</text>

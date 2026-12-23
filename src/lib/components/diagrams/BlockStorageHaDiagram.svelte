@@ -34,9 +34,8 @@
      Object storage is the durable floor. -->
 <svg
   class="diagram-svg"
+  style="--diagram-units: 1000"
   viewBox="0 0 1000 850"
-  width="1000"
-  height="850"
   xmlns="http://www.w3.org/2000/svg"
   role="img"
   aria-label="A block storage is served by K independent 2-node copysets, admin-adjustable in count; two copysets are shown. Each copyset's two blockserv nodes, each with its own attached volume, replicate only within that copyset; copysets never replicate with each other. A volume does not draw on the whole pool: each volume sets its own working-set copyset count, 3 by default and admin-editable, so volumes commonly share a copyset. Two example volumes are shown below the pool: Volume A's working set spans both copysets pictured, Volume B's spans only Copyset 2, so Copyset 2 is shared between them. A client discovers its volume's working-set endpoints via appserv, then resolves each write to one copyset in that working set. Every copyset is backed by the region's object storage."
@@ -86,30 +85,30 @@
 
       <!-- Member A -->
       <g transform="translate(20,50)">
-        <text x="180" y="-6" text-anchor="end" class="t-small t-muted" style="font-size:10px">Member {p.memberA}</text>
+        <text x="180" y="-6" text-anchor="end" class="t-small t-muted" style="font-size:12px">Member {p.memberA}</text>
         <g class="n-core">
           <rect x="0" y="0" width="180" height="58" rx="6" />
           <text x="12" y="22" class="t-title" style="font-size:12px">blockserv</text>
-          <text x="12" y="40" class="t-small" style="font-size:10px">service node</text>
+          <text x="12" y="40" class="t-small" style="font-size:12px">service node</text>
         </g>
         <line class="edge" x1="90" y1="58" x2="90" y2="70" />
         <rect x="0" y="70" width="180" height="58" rx="6" class="fill-surface" stroke="var(--d-stroke-muted)" stroke-width="1" />
-        <text x="12" y="92" class="t-label" style="font-size:11px">volume</text>
-        <text x="12" y="110" class="t-mono" style="font-size:10px">BLOCK_VOLUME_ID</text>
+        <text x="12" y="92" class="t-label" style="font-size:12px">volume</text>
+        <text x="12" y="110" class="t-mono" style="font-size:12px">BLOCK_VOLUME_ID</text>
       </g>
 
       <!-- Member B -->
       <g transform="translate(240,50)">
-        <text x="180" y="-6" text-anchor="end" class="t-small t-muted" style="font-size:10px">Member {p.memberB}</text>
+        <text x="180" y="-6" text-anchor="end" class="t-small t-muted" style="font-size:12px">Member {p.memberB}</text>
         <g class="n-core">
           <rect x="0" y="0" width="180" height="58" rx="6" />
           <text x="12" y="22" class="t-title" style="font-size:12px">blockserv</text>
-          <text x="12" y="40" class="t-small" style="font-size:10px">service node</text>
+          <text x="12" y="40" class="t-small" style="font-size:12px">service node</text>
         </g>
         <line class="edge" x1="90" y1="58" x2="90" y2="70" />
         <rect x="0" y="70" width="180" height="58" rx="6" class="fill-surface" stroke="var(--d-stroke-muted)" stroke-width="1" />
-        <text x="12" y="92" class="t-label" style="font-size:11px">volume</text>
-        <text x="12" y="110" class="t-mono" style="font-size:10px">BLOCK_VOLUME_ID</text>
+        <text x="12" y="92" class="t-label" style="font-size:12px">volume</text>
+        <text x="12" y="110" class="t-mono" style="font-size:12px">BLOCK_VOLUME_ID</text>
       </g>
 
       <!-- Peer replication within this copyset only -->
@@ -133,14 +132,14 @@
       <rect x="0" y="0" width="320" height="80" rx="8" fill="var(--d-surface)"
         stroke="var(--d-stroke-muted)" stroke-width="1" stroke-dasharray="4 3" />
       <text x="16" y="24" class="t-title" style="font-size:12px">Volume {v.key}</text>
-      <text x="16" y="44" class="t-small" style="font-size:10px">{v.note}</text>
-      <text x="16" y="62" class="t-small t-muted" style="font-size:9px">BLOCK_VOLUME_ID (own copysets, not the whole pool)</text>
+      <text x="16" y="44" class="t-small" style="font-size:12px">{v.note}</text>
+      <text x="16" y="62" class="t-small t-muted" style="font-size:12px">BLOCK_VOLUME_ID (own copysets, not the whole pool)</text>
     </g>
     {#each v.targets as t (t)}
       <path class="edge-muted" d="M {v.x + 160} 445 L {copysetBottomX[t]} 412" marker-end="url(#ha-arrow-muted)" />
     {/each}
   {/each}
-  <text x="500" y="440" text-anchor="middle" class="t-small t-muted" style="font-size:9px">draws from</text>
+  <text x="500" y="440" text-anchor="middle" class="t-small t-muted" style="font-size:12px">draws from</text>
 
   <!-- copysets -> object storage: both persist to the same shared floor -->
   <path class="edge-muted" d="M 480 410 L 500 430 L 520 410" />
@@ -151,7 +150,7 @@
   <g transform="translate(70,704)">
     <rect class="n-storage" x="0" y="0" width="860" height="48" rx="8" />
     <text x="20" y="20" class="t-title" style="font-size:12px">Backing object storage · the durable source of truth behind every copyset's cache</text>
-    <text x="20" y="38" class="t-small" style="font-size:10px">S3 · GCS · B2 · Azure · MinIO · on-prem</text>
+    <text x="20" y="38" class="t-small" style="font-size:12px">S3 · GCS · B2 · Azure · MinIO · on-prem</text>
   </g>
 
   <!-- Legend -->
