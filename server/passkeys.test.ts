@@ -48,7 +48,8 @@ const connect = async () => {
 }
 const pool = { query: portalQuery, connect } as never
 vi.mock('./localauth/db', () => ({ initPortalDb: () => pool, portalDb: () => pool }))
-vi.mock('./localauth/email', () => ({ initEmailSender: async () => {} }))
+const sendReset = vi.hoisted(() => vi.fn(async (_to: string, _name: string, _url: string) => {}))
+vi.mock('./localauth/email', () => ({ initEmailSender: async () => {}, sendPasswordResetEmail: sendReset }))
 
 const ORIGIN = 'http://localhost:5173'
 const sha256 = (b: string | Buffer) => createHash('sha256').update(b).digest()
@@ -601,6 +602,35 @@ describe.skipIf(!hasRedis)('passkeys', () => {
     expect((await ask('/api/auth/local/config'))[0]).toBe(200)
     expect((await ask('/api/me'))[0]).toBe(401)
     expect((await ask('/api/auth/logout', {}))[0]).not.toBe(503)
+  })
+
+  it('a password reset request has the same answer for each address, also when a step for an account fails or waits', async () => {
+    const ask = async (email: string) => {
+      const res = await app.request('/api/auth/local/password/forgot', { method: 'POST', body: JSON.stringify({ email }) })
+      return [res.status, [...res.headers], await res.text()]
+    }
+    const unknown = await ask('unknown@example.com')
+    expect([unknown[0], unknown[2]]).toEqual([200, '{"status":"ok"}'])
+    expect(await ask('e@example.com')).toEqual(unknown)
+    await vi.waitFor(() => expect(sendReset).toHaveBeenCalledWith('e@example.com', 'n', expect.stringMatching(/\/password\/reset\?token=./)))
+
+    const never = new Promise<never>(() => {})
+    const fail = async () => { throw new Error('refused for e@example.com') }
+    for (const step of [
+      vi.spyOn(PortalStore.prototype, 'lastTokenIssuedAt'), vi.spyOn(PortalStore.prototype, 'createToken'), sendReset,
+    ] as MockInstance<() => Promise<never>>[]) {
+      vi.mocked(console.error).mockClear()
+      step.mockImplementationOnce(fail)
+      expect(await ask('e@example.com')).toEqual(unknown)
+      await vi.waitFor(() => expect(console.error).toHaveBeenCalledTimes(1))
+      const log = vi.mocked(console.error).mock.calls.flat().join(' ')
+      expect(log).toContain(`cannot send the password reset link for user ${portal.id}: Error: refused for (address)`)
+      expect(log).not.toContain('e@example.com')
+      step.mockImplementationOnce(() => never)
+      expect(await ask('e@example.com')).toEqual(unknown)
+    }
+    vi.mocked(PortalStore.prototype.lastTokenIssuedAt).mockRestore()
+    vi.mocked(PortalStore.prototype.createToken).mockRestore()
   })
 
   it('a sign-out while the body of a request is open stops the request', async () => {

@@ -86,17 +86,20 @@ async function readJson<T extends object>(c: Context): Promise<Partial<T>> {
   return c.req.json<T>().catch(() => ({}))
 }
 
-// The DB write (invite row, token, password change) is the durable half of
-// these operations and must not roll back just because the email provider is
-// down or misconfigured — that would also turn "does this email have an
-// account" into an observable 200-vs-500 side channel on password/forgot.
-// Callers report `emailSent` so the UI can say "created, but delivery failed."
-async function trySendEmail(send: () => Promise<void>): Promise<boolean> {
+// Logs a failed mail step. The error of the mail provider can have the address, which is not logged.
+function logMailFailure(user: PortalUser, step: string, err: unknown): void {
+  const text = err instanceof Error ? err.stack ?? err.message : String(err)
+  console.error(`localauth: cannot ${step} for user ${user.id}:`, text.replaceAll(user.email, '(address)'))
+}
+
+// Sends an invite. The invite is stored before this, and a failed send does not remove it, so the
+// answer has `emailSent` and the page can say that the delivery failed.
+async function trySendInvite(user: PortalUser, acceptUrl: string): Promise<boolean> {
   try {
-    await send()
+    await sendInviteEmail(user.email, user.name, acceptUrl)
     return true
-  } catch (e) {
-    console.error('localauth: email send failed:', e)
+  } catch (err) {
+    logMailFailure(user, 'send the invite', err)
     return false
   }
 }
@@ -139,6 +142,15 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
       user.id, encryptTotpSecret(secretBase32, cfg.totpEncKey), backupCodes.map((code) => hashBackupCode(code, cfg.passwordPepper)),
     )
     return backupCodes
+  }
+
+  // Sends no link when the last one is newer than the cooldown.
+  async function sendResetLink(user: PortalUser): Promise<void> {
+    const last = await store.lastTokenIssuedAt(user.id, TOKEN_KIND.resetPassword)
+    if (last && Date.now() - last.getTime() < RESEND_COOLDOWN_SECONDS * 1000) return
+    const { token, hash } = generateOpaqueToken()
+    await store.createToken(user.id, TOKEN_KIND.resetPassword, hash, RESET_TTL)
+    await sendPasswordResetEmail(user.email, user.name, `${cfg.appUrl}/password/reset?token=${token}`)
   }
 
   const verifyFactor = (use: CodeUse, user: PortalUser, code: unknown) => verifyCurrentFactor(use, store, cfg, user, code)
@@ -383,18 +395,11 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
   app.post('/api/auth/local/password/forgot', async (c) => {
     const { email } = await readJson<{ email: string }>(c)
     const user = email ? await store.findByEmail(email.trim().toLowerCase()) : null
-    if (user && user.status === PORTAL_STATUS.active) {
-      const lastIssuedAt = await store.lastTokenIssuedAt(user.id, TOKEN_KIND.resetPassword)
-      const withinCooldown = lastIssuedAt && (Date.now() - lastIssuedAt.getTime()) / 1000 < RESEND_COOLDOWN_SECONDS
-      // A cooldown hit still returns 200 below, same as an unknown address —
-      // a 429 here would itself reveal that the account exists.
-      if (!withinCooldown) {
-        const { token, hash } = generateOpaqueToken()
-        await store.createToken(user.id, TOKEN_KIND.resetPassword, hash, RESET_TTL)
-        await trySendEmail(() => sendPasswordResetEmail(user.email, user.name, `${cfg.appUrl}/password/reset?token=${token}`))
-      }
+    // The answer does not wait for the mail, and has no error of it. Its status and its time would
+    // otherwise show that the address has an account.
+    if (user?.status === PORTAL_STATUS.active) {
+      void sendResetLink(user).catch((err: unknown) => logMailFailure(user, 'send the password reset link', err))
     }
-    // Always 200 — do not reveal whether the address has an account.
     return c.json({ status: 'ok' })
   })
 
@@ -462,7 +467,7 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
     const user = await store.createInvite({ email: email.trim().toLowerCase(), name: name.trim(), role })
     const { token, hash } = generateOpaqueToken()
     await store.createToken(user.id, TOKEN_KIND.invite, hash, INVITE_TTL)
-    const emailSent = await trySendEmail(() => sendInviteEmail(user.email, user.name, `${cfg.appUrl}/invite/accept?token=${token}`))
+    const emailSent = await trySendInvite(user, `${cfg.appUrl}/invite/accept?token=${token}`)
     return c.json({ status: 'ok', id: user.id, emailSent })
   })
 
@@ -494,7 +499,7 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
     const user = await store.createInvite({ email: email.trim().toLowerCase(), name: name.trim(), role: ROLE.user, accountId, appservUserId })
     const { token, hash } = generateOpaqueToken()
     await store.createToken(user.id, TOKEN_KIND.invite, hash, INVITE_TTL)
-    const emailSent = await trySendEmail(() => sendInviteEmail(user.email, user.name, `${cfg.appUrl}/invite/accept?token=${token}`))
+    const emailSent = await trySendInvite(user, `${cfg.appUrl}/invite/accept?token=${token}`)
     return c.json({ status: 'ok', id: user.id, emailSent })
   })
 
@@ -514,7 +519,7 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
 
     const { token, hash } = generateOpaqueToken()
     await store.createToken(user.id, TOKEN_KIND.invite, hash, INVITE_TTL)
-    const emailSent = await trySendEmail(() => sendInviteEmail(user.email, user.name, `${cfg.appUrl}/invite/accept?token=${token}`))
+    const emailSent = await trySendInvite(user, `${cfg.appUrl}/invite/accept?token=${token}`)
     return c.json({ status: 'ok', emailSent })
   })
 
