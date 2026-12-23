@@ -154,7 +154,7 @@
     if (!volume) return
     dialog.confirm(
       'Reactivate Volume',
-      `Reactivate "${volume.name}"? Allowed only while cleanup has not begun. The server returns an error if any cleanup flag has fired.`,
+      `Reactivate "${volume.name}"? This works until the cleanup of the volume starts.`,
       async () => {
         reactivating = true
         try {
@@ -1129,7 +1129,11 @@
         <ShieldAlert class="size-4 shrink-0 text-warning" aria-hidden="true" />
           <span class="flex-1 min-w-[200px]">
           <span id="volume-deactivated-heading" class="font-semibold">Deactivated.</span>
-            Cleanup begins after the grace period. Reactivation is only possible while no cleanup flag has fired.
+            {#if volume.isCleanupMetaEnabled || volume.isCleanupVaultEnabled}
+              Cleanup starts after the grace period. You can reactivate the volume until then.
+            {:else}
+              The data and keys of this volume stay. You can reactivate it at any time.
+            {/if}
           </span>
           {#if auth.can('volumes', 'update')}
             <Button
@@ -1251,7 +1255,7 @@
                 </div>
                 {#if !auth.isUserRole}
                   <div class="space-y-1.5">
-                  <FieldLabel for="edit-grace" tooltip="After deactivation, this is the window to reactivate the volume. Once it expires, data is purged according to the cleanup options chosen at deactivation." class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">
+                  <FieldLabel for="edit-grace" tooltip="After deactivation, the cleanup options chosen then run when this period ends. A volume that keeps all its data can be reactivated at any time." class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">
                     Grace Period (days)
                   </FieldLabel>
                   <Input id="edit-grace" type="number" class="w-[120px]" bind:value={editGrace} placeholder="14" min="0" max="91" />
@@ -1319,7 +1323,7 @@
                 <div>
                 <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground inline-flex items-center gap-1">
                     Grace Period 
-                  <InfoTip text={"Reactivate the volume within this window after deactivation.\n\nAfter it ends, cleanup runs using the options chosen at deactivation."} />
+                  <InfoTip text={"After deactivation, cleanup waits for this period and then runs with the options chosen at deactivation.\n\nA volume that keeps all its data can be reactivated at any time."} />
                   </span>
                   <p class="text-sm">{volume.retention?.graceDays ?? 0} days</p>
                 </div>
@@ -1373,7 +1377,7 @@
               <div>
               <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground inline-flex items-center gap-1">
                   Cleanup 
-                <InfoTip text="You set these flags when you deactivate the volume." />
+                <InfoTip text="You choose what is deleted when you deactivate the volume. Reactivate the volume to change it." />
                 </span>
               <div class="mt-1 flex gap-2" role="list" aria-label="Cleanup flags">
                 <span role="listitem"><Badge variant={volume.isCleanupMetaEnabled ? 'default' : 'outline'} aria-label="Meta: {volume.isCleanupMetaEnabled ? 'enabled' : 'disabled'}">Meta</Badge></span>
@@ -1990,7 +1994,8 @@
 </div>
 <ConfirmDialog bind:open={dialog.open} title={dialog.title} description={dialog.desc} variant={dialog.variant} onConfirm={dialog.action} />
 {#if volume}
-  <DeactivateVolumeDialog bind:open={deactivateOpen} volumeName={volume.name} onConfirm={handleDeactivate} />
+  <DeactivateVolumeDialog bind:open={deactivateOpen} volumeName={volume.name} graceDays={volume.retention?.graceDays ?? 14}
+    encryption={!!volume.encryption} volumeType={volume.volumeType} onConfirm={handleDeactivate} />
 {/if}
 
 <Dialog.Root bind:open={moveClusterOpen} onOpenChange={(v) => { if (!v) moveTargetClusterId = '' }}>

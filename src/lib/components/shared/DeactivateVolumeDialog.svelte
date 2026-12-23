@@ -3,11 +3,15 @@
   import { Button } from '#lib/components/ui/button/index.js'
   import { Checkbox } from '#lib/components/ui/checkbox/index.js'
   import { handleApiError } from '#lib/core/utils/toast.js'
+  import { cleanupNotes } from '#lib/core/utils/volumeCleanup.js'
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert'
 
-  let { open = $bindable(false), volumeName, onConfirm }: {
+  let { open = $bindable(false), volumeName, graceDays, encryption, volumeType, onConfirm }: {
     open?: boolean
     volumeName: string
+    graceDays: number
+    encryption: boolean
+    volumeType?: string
     onConfirm: (opts: { isCleanupMetaEnabled: boolean; isCleanupStorageEnabled: boolean; isCleanupVaultEnabled: boolean }) => Promise<void>
   } = $props()
 
@@ -15,11 +19,14 @@
   let cleanupMeta = $state(true)
   let cleanupStorage = $state(true)
   let cleanupVault = $state(true)
+  const notes = $derived(
+    cleanupNotes({ meta: cleanupMeta, storage: cleanupStorage, vault: cleanupVault }, { graceDays, encryption, volumeType })
+  )
 
   async function handleConfirm() {
     loading = true
     try {
-      await onConfirm({ isCleanupMetaEnabled: cleanupMeta, isCleanupStorageEnabled: cleanupStorage, isCleanupVaultEnabled: cleanupVault })
+      await onConfirm({ isCleanupMetaEnabled: cleanupMeta, isCleanupStorageEnabled: cleanupMeta && cleanupStorage, isCleanupVaultEnabled: cleanupVault })
       open = false
     } catch (e: unknown) {
       handleApiError(e, 'Deactivation failed')
@@ -55,16 +62,28 @@
         </div>
       </div>
 
-      <div role="alert" class="rounded-sm border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
-        This volume will be permanently deactivated and cannot be reactivated.
-      </div>
-
       <fieldset class="flex flex-col gap-3 border-none p-0 m-0">
         <legend class="text-sm font-medium">Cleanup options</legend>
         <Checkbox bind:checked={cleanupMeta} label="Remove metadata" disabled={loading} />
-        <Checkbox bind:checked={cleanupStorage} label="Delete stored data" disabled={loading} />
+        <Checkbox
+          bind:checked={() => cleanupMeta && cleanupStorage, (v) => (cleanupStorage = v)}
+          label="Delete stored data"
+          disabled={loading || !cleanupMeta}
+          aria-describedby="deactivate-storage-hint"
+        />
+        <p id="deactivate-storage-hint" class="px-1 text-xs text-muted-foreground">
+          {volumeType === 'vm_disk'
+            ? 'A VM disk volume deletes its metadata and stored data together. If one stays, both stay.'
+            : 'Stored data can be deleted only together with its metadata.'}
+        </p>
         <Checkbox bind:checked={cleanupVault} label="Purge vault secrets" disabled={loading} />
       </fieldset>
+
+      <div role="status" class="flex flex-col gap-1.5 rounded-sm border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
+        {#each notes as note (note)}
+          <p>{note}</p>
+        {/each}
+      </div>
 
       <div class="pt-2">
         <div class="flex justify-end gap-2">

@@ -338,11 +338,11 @@
               </div>
               {#if !auth.isUserRole}
                 <div class="space-y-2">
-                  <FieldLabel for="gracePeriod" tooltip="After deactivation, this is the window to reactivate the volume. Once it expires, data is purged according to the cleanup options chosen at deactivation.">
+                  <FieldLabel for="gracePeriod" tooltip="After deactivation, the cleanup options chosen then run when this period ends. A volume that keeps all its data can be reactivated at any time.">
                     Grace Period (days)
                   </FieldLabel>
                   <Input id="gracePeriod" type="number" class="w-[120px]" bind:value={gracePeriod} placeholder="14" min="0" max="91" aria-describedby="gracePeriod-hint" />
-                  <p id="gracePeriod-hint" class="sr-only">After deactivation, this is the window to reactivate the volume</p>
+                  <p id="gracePeriod-hint" class="sr-only">Time between the deactivation and the start of the cleanup</p>
                 </div>
               {/if}
               <div class="space-y-2">
