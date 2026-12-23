@@ -152,7 +152,7 @@
             {#if s.volumes.length === 0}
               <p class="text-xs text-muted-foreground pl-1">No volumes on this storage.</p>
             {:else}
-              <Table containerLabel="Volumes on {s.name}">
+              <Table containerLabel="Volumes on {s.name} (storage {s.id})">
                 <caption class="sr-only">Volumes on {s.name}, selectable to move</caption>
                 <TableHeader>
                   <TableRow>

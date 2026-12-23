@@ -117,7 +117,7 @@
 
 <div class="flex flex-col gap-2 min-w-0">
   <div class="flex items-center gap-2 flex-wrap">
-    <div class="relative flex-1 min-w-[12.5rem]">
+    <div class="relative flex-1 min-w-[min(12.5rem,100%)]">
       <SearchIcon class="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
       <Input
         type="text"

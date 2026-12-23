@@ -411,7 +411,7 @@
             </div>
             <div>
               <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">Type</span>
-              <div class="mt-1 flex gap-2">
+              <div class="mt-1 flex flex-wrap gap-2">
                 <Badge variant="outline">{storage.storageType}</Badge>
                 <Badge variant="secondary">{storage.providerType}</Badge>
               </div>

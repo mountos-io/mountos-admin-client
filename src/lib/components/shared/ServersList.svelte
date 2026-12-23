@@ -571,7 +571,7 @@
                           {removingId === row.id ? 'Removing...' : 'Remove'}
                         </Button>
                         {#if blocked}
-                          <span class="text-xs text-muted-foreground">Instance still reachable</span>
+                          <span class="text-xs text-muted-foreground">{nodesLoaded ? 'Instance still reachable' : 'Instance state unknown'}</span>
                         {/if}
                       </div>
                     {/if}

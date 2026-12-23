@@ -476,6 +476,8 @@ describe('ServersList', () => {
     const blockVolumesById = new Map([['bv-detached', bv('bv-detached', { memberState: 'detached' } as Partial<BlockVolume>)]])
     const { rerender } = render(ServersList, { props: baseProps({ copysets: [], blockVolumesById, nodesLoaded: false }) })
     expect(screen.getByRole('button', { name: 'Remove' })).toBeDisabled()
+    expect(screen.getByText('Instance state unknown')).toBeInTheDocument()
+    expect(screen.queryByText('Instance still reachable')).not.toBeInTheDocument()
     await rerender({ nodesLoaded: true })
     expect(screen.getByRole('button', { name: 'Remove' })).toBeEnabled()
   })

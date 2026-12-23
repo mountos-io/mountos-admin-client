@@ -1208,7 +1208,7 @@
           class="rounded-md border border-warning/70 bg-warning/15 px-4 py-3 text-base flex flex-wrap items-center gap-3"
         >
         <ShieldAlert class="size-4 shrink-0 text-warning" aria-hidden="true" />
-          <span class="flex-1 min-w-[12.5rem]">
+          <span class="flex-1 min-w-[min(12.5rem,100%)]">
           <span id="volume-deactivated-heading" class="font-semibold">Deactivated.</span>
             {#if cleanupPending}
               Cleanup starts after the grace period. You can reactivate the volume until then.
@@ -1468,7 +1468,7 @@
                   Cleanup 
                 <InfoTip label="Cleanup" text="You choose what is deleted when you deactivate the volume. Reactivate the volume to change it." />
                 </span>
-              <div class="mt-1 flex gap-2" role="list" aria-label="Cleanup flags">
+              <div class="mt-1 flex flex-wrap gap-2" role="list" aria-label="Cleanup flags">
                 <span role="listitem"><Badge variant={volume.isCleanupMetaEnabled ? 'default' : 'outline'}>Meta<span class="sr-only">: {volume.isCleanupMetaEnabled ? 'enabled' : 'disabled'}</span></Badge></span>
                 <span role="listitem"><Badge variant={volume.isCleanupStorageEnabled ? 'default' : 'outline'}>Storage<span class="sr-only">: {volume.isCleanupStorageEnabled ? 'enabled' : 'disabled'}</span></Badge></span>
                 <span role="listitem"><Badge variant={volume.isCleanupVaultEnabled ? 'default' : 'outline'}>Vault<span class="sr-only">: {volume.isCleanupVaultEnabled ? 'enabled' : 'disabled'}</span></Badge></span>
@@ -2261,9 +2261,9 @@
       </div>
       <div class="space-y-1.5">
         <div class="flex items-center gap-2">
-          <Checkbox id="create-fork-asof" bind:checked={createForkAsOfEnabled} />
-          <div class="flex items-center gap-1">
-            <Label for="create-fork-asof" class="text-sm">
+          <Checkbox id="create-fork-asof" class="shrink-0" bind:checked={createForkAsOfEnabled} />
+          <div class="flex min-w-0 items-center gap-1">
+            <Label for="create-fork-asof" class="min-w-0 flex-wrap text-sm">
               Snapshot at past time <span class="text-xs text-muted-foreground font-mono">(UTC)</span>
             </Label>
             <InfoTip label="Snapshot at past time" text={"• **Off:** snapshot the parent now.\n• **On:** snapshot at the chosen `UTC` timestamp. Reachable back to now minus the retention window, or further if an existing fork's snapshot pins older data."} />

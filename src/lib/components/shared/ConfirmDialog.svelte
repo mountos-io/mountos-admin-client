@@ -45,7 +45,7 @@
             {@render iconSlot()}
           </div>
         {/if}
-        <div class="flex flex-col gap-1.5 {icon ? 'pt-0.5' : ''}">
+        <div class="flex min-w-0 flex-col gap-1.5 {icon ? 'pt-0.5' : ''}">
           <Dialog.Title class="text-base font-semibold tracking-tight">{title}</Dialog.Title>
           {#if description}
             <Dialog.Description id="confirm-dialog-desc" class="text-sm text-muted-foreground leading-relaxed">{description}</Dialog.Description>
