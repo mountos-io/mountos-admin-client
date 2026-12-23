@@ -6,7 +6,6 @@
   import { useSessions } from '#lib/core/stores/sessions.svelte.js';
   import { useAccounts } from '#lib/core/stores/accounts.svelte.js';
   import { useAuth } from '#lib/core/stores/auth.svelte.js';
-  import { Card, CardContent } from '#lib/components/ui/card/index.js';
 
   import {
     Table,
@@ -57,13 +56,13 @@
 
   import { SESSION_POLL_OPTIONS } from '#lib/core/utils/options.js';
   import VolumeTypeBadge from '#lib/components/shared/VolumeTypeBadge.svelte';
+  import LoadError from '#lib/components/shared/LoadError.svelte';
   import { createActivePoll, type ActivePoll } from '#lib/core/utils/activePoll.js';
   import { showErrorToast } from '#lib/core/utils/toast.js';
   import type { ClientSession } from '#lib/core/api/types.js';
   import ExternalLink from '@lucide/svelte/icons/external-link';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
-  import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import { pingRttColor, formatTotalTime } from '#lib/core/utils/metrics.js';
 
   const store = useSessions();
@@ -244,7 +243,7 @@
   {:else}
     <!-- Summary Stats -->
     <div class="flex flex-wrap gap-3 items-center">
-      <SessionSummaryStrip summary={store.summary} loaded={store.summaryLoaded} />
+      <SessionSummaryStrip summary={store.summary} loaded={store.summaryLoaded} error={store.summaryError} onRetry={() => store.refetch()} />
       {#if store.summary.byPlatform.length > 0 || store.summary.byOs.length > 1}
         <span class="stat-divider" aria-hidden="true"></span>
       {/if}
@@ -343,12 +342,7 @@
         ]}
       />
     {:else if store.error}
-      <Card><CardContent class="py-8">
-        <div role="alert" class="flex items-start gap-2 rounded-sm border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
-          <TriangleAlert class="mt-0.5 size-4 shrink-0" />
-          <span>{store.error}</span>
-        </div>
-      </CardContent></Card>
+      <LoadError message={store.error} onRetry={() => store.refetch()} />
     {:else if store.filtered.length === 0}
       <EmptyState title="No sessions" description={hasFilters ? 'No sessions match filters.' : 'No client sessions found for this account.'} />
     {:else}

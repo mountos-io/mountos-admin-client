@@ -3,6 +3,7 @@ import type {
   RegisterStorageCopysetRequest, RegisterStorageCopysetsBulkRequest, AddStorageCopysetMemberRequest, MarkStorageMemberLostRequest,
 } from '#lib/core/api/types.js'
 import { api } from './client.svelte'
+import { errorText } from '#lib/core/utils/message.js'
 
 let storages = $state<Storage[]>([])
 let loading = $state(false)
@@ -47,7 +48,7 @@ async function fetchStorages({ accountId, page = 1, limit = 20, filters }: Fetch
     currentPage = res.pagination?.page ?? 1
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
-    if (fetchCtrl === ctrl) error = (e as Error).message || 'Failed to load storages'
+    if (fetchCtrl === ctrl) error = errorText(e, 'Failed to load storages')
     throw e
   } finally {
     if (fetchCtrl === ctrl) loading = false

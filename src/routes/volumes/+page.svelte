@@ -71,6 +71,8 @@
       : [],
   )
 
+  const clusterError = $derived(selectedRegionId ? clusterStore.errorFor(Number(selectedRegionId)) : '')
+
   const storageOptions = $derived([
     { value: '', label: 'Any storage' },
     ...storageStore.storages
@@ -173,14 +175,18 @@
           value={selectedRegionId}
           placeholder="Any region"
           label="Filter by region"
+          loadError={regionStore.error}
+          onRetry={() => { if (accountId) regionStore.fetchRegions(accountId, { page: 1, limit: 100 }).catch(() => { /* the store has the error */ }) }}
           onchange={onRegionChange}
         />
-        {#if clusterOptions.length > 1}
+        {#if clusterOptions.length > 1 || clusterError}
           <FilterSelect class="text-base"
             options={clusterOptions}
             value={selectedClusterId}
             placeholder="Any cluster"
             label="Filter by cluster"
+            loadError={clusterError}
+            onRetry={() => { clusterStore.fetchClusters(Number(selectedRegionId)).catch(() => { /* the store has the error */ }) }}
             onchange={onClusterChange}
           />
         {/if}
@@ -189,6 +195,8 @@
           value={selectedStorageId}
           placeholder="Any storage"
           label="Filter by storage"
+          loadError={storageStore.error}
+          onRetry={() => { if (accountId) storageStore.fetchStorages({ accountId, page: 1, limit: 100 }).catch(() => { /* the store has the error */ }) }}
           onchange={onStorageChange}
         />
         <FilterSelect class="text-base"

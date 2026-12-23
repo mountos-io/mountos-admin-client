@@ -5,6 +5,7 @@
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import { EXPLAINERS, isExplainerTopic } from '#lib/components/explainers/index.js';
   import LoadingSpinner from '#lib/components/shared/LoadingSpinner.svelte';
+  import LoadError from '#lib/components/shared/LoadError.svelte';
   import { useAuth } from '#lib/core/stores/auth.svelte.js';
   import { showErrorToast } from '#lib/core/utils/toast.js';
 
@@ -47,7 +48,7 @@
     {:then { default: Explainer }}
       <Explainer />
     {:catch}
-      <p role="alert" class="text-sm text-destructive">The explainer did not load. Reload the page to try again.</p>
+      <LoadError message="The explainer did not load. Reload the page to try again." onRetry={() => location.reload()} retryLabel="Reload page" />
     {/await}
   {/if}
 </div>

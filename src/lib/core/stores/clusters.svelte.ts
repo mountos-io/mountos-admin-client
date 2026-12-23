@@ -5,6 +5,7 @@ import type {
   SetMetadataClusterReadyRequest,
 } from '#lib/core/api/types.js'
 import { api } from './client.svelte'
+import { errorText } from '#lib/core/utils/message.js'
 
 // Per-region store. Multiple regions can be browsed in different tabs of the
 // UI, so we cache by regionId rather than holding one global list. fetchCtrl
@@ -60,7 +61,7 @@ async function fetchClusters(regionId: number, opts: { page?: number; limit?: nu
     clustersByRegion[regionId] = res.items
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
-    if (fetchCtrls[regionId] === ctrl) errorByRegion[regionId] = (e as Error).message || 'Failed to load clusters'
+    if (fetchCtrls[regionId] === ctrl) errorByRegion[regionId] = errorText(e, 'Failed to load clusters')
     throw e
   } finally {
     if (fetchCtrls[regionId] === ctrl) loadingByRegion[regionId] = false

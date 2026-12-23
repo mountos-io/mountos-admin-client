@@ -7,11 +7,11 @@
   import TableSkeleton from '#lib/components/shared/TableSkeleton.svelte'
   import { formatBytes } from '#lib/core/utils/format.js'
   import VolumeTypeBadge from '#lib/components/shared/VolumeTypeBadge.svelte'
+  import LoadError from '#lib/components/shared/LoadError.svelte'
   import { api } from '#lib/core/stores/client.svelte.js'
   import type { Volume } from '#lib/core/api/types.js'
   import DatabaseIcon from '@lucide/svelte/icons/database'
   import Lock from '@lucide/svelte/icons/lock'
-  import TriangleAlert from '@lucide/svelte/icons/triangle-alert'
 
   let { storageId, accountId }: { storageId: number; accountId: number } = $props()
 
@@ -21,10 +21,12 @@
   let page = $state(1)
   let totalPages = $state(0)
   let total = $state(0)
+  let attempt = $state(0) // Retry adds one, which loads the list again
   let fetchCtrl: AbortController | undefined
 
   $effect(() => {
     void page
+    void attempt
     fetchCtrl?.abort()
     const ctrl = fetchCtrl = new AbortController()
     loading = true
@@ -76,10 +78,7 @@
         ]}
       />
     {:else if error}
-      <div role="alert" class="flex items-start gap-2 rounded-sm border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
-        <TriangleAlert class="mt-0.5 size-4 shrink-0" />
-        <span>Failed to load volumes.</span>
-      </div>
+      <LoadError message="Failed to load volumes." onRetry={() => attempt++} />
     {:else if volumes.length === 0}
       <p class="text-sm text-muted-foreground">No volumes on this storage.</p>
     {:else}

@@ -1,5 +1,6 @@
 import type { Region, CreateRegionRequest, EditRegionRequest } from '#lib/core/api/types.js'
 import { api } from './client.svelte'
+import { errorText } from '#lib/core/utils/message.js'
 
 let regions = $state<Region[]>([])
 let loading = $state(false)
@@ -24,7 +25,7 @@ async function fetchRegions(accountId: number, { page = 1, limit = 20, isActive 
     currentPage = res.pagination?.page ?? 1
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
-    if (fetchCtrl === ctrl) error = (e as Error).message || 'Failed to load regions'
+    if (fetchCtrl === ctrl) error = errorText(e, 'Failed to load regions')
     throw e
   } finally {
     if (fetchCtrl === ctrl) loading = false

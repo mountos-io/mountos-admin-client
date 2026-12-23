@@ -12,7 +12,9 @@
   import { Badge } from '#lib/components/ui/badge/index.js';
   import StatusBadge from '#lib/components/shared/StatusBadge.svelte';
   import ConfirmDialog from '#lib/components/shared/ConfirmDialog.svelte';
+  import DetailError from '#lib/components/shared/DetailError.svelte';
   import DetailSkeleton from '#lib/components/shared/DetailSkeleton.svelte';
+  import { badAddress } from '#lib/core/api/errors.js';
   import ActivityFeed from '#lib/components/shared/ActivityFeed.svelte';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import PencilIcon from '@lucide/svelte/icons/pencil';
@@ -26,6 +28,7 @@
     gbToBytes
   } from '#lib/core/utils/format.js';
 
+  import { editFocus } from '#lib/core/utils/focus.js';
   import InfoTip from '#lib/components/shared/InfoTip.svelte';
   import { showErrorToast, showSuccessToast, handleApiError } from '#lib/core/utils/toast.js';
   import { useConfirmDialog } from '#lib/stores/confirm-dialog.svelte.js';
@@ -50,6 +53,8 @@
 
   let account = $state<Account | null>(null);
   let loading = $state(true);
+  let loadError = $state.raw<unknown>(null);
+  let attempt = $state(0); // Retry adds one, which loads the page again
   const dialog = useConfirmDialog();
   let editing = $state(false);
   let editName = $state('');
@@ -102,7 +107,7 @@
 
   function cancelEdit() {
     editing = false
-    if (editOnLoad) goto(`/accounts/${id}`, { replaceState: true })
+    if (editOnLoad) goto(`/accounts/${id}`, { replaceState: true, reset: false })
   }
 
   // An empty or out-of-range box means "leave it alone", not "reset to default":
@@ -136,7 +141,10 @@
 
   let fetchCtrl: AbortController | undefined
   $effect(() => {
+    void attempt;
     if (Number.isNaN(id)) {
+      account = null;
+      loadError = badAddress();
       loading = false;
 
       return;
@@ -151,15 +159,23 @@
 
     store.getAccount(id).then((a) => {
       if (!ctrl.signal.aborted) account = a;
-    }).catch(() => {
-      if (!ctrl.signal.aborted) account = null;
+    }).catch((e: unknown) => {
+      if (ctrl.signal.aborted) return;
+      account = null;
+      loadError = e;
     }).finally(() => {
       if (!ctrl.signal.aborted) loading = false;
     });
   });
 
+  // "?edit" opens the form one time. The address keeps it after Update.
+  let openedFor: number | null = null
   $effect(() => {
-    if (editOnLoad && account && !editing && auth.can('accounts', 'update')) startEdit()
+    if (!editOnLoad) openedFor = null
+    else if (account && openedFor !== account.id && auth.can('accounts', 'update')) {
+      openedFor = account.id
+      startEdit()
+    }
   })
 
   $effect(() => {
@@ -234,7 +250,7 @@
     <div class="grid gap-6">
       <Card cornerBrackets>
         {#if editing}
-          <form onsubmit={handleUpdate} class="flex flex-col gap-6">
+          <form onsubmit={handleUpdate} class="flex flex-col gap-6" {@attach editFocus('edit-account')}>
             <CardHeader>
               <div class="flex items-center gap-3">
                 <img
@@ -282,6 +298,7 @@
               {#if auth.can('accounts', 'update')}
                 <button
                   type="button"
+                  id="edit-account"
                   onclick={startEdit}
                   class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-6 sm:min-w-6 text-muted-foreground hover:text-primary transition-[color,opacity] focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-sm"
                   title="Edit account" aria-label="Edit account"
@@ -311,7 +328,7 @@
               </div>
               <div>
                 <dt class="text-sm font-medium text-muted-foreground flex items-center gap-1">
-                  <span class="flex-1 inline-flex items-center gap-1">
+                  <span class="min-w-0 flex-1 inline-flex flex-wrap items-center gap-1">
                     Quota
                     {#if account.quotaExcessPct > 0}
                       <Badge variant="outline" class="text-xs">+{account.quotaExcessPct}% excess</Badge>
@@ -395,7 +412,7 @@
       </div>
     {/if}
   {:else}
-    <p class="text-muted-foreground">Account not found.</p>
+    <DetailError error={loadError} noun="Account" onRetry={() => attempt++} />
   {/if}
 </div>
 

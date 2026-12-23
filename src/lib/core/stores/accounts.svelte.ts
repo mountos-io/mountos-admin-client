@@ -1,5 +1,6 @@
 import type { Account, CreateAccountRequest, EditAccountRequest, UpdateAccountQuotaRequest } from '#lib/core/api/types.js'
 import { api } from './client.svelte'
+import { errorText } from '#lib/core/utils/message.js'
 
 let accounts = $state<Account[]>([])
 let selectedAccountId = $state<number | null>(null)
@@ -23,7 +24,7 @@ async function fetchAccounts({ page = 1, limit = 20, isActive }: { page?: number
     currentPage = res.pagination?.page ?? 1
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
-    if (fetchCtrl === ctrl) error = (e as Error).message || 'Failed to load accounts'
+    if (fetchCtrl === ctrl) error = errorText(e, 'Failed to load accounts')
     throw e
   } finally {
     if (fetchCtrl === ctrl) loading = false

@@ -1,5 +1,6 @@
 import type { AuditLog } from '#lib/core/api/types.js'
 import { api } from './client.svelte'
+import { errorText } from '#lib/core/utils/message.js'
 
 let logs = $state<AuditLog[]>([])
 let loading = $state(false)
@@ -29,7 +30,7 @@ async function fetchLogs(opts: { accountId: number; subject?: string; limit?: nu
     nextCursor = res.nextCursor
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
-    if (fetchCtrl === ctrl) error = (e as Error).message || 'Failed to load audit logs'
+    if (fetchCtrl === ctrl) error = errorText(e, 'Failed to load audit logs')
     throw e
   } finally {
     if (fetchCtrl === ctrl) loading = false

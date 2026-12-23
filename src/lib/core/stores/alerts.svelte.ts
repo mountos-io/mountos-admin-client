@@ -4,6 +4,7 @@ import { showWarningToast } from '#lib/core/utils/toast.js'
 import { playNotificationBeep } from '#lib/core/utils/sound.js'
 import { createActivePoll, type ActivePoll } from '#lib/core/utils/activePoll.js'
 import { usePreferences } from '#lib/stores/preferences.svelte.js'
+import { errorText } from '#lib/core/utils/message.js'
 
 const POLL_INTERVAL = 60_000
 const DISPLAY_PAGE_SIZE = 20
@@ -117,7 +118,7 @@ async function fetchAlerts() {
     totalPages = res.pagination.totalPages
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
-    error = (e as Error).message || 'Failed to load alerts'
+    error = errorText(e, 'Failed to load alerts')
   } finally {
     if (fetchCtrl === ctrl) loading = false
   }

@@ -3,7 +3,6 @@
   import { goto } from '$app/navigation';
   import { onDestroy } from 'svelte';
   import { untrack } from 'svelte';
-  import { Card, CardContent } from '#lib/components/ui/card/index.js';
   import { Badge } from '#lib/components/ui/badge/index.js';
   import { Button } from '#lib/components/ui/button/index.js';
   import { useAuth } from '#lib/core/stores/auth.svelte.js';
@@ -68,12 +67,17 @@
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import MountReportPanel from '#lib/components/shared/MountReportPanel.svelte';
   import InfoTip from '#lib/components/shared/InfoTip.svelte';
+  import DetailError from '#lib/components/shared/DetailError.svelte';
+  import { badAddress } from '#lib/core/api/errors.js';
+  import { errorText } from '#lib/core/utils/message.js';
+  import LoadError from '#lib/components/shared/LoadError.svelte';
 
   const auth = useAuth();
   const id = $derived(Number(page.params.id));
   let session = $state<ClientSession | null>(null);
   let loading = $state(true);
   let error = $state<string | null>(null);
+  let failure = $state.raw<unknown>(null);
   let fetchCtrl: AbortController | null = null;
   let redirected = false;
   let pollValue = $state('');
@@ -83,7 +87,7 @@
     fetchCtrl?.abort()
     const ctrl = fetchCtrl = new AbortController()
     const sessionId = untrack(() => id)
-    if (isNaN(sessionId)) { error = 'Invalid session ID'; loading = false; return }
+    if (isNaN(sessionId)) { error = 'Invalid session ID'; failure = badAddress(); loading = false; return }
     if (!session) loading = true
     error = null
     try {
@@ -97,7 +101,8 @@
       if (!session.isActive && poll) setPoll('')
     } catch (e) {
       if ((e as Error).name === 'AbortError') return
-      error = (e as Error).message || 'Failed to load session'
+      failure = e
+      error = errorText(e, 'Failed to load session')
     } finally {
       if (fetchCtrl === ctrl) loading = false
     }
@@ -589,12 +594,7 @@
   {#if loading && !session}
     <DetailSkeleton cards={[{ rows: 4, cols: 2 }]} />
   {:else if error && !session}
-    <Card><CardContent class="py-8">
-      <div role="alert" class="flex items-start gap-2 rounded-sm border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
-        <TriangleAlert class="mt-0.5 size-4 shrink-0" />
-        <span>{error}</span>
-      </div>
-    </CardContent></Card>
+    <DetailError error={failure} noun="Session" onRetry={fetchSession} />
   {:else if session}
     {@const m = getMetrics(session)}
     {@const pid = getMetaProp(session, 'processId')}
@@ -608,10 +608,7 @@
     {@const tj = treeJobInfo(session.metadata, role)}
 
     {#if error}
-      <div role="alert" class="flex items-start gap-2 rounded-sm border border-destructive/30 bg-destructive/5 px-4 py-2 text-sm text-destructive">
-        <TriangleAlert class="mt-0.5 size-4 shrink-0" />
-        <span>Refresh failed: {error}</span>
-      </div>
+      <LoadError compact message="Refresh failed: {error}" onRetry={fetchSession} />
     {/if}
 
     <!-- Info -->

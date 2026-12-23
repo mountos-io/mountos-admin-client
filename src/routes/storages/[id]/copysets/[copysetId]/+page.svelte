@@ -13,7 +13,8 @@
   import { useStorages } from '#lib/core/stores/storages.svelte.js';
   import { api } from '#lib/core/stores/client.svelte.js';
   import { showErrorToast, showSuccessToast, handleApiError } from '#lib/core/utils/toast.js';
-  import { ApiError } from '#lib/core/api/errors.js';
+  import { ApiError, badAddress } from '#lib/core/api/errors.js';
+  import { errorText, sentence } from '#lib/core/utils/message.js';
   import { groupNodesByVolume } from '#lib/core/utils/nodes.js';
   import { isCopysetState } from '#lib/core/api/copyset-ui-types.js';
   import { formatDuration } from '#lib/core/utils/format.js';
@@ -22,6 +23,8 @@
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import Label from '#lib/components/ui/label/label.svelte';
+  import DetailError from '#lib/components/shared/DetailError.svelte';
+  import LoadError from '#lib/components/shared/LoadError.svelte';
   import DetailSkeleton from '#lib/components/shared/DetailSkeleton.svelte';
   import CopysetStateBadge from '#lib/components/shared/CopysetStateBadge.svelte';
   import ConfirmDialog from '#lib/components/shared/ConfirmDialog.svelte';
@@ -45,7 +48,9 @@
   let blockVolumesById = $state<Map<string, BlockVolume>>(new Map());
   let nodesByVolume = $state<Map<string, ServiceNode[]>>(new Map());
   let loading = $state(true);
-  let error = $state(false);
+  let loadError = $state.raw<unknown>(null);
+  let topologyError = $state('');
+  let attempt = $state(0); // Retry adds one, which loads the page again
 
   $effect(() => {
     if (!auth.loading && !auth.can('storages', 'read')) {
@@ -76,15 +81,26 @@
     const nodes = await api.serviceNodes.list(regionId, 'blockserv', undefined, undefined, undefined, signal)
     if (signal?.aborted) return
     nodesByVolume = groupNodesByVolume(nodes)
+    topologyError = ''
+  }
+
+  // Without the topology the members are unknown, so the member panels must not show them as missing.
+  async function loadTopology(id: number, regionId: number, signal?: AbortSignal) {
+    try {
+      await refreshTopology(id, regionId, signal)
+    } catch (e: unknown) {
+      if (!signal?.aborted) topologyError = errorText(e, 'The members did not load.')
+    }
   }
 
   $effect(() => {
     const id = storageId;
     const cid = copysetId;
 
+    void attempt;
     if (Number.isNaN(id) || !cid) {
       loading = false;
-      error = true;
+      loadError = badAddress();
 
       return;
     }
@@ -92,7 +108,8 @@
     const ctrl = new AbortController();
 
     loading = true;
-    error = false;
+    loadError = null;
+    topologyError = '';
 
     (async () => {
       const [s] = await Promise.all([
@@ -103,9 +120,9 @@
       if (ctrl.signal.aborted) return;
 
       storage = s;
-      await refreshTopology(id, s.regionInfo.id, ctrl.signal);
-    })().catch(() => {
-      if (!ctrl.signal.aborted) error = true;
+      await loadTopology(id, s.regionInfo.id, ctrl.signal);
+    })().catch((e: unknown) => {
+      if (!ctrl.signal.aborted) loadError = e;
     }).finally(() => {
       if (!ctrl.signal.aborted) loading = false;
     });
@@ -117,7 +134,7 @@
   // the member panels reflect the new state right away, without a full page reload.
   async function refreshAfterMutation() {
     if (!storage) return
-    await Promise.all([refreshCopysetStatus(storageId, copysetId), refreshTopology(storageId, storage.regionInfo.id)])
+    await Promise.all([refreshCopysetStatus(storageId, copysetId), loadTopology(storageId, storage.regionInfo.id)])
   }
 
   const dialog = useConfirmDialog()
@@ -317,19 +334,16 @@
     </Button>
     <div class="min-w-0">
       <h1 class="text-xl font-bold tracking-tight">Copyset</h1>
-      {#if storage}
-        <a href={`/storages/${storageId}`} class="tap-link inline-block max-w-full truncate text-sm text-muted-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm">{storage.name}</a>
+      {#if !Number.isNaN(storageId)}
+        <a href={`/storages/${storageId}`} class="tap-link inline-block max-w-full truncate text-sm text-muted-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm">{storage?.name ?? `Storage #${storageId}`}</a>
       {/if}
     </div>
   </div>
 
   {#if loading}
     <DetailSkeleton cards={[{ rows: 2, cols: 2, title: false }, { rows: 6, cols: 3, title: true }]} />
-  {:else if error || !copyset}
-    <div role="alert" class="flex items-start gap-2 rounded-sm border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
-      <TriangleAlert class="mt-0.5 size-4 shrink-0" />
-      <span>Copyset not found.</span>
-    </div>
+  {:else if loadError || !copyset}
+    <DetailError error={loadError} noun="Copyset" onRetry={() => attempt++} />
   {:else}
     <Card cornerBrackets>
       <CardHeader>
@@ -360,12 +374,12 @@
           </div>
           <div>
             <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">Member A</span>
-            <p class="mt-1 text-sm">{memberA?.name ?? '—'}</p>
+            <p class="mt-1 text-sm">{memberA?.name ?? (topologyError ? 'Unknown' : '·')}</p>
             {#if commitA}<p class="mt-0.5 text-xs font-mono {commitMismatch ? 'text-warning' : 'text-muted-foreground'}">{commitA}</p>{/if}
           </div>
           <div>
             <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">Member B</span>
-            <p class="mt-1 text-sm">{memberB?.name ?? '—'}</p>
+            <p class="mt-1 text-sm">{memberB?.name ?? (topologyError ? 'Unknown' : '·')}</p>
             {#if commitB}<p class="mt-0.5 text-xs font-mono {commitMismatch ? 'text-warning' : 'text-muted-foreground'}">{commitB}</p>{/if}
           </div>
         </div>
@@ -399,7 +413,9 @@
       </CardContent>
     </Card>
 
-    {#if storage}
+    {#if topologyError}
+      <LoadError message={topologyError} onRetry={() => storage && loadTopology(storageId, storage.regionInfo.id)} />
+    {:else if storage}
       <Tabs.Root bind:value={activeTab}>
         <Tabs.List>
           <Tabs.Trigger value="a" class="min-w-0 max-w-full"><span class="truncate">Member A{memberA?.name ? ` · ${memberA.name}` : ''}</span></Tabs.Trigger>
@@ -423,5 +439,5 @@
 <ConfirmDialog bind:open={dialog.open} title={dialog.title} description={dialog.desc} variant={dialog.variant} confirmLabel={dialog.confirmLabel} onConfirm={dialog.action} />
 
 <ConfirmDialog bind:open={forceMarkLostOpen} title="Force mark this member lost?"
-  description={`${forceMarkLostReason} Forcing marks it lost anyway, even though its service node is not confirmed deactivated.`}
+  description={`${sentence(forceMarkLostReason)} Forcing marks it lost anyway, even though its service node is not confirmed deactivated.`}
   variant="destructive" confirmLabel="Force mark lost" onConfirm={handleForceMarkLost} />

@@ -2,12 +2,13 @@
   import { cn } from '#lib/utils.js'
   import { Popover, PopoverTrigger, PopoverContent } from '#lib/components/ui/popover/index.js'
   import { Button } from '#lib/components/ui/button/index.js'
+  import LoadError from '#lib/components/shared/LoadError.svelte'
   import ChevronDown from '@lucide/svelte/icons/chevron-down'
   import Check from '@lucide/svelte/icons/check'
 
   let {
     options, value = $bindable(''), placeholder = 'Select...',
-    onchange, class: className, label,
+    onchange, class: className, label, loadError = '', onRetry,
   }: {
     options: readonly { value: string; label: string }[]
     value?: string
@@ -15,6 +16,9 @@
     onchange?: (value: string) => void
     class?: string
     label?: string
+    /** The options did not load. The list then shows this text and a Retry button. */
+    loadError?: string
+    onRetry?: () => void
   } = $props()
 
   const uid = $props.id()
@@ -80,5 +84,8 @@
         </button>
       {/each}
     </div>
+    {#if loadError}
+      <div class="p-2"><LoadError compact message={loadError} {onRetry} /></div>
+    {/if}
   </PopoverContent>
 </Popover>

@@ -22,6 +22,9 @@
   import { Card, CardContent, CardHeader, CardTitle } from '#lib/components/ui/card/index.js'
   import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '#lib/components/ui/table/index.js'
   import { Skeleton } from '#lib/components/ui/skeleton/index.js'
+  import DetailError from '#lib/components/shared/DetailError.svelte'
+  import LoadError from '#lib/components/shared/LoadError.svelte'
+  import { badAddress } from '#lib/core/api/errors.js'
   import DetailSkeleton from '#lib/components/shared/DetailSkeleton.svelte'
   import TableSkeleton from '#lib/components/shared/TableSkeleton.svelte'
   import ActivityFeed from '#lib/components/shared/ActivityFeed.svelte'
@@ -38,7 +41,6 @@
   import ArrowLeft from '@lucide/svelte/icons/arrow-left'
   import Copy from '@lucide/svelte/icons/copy'
   import Check from '@lucide/svelte/icons/check'
-  import TriangleAlert from '@lucide/svelte/icons/triangle-alert'
   import { POLL_OPTIONS } from '#lib/core/utils/options.js'
 
   let { regionId, nodeId, basePath }: { regionId: number; nodeId: string; basePath: string } = $props()
@@ -67,7 +69,10 @@
 
   const node = $derived<ServiceNode | undefined>(nodeStore.nodes.find(n => n.nodeId === nodeId))
   // Holds the place of the header lines and the info card, so the page does not jump.
-  const nodePending = $derived(!node && nodeStore.loading)
+  const nodeKey = $derived(`${regionId}/${nodeId}`)
+  let askedFor = $state('')
+  let loadError = $state.raw<unknown>(null)
+  const nodePending = $derived(!node && (nodeStore.loading || askedFor !== nodeKey))
   // Worker events are gcserv-specific (per-goal cycle summaries); other
   // service types have nothing to show here.
   const isGCServ = $derived(node?.serviceType === 'gcserv')
@@ -93,13 +98,26 @@
     }
   })
 
-  $effect(() => {
+  // The list of the store can belong to another region or have a filter that leaves this node out.
+  // It is read one time for each node, so a node that does not exist does not start a loop.
+  async function loadNode() {
+    askedFor = nodeKey
+    loadError = null
     if (!regionId || !nodeId) return
-    if (!nodeStore.nodes.length) {
-      nodeStore.fetchNodes(regionId).catch(() => { /* the store has the error */ })
+    nodeStore.clearFilters()
+    try {
+      await nodeStore.fetchNodes(regionId)
+    } catch (e: unknown) {
+      loadError = e
+    }
+  }
+
+  $effect(() => {
+    if (!node) {
+      if (askedFor !== nodeKey) untrack(() => { void loadNode() })
       return
     }
-    if (!node || node.status !== 'healthy' || !node.isActive) {
+    if (node.status !== 'healthy' || !node.isActive) {
       nodeStore.stopPolling()
       return
     }
@@ -279,12 +297,14 @@
         {/if}
       </div>
     </div>
-    <FilterSelect
-      options={POLL_OPTIONS}
-      value={pollValue}
-      placeholder="Poll Off"
-      onchange={(v) => pollValue = v}
-    />
+    {#if node || nodePending}
+      <FilterSelect
+        options={POLL_OPTIONS}
+        value={pollValue}
+        placeholder="Poll Off"
+        onchange={(v) => pollValue = v}
+      />
+    {/if}
   </div>
 
   {#if nodeStore.statsLastUpdated}
@@ -304,8 +324,8 @@
   {:else if node}
     <Card>
       <CardHeader><CardTitle class="text-base">Node Info</CardTitle></CardHeader>
-      <CardContent class="pt-0">
-        <dl class="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
+      <CardContent class="@container pt-0">
+        <dl class="grid gap-x-6 gap-y-2 text-sm wrap-anywhere *:min-w-0 @2xs:grid-cols-2 @xl:grid-cols-3">
           <div>
             <dt class="text-muted-foreground text-sm">Node ID</dt>
             <dd class="font-mono text-sm mt-0.5">{node.nodeId}</dd>
@@ -469,6 +489,8 @@
         </dl>
       </CardContent>
     </Card>
+  {:else}
+    <DetailError error={loadError ?? badAddress()} noun="Node" onRetry={loadNode} />
   {/if}
 
   {#if node && (node.status !== 'healthy' || !node.isActive)}
@@ -496,10 +518,7 @@
   {:else if nodeStore.statsError}
     <Card>
       <CardContent>
-        <div role="alert" class="flex items-start gap-2 rounded-sm border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
-          <TriangleAlert class="mt-0.5 size-4 shrink-0" />
-          <span>{nodeStore.statsError}</span>
-        </div>
+        <LoadError message={nodeStore.statsError} onRetry={() => { nodeStore.fetchStats(regionId, nodeId); nodeStore.fetchStatsHistory(regionId, nodeId) }} />
       </CardContent>
     </Card>
   {:else if nodeStore.statsRaw}
@@ -514,7 +533,7 @@
 
     {#snippet systemTabSnippet(cpuCores: number)}
       <NodeStatsHistoryChart samples={nodeStore.statsHistory} intervalMs={nodeStore.statsHistoryIntervalMs}
-        {cpuCores} loading={nodeStore.statsHistoryLoading} error={nodeStore.statsHistoryError} />
+        {cpuCores} loading={nodeStore.statsHistoryLoading} error={nodeStore.statsHistoryError} onRetry={() => nodeStore.fetchStatsHistory(regionId, nodeId)} />
     {/snippet}
 
     {#snippet instanceTabSnippet()}
@@ -548,10 +567,7 @@
               ]}
             />
           {:else if alertStore.error}
-            <div role="alert" class="flex items-start gap-2 rounded-sm border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
-              <TriangleAlert class="mt-0.5 size-4 shrink-0" />
-              <span>{alertStore.error}</span>
-            </div>
+            <LoadError message={alertStore.error} onRetry={() => alertStore.fetchAlerts()} />
           {:else if alertStore.alerts.length === 0}
             <p class="text-sm text-muted-foreground">No alerts for this node.</p>
           {:else}
@@ -591,7 +607,7 @@
               </TableBody>
             </Table>
             {#if alertStore.totalAlerts > alertStore.alerts.length}
-              <div class="flex justify-end pt-3">
+              <div class="flex flex-wrap justify-end pt-3">
                 <Button variant="ghost" size="sm" onclick={() => goto(`/regions/${regionId}?tab=alerts`)}>
                   View all {alertStore.totalAlerts} region alerts
                 </Button>
@@ -628,9 +644,9 @@
               options={goalOptions}
               bind:value={() => workerEventStore.goalFilter, (v) => workerEventStore.setGoalFilter(v)}
               placeholder="Filter by goal"
-              emptyText="No goals recorded for this node"
+              emptyText={workerEventStore.goalsError ? 'The goals did not load.' : 'No goals recorded for this node'}
               aria-label="Filter by goal"
-              class="h-8 w-80 text-sm"
+              class="h-8 w-full text-sm sm:w-80"
             />
             <div class="flex flex-col gap-1">
               <div class="flex items-center gap-1">
@@ -661,7 +677,7 @@
                   placeholder="Filter by volume ID"
                   aria-label="Filter by volume ID"
                   aria-invalid={sidFilterInvalid}
-                  class="h-8 w-52 text-sm"
+                  class="h-8 w-52 min-w-0 text-sm"
                 />
                 <InfoTip label="Volume ID" text="This is the volume's numeric ID. The breadcrumb (Dashboard > Volumes > #4) and the URL show it as **#4**." />
               </div>
@@ -705,18 +721,19 @@
               ]}
             />
           {:else if workerEventStore.error}
-            <div role="alert" class="flex items-start gap-2 rounded-sm border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
-              <TriangleAlert class="mt-0.5 size-4 shrink-0" />
-              <span>{workerEventStore.error}</span>
-            </div>
+            <LoadError message={workerEventStore.error} onRetry={() => workerEventStore.fetchEvents()} />
           {:else if workerEventStore.events.length === 0}
             <p class="text-sm text-muted-foreground">No worker events recorded for this node in the selected range.</p>
           {:else}
-            <WorkerEventsHistogram
-              buckets={workerEventStore.histogram}
-              bucketSeconds={workerEventStore.histogramBucketSeconds}
-              rangeMs={workerEventStore.sinceRangeMs}
-            />
+            {#if workerEventStore.histogramError}
+              <LoadError compact message="The event chart did not load. {workerEventStore.histogramError}" onRetry={() => workerEventStore.fetchHistogram()} />
+            {:else}
+              <WorkerEventsHistogram
+                buckets={workerEventStore.histogram}
+                bucketSeconds={workerEventStore.histogramBucketSeconds}
+                rangeMs={workerEventStore.sinceRangeMs}
+              />
+            {/if}
 
             <Table containerLabel="Worker events">
               <caption class="sr-only">Worker events for this node</caption>

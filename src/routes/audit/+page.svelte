@@ -155,7 +155,9 @@
         {/each}
       </TableBody>
     </Table>
-    {#if store.hasMore}
+    {#if store.error}
+      <LoadError compact message={store.error} onRetry={loadMore} />
+    {:else if store.hasMore}
       <div class="flex justify-center pt-2">
         <Button variant="outline" size="sm" disabled={store.loading} onclick={loadMore}>
           {store.loading ? 'Loading...' : 'Load More'}

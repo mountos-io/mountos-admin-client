@@ -3,6 +3,7 @@ import { parsePrometheusText, type PrometheusMetric } from '#lib/core/utils/form
 import { createActivePoll, type ActivePoll } from '#lib/core/utils/activePoll.js'
 import { isNodeUnreachableError } from '#lib/core/api/errors.js'
 import { api } from './client.svelte'
+import { errorText } from '#lib/core/utils/message.js'
 
 let nodes = $state<ServiceNode[]>([])
 let loading = $state(false)
@@ -65,7 +66,7 @@ async function fetchNodes(regionId: number, opts: { metadataClusterId?: number }
     )
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
-    if (fetchCtrl === ctrl) error = (e as Error).message || 'Failed to load nodes'
+    if (fetchCtrl === ctrl) error = errorText(e, 'Failed to load nodes')
     throw e
   } finally {
     if (fetchCtrl === ctrl) loading = false
@@ -90,7 +91,7 @@ async function fetchAllNodes(accountId: number) {
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
     console.error('[nodes] fetchAllNodes failed:', e)
-    if (fetchCtrl === ctrl) error = (e as Error).message || 'Failed to load nodes'
+    if (fetchCtrl === ctrl) error = errorText(e, 'Failed to load nodes')
     throw e
   } finally {
     if (fetchCtrl === ctrl) loading = false
@@ -110,7 +111,7 @@ async function fetchStats(regionId: number, nodeId: string) {
     statsLastUpdated = new Date()
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
-    statsError = (e as Error).message || 'Failed to fetch stats'
+    statsError = errorText(e, 'Failed to fetch stats')
     statsNodeUnreachable = isNodeUnreachableError(e)
     stats = new Map()
     statsRaw = ''
@@ -130,7 +131,7 @@ async function fetchStatsHistory(regionId: number, nodeId: string) {
     statsHistoryIntervalMs = resp.intervalMs
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
-    statsHistoryError = (e as Error).message || 'Failed to fetch stats history'
+    statsHistoryError = errorText(e, 'Failed to fetch stats history')
     statsHistory = []
     statsHistoryIntervalMs = 0
   } finally {

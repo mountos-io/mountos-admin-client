@@ -118,7 +118,8 @@
         <Search class="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" aria-hidden="true" />
         <Input class="pl-8 w-full sm:w-[12.5rem] text-base" placeholder="Search by name..." value={search} oninput={onSearchInput} aria-label="Search storages" />
       </div>
-      <FilterSelect options={regionOptions} bind:value={regionFilter} placeholder="All Regions" label="Filter by region" />
+      <FilterSelect options={regionOptions} bind:value={regionFilter} placeholder="All Regions" label="Filter by region"
+        loadError={regionStore.error} onRetry={() => { if (accountId) regionStore.fetchRegions(accountId, { page: 1, limit: 100 }).catch(() => { /* the store has the error */ }) }} />
       <FilterSelect options={typeOptions} bind:value={typeFilter} placeholder="All Types" label="Filter by type" />
       <FilterSelect options={providerOptions} bind:value={providerFilter} placeholder="All Providers" label="Filter by provider" />
       <FilterSelect

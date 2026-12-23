@@ -53,7 +53,21 @@ export function addressRows(addrs: readonly NodeAddress[] | undefined | null): A
 }
 
 export function humanizeKey(key: string): string {
-  return key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+  return key.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/\b\w/g, (c) => c.toUpperCase())
+}
+
+/** One line of text for a value of any shape: a list as "a, b", an object as "Name: value, Name: value". */
+export function valueText(value: unknown): string {
+  if (Array.isArray(value)) return value.map(nestedText).join(', ')
+  if (value && typeof value === 'object') {
+    return Object.entries(value).map(([k, v]) => `${humanizeKey(k)}: ${nestedText(v)}`).join(', ')
+  }
+  return String(value ?? '')
+}
+
+function nestedText(value: unknown): string {
+  const text = valueText(value)
+  return value && typeof value === 'object' ? `(${text})` : text
 }
 
 export function toMetaEntry(key: string, value: unknown): MetaEntry {
@@ -72,9 +86,10 @@ export function toMetaEntry(key: string, value: unknown): MetaEntry {
     if (value <= 0) return { key, label, kind: 'text', text: 'Not reported' }
     return { key, label, kind: 'mono', text: formatBytes(value) }
   }
-  const text = String(value)
+  const text = valueText(value)
   if (key.endsWith('_id')) return { key, label, kind: 'mono', text, copy: true, wide: true }
   if (key.endsWith('_port')) return { key, label, kind: 'mono', text }
+  if (value && typeof value === 'object') return { key, label, kind: 'text', text, wide: true }
   return { key, label, kind: 'text', text }
 }
 

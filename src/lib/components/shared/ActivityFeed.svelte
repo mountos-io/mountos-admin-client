@@ -135,7 +135,9 @@
     <div class="text-center py-8 text-sm text-muted-foreground">No activity recorded</div>
   {/if}
 
-  {#if hasMore && onLoadMore}
+  {#if error && logs.length > 0}
+    <LoadError compact message={error} onRetry={onLoadMore} />
+  {:else if hasMore && onLoadMore}
     <div class="flex justify-center pt-2">
       <Button variant="ghost" size="sm" disabled={loading} onclick={onLoadMore}>
         {loading ? 'Loading...' : 'Load more'}

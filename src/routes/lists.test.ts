@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/svelte'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
 
 vi.hoisted(() => { window.matchMedia = (() => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} })) as never })
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }))
@@ -41,23 +41,25 @@ it.each([
 ])('the list of %s says that it is empty only after a load', async (name, Page) => {
   const empty = new RegExp(`\\[ no ${name} \\]`)
   render(Page as typeof Users)
-  expect(await screen.findByText('no answer')).toBeInTheDocument()
+  expect(await screen.findByText('No answer')).toBeInTheDocument()
   expect(screen.queryByText(empty)).not.toBeInTheDocument()
   down = false
   await fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
   expect(await screen.findByText(empty)).toBeInTheDocument()
-  expect(screen.queryByText('no answer')).not.toBeInTheDocument()
+  expect(screen.queryByText('No answer')).not.toBeInTheDocument()
 })
 
-it('the dashboard has a Retry for the numbers and for the recent activity', async () => {
+it('the dashboard has a Retry for the numbers, the nodes and the recent activity', async () => {
   useAccounts().setFixedAccount({ id: 1, name: 'acme', isActive: true, locked: false } as never)
   render(Dashboard)
-  expect(await screen.findByText('no answer')).toBeInTheDocument()
+  expect(await screen.findByText('No answer')).toBeInTheDocument()
   down = false
   await fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
   expect(await screen.findByText('Recent Activity')).toBeInTheDocument()
-  expect(screen.getByText('no answer')).toBeInTheDocument()
-  await fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+  for (const text of ['The nodes did not load. No answer', 'No answer']) {
+    const part = screen.getByText(text).closest('[role="alert"]')!.parentElement!
+    await fireEvent.click(within(part).getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(screen.queryByText(text)).not.toBeInTheDocument())
+  }
   expect(await screen.findByText('No recent activity')).toBeInTheDocument()
-  expect(screen.queryByText('no answer')).not.toBeInTheDocument()
 })

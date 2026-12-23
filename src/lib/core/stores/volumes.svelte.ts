@@ -4,6 +4,7 @@ import type {
   CreateVolumeForkRequest, DeleteVolumeForkRequest, RestoreVolumeForkRequest,
 } from '#lib/core/api/types.js'
 import { api } from './client.svelte'
+import { errorText } from '#lib/core/utils/message.js'
 
 let volumes = $state<Volume[]>([])
 let loading = $state(false)
@@ -39,7 +40,7 @@ async function fetchVolumes({
     currentPage = res.pagination?.page ?? 1
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
-    if (fetchCtrl === ctrl) error = (e as Error).message || 'Failed to load volumes'
+    if (fetchCtrl === ctrl) error = errorText(e, 'Failed to load volumes')
     throw e
   } finally {
     if (fetchCtrl === ctrl) loading = false

@@ -4,7 +4,7 @@
   import { useAlerts, SEVERITY_LABELS } from '#lib/core/stores/alerts.svelte.js'
   import { severityBadgeVariant, severityIcon, severityOptions, categoryOptions, timeOptions } from '#lib/core/utils/alert.js'
   import { useAuth } from '#lib/core/stores/auth.svelte.js'
-  import { Card, CardContent } from '#lib/components/ui/card/index.js'
+  import { Card } from '#lib/components/ui/card/index.js'
   import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '#lib/components/ui/table/index.js'
   import { Badge } from '#lib/components/ui/badge/index.js'
   import { Button } from '#lib/components/ui/button/index.js'
@@ -13,11 +13,11 @@
   import Pagination from '#lib/components/shared/Pagination.svelte'
   import EmptyState from '#lib/components/shared/EmptyState.svelte'
   import TableSkeleton from '#lib/components/shared/TableSkeleton.svelte'
+  import LoadError from '#lib/components/shared/LoadError.svelte'
   import { formatRelative } from '#lib/core/utils/format.js'
   import { showErrorToast, showSuccessToast } from '#lib/core/utils/toast.js'
   import CheckCircle from '@lucide/svelte/icons/check-circle'
   import Loader2 from '@lucide/svelte/icons/loader-2'
-  import TriangleAlert from '@lucide/svelte/icons/triangle-alert'
 
   const store = useAlerts()
   const auth = useAuth()
@@ -140,17 +140,7 @@
       />
     </Card>
   {:else if store.error}
-    <Card cornerPlus>
-      <CardContent class="py-8 space-y-3">
-        <div role="alert" class="flex items-start gap-2 rounded-sm border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
-          <TriangleAlert class="mt-0.5 size-4 shrink-0" />
-          <span>{store.error}</span>
-        </div>
-        <div class="flex justify-center">
-          <Button variant="outline" size="sm" onclick={() => store.fetchAlerts()}>Retry</Button>
-        </div>
-      </CardContent>
-    </Card>
+    <LoadError message={store.error} onRetry={() => store.fetchAlerts()} />
   {:else if store.alerts.length === 0}
     <EmptyState title="No alerts" description="No alerts match your current filters" />
   {:else}

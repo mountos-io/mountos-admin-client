@@ -6,6 +6,7 @@
   import { Button } from '#lib/components/ui/button/index.js'
   import TableSkeleton from '#lib/components/shared/TableSkeleton.svelte'
   import ConfirmDialog from '#lib/components/shared/ConfirmDialog.svelte'
+  import LoadError from '#lib/components/shared/LoadError.svelte'
   import { useConfirmDialog } from '#lib/stores/confirm-dialog.svelte.js'
   import { useStorages } from '#lib/core/stores/storages.svelte.js'
   import { useAuth } from '#lib/core/stores/auth.svelte.js'
@@ -13,7 +14,6 @@
   import type { CompatibleStorage } from '#lib/core/api/types.js'
   import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right'
   import Loader2 from '@lucide/svelte/icons/loader-2'
-  import TriangleAlert from '@lucide/svelte/icons/triangle-alert'
 
   let { storageId, storageType, onmoved }: { storageId: number; storageType: string; onmoved?: () => void } = $props()
 
@@ -27,9 +27,11 @@
   let selected = $state<Set<string>>(new Set())
   let moving = $state(false)
 
+  let attempt = $state(0) // Retry adds one, which loads the list again
   let fetchCtrl: AbortController | undefined
   $effect(() => {
     void storageId
+    void attempt
     fetchCtrl?.abort()
     const ctrl = (fetchCtrl = new AbortController())
     loading = true
@@ -135,10 +137,7 @@
           cells={[{ width: 'w-6' }, { width: 'w-32' }]}
         />
       {:else if error}
-        <div role="alert" class="flex items-start gap-2 rounded-sm border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
-          <TriangleAlert class="mt-0.5 size-4 shrink-0" />
-          <span>Failed to load compatible storages.</span>
-        </div>
+        <LoadError message="Failed to load compatible storages." onRetry={() => attempt++} />
       {:else}
         {#each compatible as s (s.id)}
           <div class="space-y-2">

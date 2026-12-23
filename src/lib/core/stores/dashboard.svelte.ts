@@ -1,5 +1,6 @@
 import type { DashboardStats } from '#lib/core/api/types.js'
 import { api } from './client.svelte'
+import { errorText } from '#lib/core/utils/message.js'
 
 let stats = $state<DashboardStats | null>(null)
 let loading = $state(false)
@@ -15,7 +16,7 @@ async function fetchStats(accountId: number) {
     stats = await api.dashboard.stats(accountId, ctrl.signal)
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
-    error = (e as Error).message || 'Failed to load stats'
+    error = errorText(e, 'Failed to load stats')
   } finally {
     if (fetchCtrl === ctrl) loading = false
   }

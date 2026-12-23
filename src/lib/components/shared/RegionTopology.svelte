@@ -45,6 +45,9 @@
   import Pagination from '#lib/components/shared/Pagination.svelte';
   import RegionNodeList from '#lib/components/shared/RegionNodeList.svelte';
   import { menuKeys } from './menu.js'
+  import DetailError from '#lib/components/shared/DetailError.svelte';
+  import { isNotFoundError } from '#lib/core/api/errors.js';
+  import { errorText } from '#lib/core/utils/message.js';
   import ClusterPicker from '#lib/components/shared/ClusterPicker.svelte';
   import { showErrorToast, showSuccessToast } from '#lib/core/utils/toast.js';
   import { formatRelative, formatBinaryVersion } from '#lib/core/utils/format.js';
@@ -65,7 +68,6 @@
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import CheckCircle from '@lucide/svelte/icons/check-circle';
   import Loader2 from '@lucide/svelte/icons/loader-2';
-  import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import InfoTip from '#lib/components/shared/InfoTip.svelte';
   import ConfirmDialog from '#lib/components/shared/ConfirmDialog.svelte';
   import HowItWorks from '#lib/components/shared/HowItWorks.svelte';
@@ -389,10 +391,23 @@
   })
 
   $effect(() => {
-    if (regionId) {
-      regionStore.getRegion(regionId).then((r) => region = r).catch(() => showErrorToast('Failed to load region details'));
+    if (regionId) untrack(() => { void loadRegion() })
+  });
+
+  let regionError = $state.raw<unknown>(null)
+
+  async function loadRegion() {
+    const wanted = regionId
+    regionError = null
+    try {
+      const loaded = await regionStore.getRegion(wanted)
+      if (wanted === regionId) region = loaded
+    } catch (e: unknown) {
+      if (wanted === regionId) regionError = e
     }
-  })
+  }
+
+  const loadClusters = () => clusterStore.fetchClusters(regionId).catch(() => { /* the store has the error */ })
 
   // Fetch nodes whenever region or selected cluster changes; passes the
   // cluster filter through so the server returns scoped data when a cluster
@@ -413,7 +428,7 @@
   $effect(() => {
     if (regionId && !isHubRegion) {
       untrack(() => {
-        clusterStore.fetchClusters(regionId).catch(() => { /* non-fatal; picker stays hidden */ })
+        void loadClusters()
       })
     }
   })
@@ -617,15 +632,25 @@
     </div>
   </div>
 
+  {#if isNotFoundError(regionError)}
+    <DetailError error={regionError} noun="Region" onRetry={loadRegion} />
+  {:else}
+  {#if regionError}
+    <LoadError compact message="The region details did not load. {errorText(regionError, 'Request failed')}" onRetry={loadRegion} />
+  {/if}
+  {#if !isHubRegion && clusterStore.errorFor(regionId)}
+    <LoadError compact message="The clusters did not load, so the cluster filter does not show. {clusterStore.errorFor(regionId)}" onRetry={loadClusters} />
+  {/if}
+
   <!-- Tab bar -->
-  <div class="flex items-center rounded-md border border-border/50 p-0.5 w-fit max-w-full overflow-x-auto scrollbar-none" role="tablist" aria-label="Region details">
+  <div class="relative flex items-center rounded-md border border-border/50 p-0.5 w-fit max-w-full overflow-x-auto scrollbar-none" role="tablist" aria-label="Region details">
     <button
       role="tab"
       id="tab-overview"
       aria-selected={activeTab === 'overview'}
       aria-controls="panel-overview"
       tabindex={activeTab === 'overview' ? 0 : -1}
-      class="tab-btn px-4 py-2 min-h-[44px] text-sm font-medium rounded transition-colors {activeTab === 'overview' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}"
+      class="tab-btn shrink-0 whitespace-nowrap px-4 py-2 min-h-[44px] text-sm font-medium rounded transition-colors {activeTab === 'overview' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}"
       onclick={() => activeTab = 'overview'}
       onkeydown={handleTabKeydown}
     >Overview</button>
@@ -635,7 +660,7 @@
       aria-selected={activeTab === 'activity'}
       aria-controls="panel-activity"
       tabindex={activeTab === 'activity' ? 0 : -1}
-      class="tab-btn px-4 py-2 min-h-[44px] text-sm font-medium rounded transition-colors {activeTab === 'activity' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}"
+      class="tab-btn shrink-0 whitespace-nowrap px-4 py-2 min-h-[44px] text-sm font-medium rounded transition-colors {activeTab === 'activity' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}"
       onclick={() => activeTab = 'activity'}
       onkeydown={handleTabKeydown}
     >Activity Logs</button>
@@ -646,7 +671,7 @@
         aria-selected={activeTab === 'alerts'}
         aria-controls="panel-alerts"
         tabindex={activeTab === 'alerts' ? 0 : -1}
-        class="tab-btn px-4 py-2 min-h-[44px] text-sm font-medium rounded transition-colors inline-flex items-center gap-1.5 {activeTab === 'alerts' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}"
+        class="tab-btn shrink-0 whitespace-nowrap px-4 py-2 min-h-[44px] text-sm font-medium rounded transition-colors inline-flex items-center gap-1.5 {activeTab === 'alerts' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}"
         onclick={() => activeTab = 'alerts'}
         onkeydown={handleTabKeydown}
       >
@@ -660,7 +685,7 @@
 
   <!-- Tab content -->
   {#if activeTab === 'overview'}
-    <div role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" class="space-y-6">
+    <div role="tabpanel" tabindex="-1" id="panel-overview" aria-labelledby="tab-overview" class="space-y-6">
       <!-- Stats HUD -->
     <div class="corner-brackets relative border border-border/30 rounded-sm p-5 w-fit max-w-full">
       <div class="tech-grid absolute inset-0 pointer-events-none"></div>
@@ -711,7 +736,7 @@
       </div>
 
       {#snippet viewToggle()}
-      <div class="flex items-center rounded-md border border-border/50 p-0.5" role="group" aria-label="Topology view">
+      <div class="flex flex-wrap items-center rounded-md border border-border/50 p-0.5" role="group" aria-label="Topology view">
           <button
             type="button"
             aria-pressed={topoView === 'list'}
@@ -855,7 +880,7 @@
                         <div role="group" aria-label="Nodes in {pc.cluster.name}" class="divide-y divide-border/20">
                           {#each pc.nodes as node (node.id)}
                             <button
-                              class="node-row flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors cursor-pointer hover:bg-foreground/[0.04]"
+                              class="node-row flex w-full flex-wrap items-center gap-x-2.5 gap-y-1 px-3 py-2 text-left transition-colors cursor-pointer hover:bg-foreground/[0.04]"
                               aria-label="View node {node.nodeId}, status {node.status}"
                               onclick={() => goto(`${basePath}/${regionId}/${node.nodeId}`)}
                               onpointerenter={(e: PointerEvent) => hoveredNode = { node, x: e.clientX, y: e.clientY }}
@@ -870,11 +895,11 @@
                                 style="background: {statusColor(node.status)}; --led: {statusColor(node.status)};"
                                 aria-hidden="true"
                               ></span>
-                              <span class="min-w-0 flex-1 truncate font-mono text-sm">{node.nodeId}</span>
+                              <span class="min-w-32 flex-1 truncate font-mono text-sm">{node.nodeId}</span>
                               {#if node.binaryVersion != null}
                               <Badge variant="outline" class="shrink-0 font-mono text-xs">{formatBinaryVersion(node.binaryVersion)}</Badge>
                               {/if}
-                            <span class="shrink-0 font-mono text-xs text-muted-foreground">{node.advertiseAddr}</span>
+                            <span class="min-w-0 wrap-anywhere font-mono text-xs text-muted-foreground">{node.advertiseAddr}</span>
                             </button>
                           {/each}
                         </div>
@@ -928,7 +953,7 @@
       <div class="topo-grid scanlines relative flex flex-wrap gap-5" style="contain: layout;">
           {#snippet nodeRow(node: ServiceNode, isDataserv: boolean)}
             <button
-              class="node-row flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors cursor-pointer hover:bg-foreground/[0.04]"
+              class="node-row flex w-full flex-wrap items-center gap-x-2.5 gap-y-1 px-3 py-2 text-left transition-colors cursor-pointer hover:bg-foreground/[0.04]"
               aria-label="View node {node.nodeId}, status {node.status}"
               onclick={() => goto(`${basePath}/${regionId}/${node.nodeId}`)}
               onpointerenter={(e: PointerEvent) => hoveredNode = { node, x: e.clientX, y: e.clientY }}
@@ -944,11 +969,11 @@
                 style="background: {statusColor(node.status)}; --led: {statusColor(node.status)};"
                 aria-hidden="true"
               ></span>
-              <span class="min-w-0 flex-1 truncate font-mono text-sm">{node.nodeId}</span>
+              <span class="min-w-32 flex-1 truncate font-mono text-sm">{node.nodeId}</span>
               {#if node.binaryVersion != null}
               <Badge variant="outline" class="shrink-0 font-mono text-xs">{formatBinaryVersion(node.binaryVersion)}</Badge>
               {/if}
-            <span class="shrink-0 font-mono text-xs text-muted-foreground">{node.advertiseAddr}</span>
+            <span class="min-w-0 wrap-anywhere font-mono text-xs text-muted-foreground">{node.advertiseAddr}</span>
             </button>
           {/snippet}
           {#each td as tier (tier.id)}
@@ -1013,7 +1038,7 @@
                   {/if}
 
                   <div class="relative">
-                    <div class="flex items-center gap-2 px-3 pt-3 pb-2">
+                    <div class="flex flex-wrap items-center gap-2 px-3 pt-3 pb-2">
                       <span style:color={p.text} class="shrink-0">
                         <Icon class="h-4 w-4" />
                       </span>
@@ -1113,12 +1138,8 @@
                 <div class="audit-content-scroll">
                   {#if regionAudit.loading && regionAudit.logs.length === 0}
                     <ListSkeleton rows={5} class="py-2" />
-                  {:else if regionAudit.error}
-                  <div class="flex items-center justify-center gap-2 py-16 text-sm text-destructive">
-                      <span>Failed to load audit logs</span>
-                    <Button variant="ghost" size="sm" class="h-7 px-2 min-h-[44px] sm:min-h-0 text-xs"
-                      onclick={() => regionAudit.fetchLogs(regionId, { limit: 200, reset: true, metadataClusterId: selectedCluster ?? undefined })}>Retry</Button>
-                    </div>
+                  {:else if regionAudit.error && regionAudit.logs.length === 0}
+                    <LoadError message={regionAudit.error} onRetry={() => regionAudit.fetchLogs(regionId, { limit: 200, reset: true, metadataClusterId: selectedCluster ?? undefined })} />
                   {:else if regionAudit.logs.length === 0}
                   <div class="flex items-center justify-center py-16 text-sm text-muted-foreground">No regional audit activity</div>
                   {:else if auditView === 'chart'}
@@ -1155,7 +1176,7 @@
     </div>
 
   {:else if activeTab === 'activity'}
-    <div role="tabpanel" id="panel-activity" aria-labelledby="tab-activity">
+    <div role="tabpanel" tabindex="-1" id="panel-activity" aria-labelledby="tab-activity">
       <!-- Activity Logs tab -->
     <div class="activity-tab-scroll" style="overflow-y: auto; max-height: calc(100vh - 180px);">
         {#if !canReadAudit}
@@ -1181,7 +1202,7 @@
     </div>
 
   {:else if activeTab === 'alerts'}
-    <div role="tabpanel" id="panel-alerts" aria-labelledby="tab-alerts">
+    <div role="tabpanel" tabindex="-1" id="panel-alerts" aria-labelledby="tab-alerts">
       <!-- Alerts tab -->
       <div class="space-y-4">
         {#if alertStore.activeCount > 0}
@@ -1258,17 +1279,7 @@
             />
           </Card>
         {:else if alertStore.error}
-          <Card cornerPlus>
-            <CardContent class="py-8 space-y-3">
-            <div role="alert" class="flex items-start gap-2 rounded-sm border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
-                <TriangleAlert class="mt-0.5 size-4 shrink-0" />
-                <span>{alertStore.error}</span>
-              </div>
-              <div class="flex justify-center">
-              <Button variant="outline" size="sm" onclick={() => alertStore.fetchAlerts()}>Retry</Button>
-              </div>
-            </CardContent>
-          </Card>
+          <LoadError message={alertStore.error} onRetry={() => alertStore.fetchAlerts()} />
         {:else if alertStore.alerts.length === 0}
         <EmptyState title="No alerts" description="No alerts match your current filters" />
         {:else}
@@ -1348,6 +1359,7 @@
         {/if}
       </div>
     </div>
+  {/if}
   {/if}
 </div>
 

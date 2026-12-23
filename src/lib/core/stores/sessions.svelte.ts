@@ -1,5 +1,6 @@
 import type { ClientSession, ClientSessionListOptions, ClientSessionStatus, SessionSummary } from '#lib/core/api/types.js'
 import { api } from './client.svelte'
+import { errorText } from '#lib/core/utils/message.js'
 
 const PAGE_SIZE = 20
 
@@ -132,6 +133,7 @@ const summary: SessionSummaryData = $derived.by(() => {
 })
 
 const summaryLoaded = $derived(globalSummary !== null)
+let summaryError = $state('')
 
 function buildListOptions(accountId: number): ClientSessionListOptions {
   const opts: ClientSessionListOptions = {
@@ -170,8 +172,10 @@ async function fetchSummary(accountId: number) {
       volumeIdFilter,
       userIdConstraint,
     )
-  } catch {
-    // Summary is best-effort; leave previous value in place on failure.
+    summaryError = ''
+  } catch (e) {
+    // The last summary stays. The page shows this error only when there is none.
+    summaryError = errorText(e, 'Failed to load the session summary')
   }
 }
 
@@ -188,7 +192,7 @@ async function fetchPage(accountId: number) {
     totalPages = res.pagination?.totalPages ?? 1
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
-    error = (e as Error).message || 'Failed to load sessions'
+    error = errorText(e, 'Failed to load sessions')
     pageSessions = []
     totalCount = 0
     totalPages = 0
@@ -225,6 +229,7 @@ function reset() {
   cancelSearchDebounce()
   pageSessions = []
   globalSummary = null
+  summaryError = ''
   totalCount = 0
   totalPages = 0
   loading = false
@@ -273,6 +278,7 @@ export function useSessions() {
     get summaryLoaded() { return summaryLoaded },
     get loading() { return loading },
     get error() { return error },
+    get summaryError() { return summaryError },
     // Old "capped" banner is obsolete with server pagination.
     get capped() { return false },
     get cappedTotal() { return 0 },

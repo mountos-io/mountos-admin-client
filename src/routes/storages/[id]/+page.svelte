@@ -16,8 +16,11 @@
   import StorageVolumes from '#lib/components/shared/StorageVolumes.svelte';
   import CompatibleStorages from '#lib/components/shared/CompatibleStorages.svelte';
   import ConfirmDialog from '#lib/components/shared/ConfirmDialog.svelte';
+  import DetailError from '#lib/components/shared/DetailError.svelte';
   import DetailSkeleton from '#lib/components/shared/DetailSkeleton.svelte';
+  import { badAddress } from '#lib/core/api/errors.js';
   import { showErrorToast, showSuccessToast, handleApiError } from '#lib/core/utils/toast.js';
+  import { editFocus } from '#lib/core/utils/focus.js';
   import { copyText } from '#lib/core/utils/clipboard.js';
   import { formatBytes } from '#lib/core/utils/format.js';
   import { useConfirmDialog } from '#lib/stores/confirm-dialog.svelte.js';
@@ -55,6 +58,8 @@
 
   let storage = $state<Storage | null>(null);
   let loading = $state(true);
+  let loadError = $state.raw<unknown>(null);
+  let attempt = $state(0); // Retry adds one, which loads the page again
   let volumesRefreshKey = $state(0);
   const dialog = useConfirmDialog(() => reload());
   let editing = $state(false);
@@ -73,7 +78,7 @@
     switch (volumeCheck) {
       case 'checking': return 'Checking whether this storage has volumes…'
       case 'has-volumes': return LAYOUT_LOCK_HINT
-      case 'failed': return 'Locked: the volume check failed. Close the editor and try again.'
+      case 'failed': return 'Locked: the volume check failed.'
       default: return 'These can change only while this storage has no volumes. The server refuses a change after the first volume exists.'
     }
   });
@@ -112,7 +117,10 @@
   let fetchCtrl: AbortController | undefined;
 
   $effect(() => {
+    void attempt;
     if (Number.isNaN(id)) {
+      storage = null;
+      loadError = badAddress();
       loading = false;
 
       return;
@@ -130,8 +138,10 @@
 
     store.getStorage(id, ctrl.signal).then((s) => {
       if (!ctrl.signal.aborted) storage = s;
-    }).catch(() => {
-      if (!ctrl.signal.aborted) storage = null;
+    }).catch((e: unknown) => {
+      if (ctrl.signal.aborted) return;
+      storage = null;
+      loadError = e;
     }).finally(() => {
       if (!ctrl.signal.aborted) loading = false;
     });
@@ -161,16 +171,20 @@
     editBlockSize = String(storage.blockSize ?? '')
     editDedup = storage.vmdiskDedup
     editTuning = tuningOf(storage.vmdiskTuning)
+    void checkVolumes(storage)
+    editAccessKey = ''
+    editSecretKey = ''
+    credTestPassed = false
+    editing = true
+  }
+
+  function checkVolumes(storage: Storage) {
     volumeCheck = 'checking'
     const session = ++editSession
     api.volumes.list({ accountId: storage.account.id, storageId: storage.id, page: 1, limit: 1 })
       .then((res) => (res.pagination?.total ?? res.items.length) > 0 ? 'has-volumes' as const : 'none' as const)
       .catch(() => 'failed' as const)
       .then((v) => { if (session === editSession) volumeCheck = v })
-    editAccessKey = ''
-    editSecretKey = ''
-    credTestPassed = false
-    editing = true
   }
 
   function cancelEdit() {
@@ -273,7 +287,7 @@
   {:else if storage}
     <Card cornerBrackets>
       {#if editing}
-        <form onsubmit={handleUpdate} class="flex flex-col gap-6">
+        <form onsubmit={handleUpdate} class="flex flex-col gap-6" {@attach editFocus('edit-storage')}>
           <CardHeader><CardTitle>Edit Storage</CardTitle></CardHeader>
           <CardContent class="space-y-5">
             <div class="space-y-2">
@@ -308,6 +322,9 @@
               <Label for="edit-endpoint">Endpoint{locationLocked ? ' (locked)' : ''}</Label>
               <Input id="edit-endpoint" bind:value={editEndpoint} disabled={locationLocked} aria-describedby="edit-endpoint-help" />
               <p id="edit-endpoint-help" class="text-xs text-muted-foreground" aria-live="polite">{locationHelp}</p>
+              {#if volumeCheck === 'failed'}
+                <Button variant="outline" size="sm" type="button" onclick={() => checkVolumes(storage!)}>Check again</Button>
+              {/if}
             </div>
             {#if storage.bucket || storage.region || storage.base}
               <div class="grid gap-4 *:min-w-0 md:grid-cols-2">
@@ -378,7 +395,7 @@
           <div class="flex items-center gap-3">
             <CardTitle class="min-w-0 flex-1 truncate" title={storage.name}>{storage.name}</CardTitle>
             {#if auth.can('storages', 'update')}
-              <button type="button" onclick={startEdit}
+              <button type="button" id="edit-storage" onclick={startEdit}
                 class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-6 sm:min-w-6 text-muted-foreground hover:text-primary transition-[color,opacity] focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-sm"
                 title="Edit storage" aria-label="Edit storage">
                 <PencilIcon class="size-4" aria-hidden="true" />
@@ -560,7 +577,7 @@
       />
     {/if}
   {:else}
-    <p class="text-muted-foreground">Storage not found.</p>
+    <DetailError error={loadError} noun="Storage" onRetry={() => attempt++} />
   {/if}
 </div>
 <ConfirmDialog bind:open={dialog.open} title={dialog.title} description={dialog.desc} variant={dialog.variant} onConfirm={dialog.action} />

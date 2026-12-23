@@ -8,12 +8,12 @@
   import NodeGrid from '#lib/components/shared/NodeGrid.svelte'
   import ServersList from '#lib/components/shared/ServersList.svelte'
   import StorageVolumes from '#lib/components/shared/StorageVolumes.svelte'
+  import LoadError from '#lib/components/shared/LoadError.svelte'
   import { useStorages } from '#lib/core/stores/storages.svelte.js'
   import { api } from '#lib/core/stores/client.svelte.js'
   import { groupNodesByVolume } from '#lib/core/utils/nodes.js'
   import type { Copyset, BlockVolume, ServiceNode } from '#lib/core/api/types.js'
   import RefreshCw from '@lucide/svelte/icons/refresh-cw'
-  import TriangleAlert from '@lucide/svelte/icons/triangle-alert'
 
   // Matches the reconciler's actual shipped tick, copysetDrainReconcilerInterval.
   const POLL_INTERVAL_MS = 15_000
@@ -167,7 +167,10 @@
     return () => clearInterval(topologyPollHandle)
   })
 
+  let attempt = $state(0) // Retry adds one, which loads the copysets again
+
   $effect(() => {
+    void attempt
     const ctrl = new AbortController()
     loading = true
     error = false
@@ -238,10 +241,7 @@
 {#if loading}
   <p class="text-sm text-muted-foreground">Loading copysets…</p>
 {:else if error}
-  <div role="alert" class="flex items-start gap-2 rounded-sm border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
-    <TriangleAlert class="mt-0.5 size-4 shrink-0" />
-    <span>Failed to load copysets.</span>
-  </div>
+  <LoadError message="Failed to load copysets." onRetry={() => attempt++} />
 {:else}
   <div class="space-y-4">
     <div class="flex items-center gap-3 flex-wrap">
@@ -254,7 +254,7 @@
         {#if summary.detached}· <span class="font-mono text-foreground">{summary.detached}</span> detached member{summary.detached === 1 ? '' : 's'}{/if}
         {#if summary.unpaired}· <span class="font-mono text-foreground">{summary.unpaired}</span> unpaired member{summary.unpaired === 1 ? '' : 's'}{/if}
       </span>
-      <Button variant="ghost" size="sm" disabled={refreshing} onclick={() => { refreshing = true; load().finally(() => { refreshing = false }) }}>
+      <Button variant="ghost" size="sm" disabled={refreshing} onclick={() => { refreshing = true; reloadAfterMutation().finally(() => { refreshing = false }) }}>
         <RefreshCw class="h-3.5 w-3.5 {refreshing ? 'animate-spin' : ''}" />
         Refresh
       </Button>

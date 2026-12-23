@@ -65,8 +65,12 @@
   })
 
   $effect(() => {
-    if (canReadNodes && accountId) nodeStore.fetchAllNodes(accountId).catch(() => { /* non-fatal */ })
+    if (accountId) loadNodes(accountId)
   })
+
+  function loadNodes(accountId: number) {
+    if (canReadNodes) nodeStore.fetchAllNodes(accountId).catch(() => { /* the store has the error */ })
+  }
 
   $effect(() => {
     const acctId = accountId
@@ -146,7 +150,7 @@
         { label: 'Regions', value: stats.regionCount, href: auth.isUserRole ? undefined : '/regions', icon: GlobeIcon },
         { label: 'Storages', value: stats.storageCount, href: auth.isUserRole ? undefined : '/storages', icon: HardDriveIcon },
         { label: 'Usage', value: formatBytes(stats.totalVolumeUsed), href: '/volumes', icon: DatabaseIcon },
-        ...(canReadNodes ? [{ label: 'Nodes', value: nodeStore.nodes.length, href: '/nodes', icon: ServerIcon }] : []),
+        ...(canReadNodes ? [{ label: 'Nodes', value: nodeStore.error ? 'Unknown' : nodeStore.nodes.length, href: '/nodes', icon: ServerIcon }] : []),
         ...(canReadSessions ? [{ label: 'Sessions', value: sessionStore.summary.activeCount || stats.activeSessionCount, href: '/sessions', icon: MonitorDotIcon }] : []),
       ]}
       <div class="corner-brackets relative border border-border/30 rounded-sm">
@@ -171,6 +175,10 @@
           {/each}
         </div>
       </div>
+
+      {#if canReadNodes && nodeStore.error}
+        <LoadError compact message="The nodes did not load. {nodeStore.error}" onRetry={() => accountId && loadNodes(accountId)} />
+      {/if}
 
       <!-- Quota Usage: hidden until account-level quota is introduced -->
 
@@ -257,7 +265,7 @@
               </div>
             </CardHeader>
             <CardContent>
-              <SessionSummaryStrip summary={sessionStore.summary} loaded={sessionStore.summaryLoaded} />
+              <SessionSummaryStrip summary={sessionStore.summary} loaded={sessionStore.summaryLoaded} error={sessionStore.summaryError} onRetry={() => sessionStore.refetch()} />
             </CardContent>
           </Card>
         {/if}

@@ -7,7 +7,8 @@
   import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '#lib/components/ui/card/index.js';
   import Input from '#lib/components/ui/input/input.svelte';
   import Label from '#lib/components/ui/label/label.svelte';
-  import EmptyState from '#lib/components/shared/EmptyState.svelte';
+  import DetailError from '#lib/components/shared/DetailError.svelte';
+  import { badAddress } from '#lib/core/api/errors.js';
   import FormSkeleton from '#lib/components/shared/FormSkeleton.svelte';
   import { showSuccessToast, showErrorToast, handleApiError } from '#lib/core/utils/toast.js';
   import type { Region } from '#lib/core/api/types.js';
@@ -17,7 +18,8 @@
   const auth = useAuth();
   const nameRe = /^[a-z][a-z0-9-]{2,}$/;
   let region = $state<Region | null>(null);
-  let loading = $state(false);
+  let loading = $state(true);
+  let loadError = $state.raw<unknown>(null);
   let submitting = $state(false);
   let name = $state('');
   const nameValid = $derived(nameRe.test(name));
@@ -44,13 +46,18 @@
   })
 
   async function load() {
-    if (!regionId) return
+    if (!regionId) {
+      loadError = badAddress()
+      loading = false
+      return
+    }
     loading = true
     try {
       region = await regionStore.getRegion(regionId)
       name = region.name
     } catch (e) {
-      handleApiError(e, 'Failed to load region')
+      region = null
+      loadError = e
     } finally {
       loading = false
     }
@@ -80,7 +87,7 @@
   {#if loading && !region}
     <FormSkeleton fields={2} />
   {:else if !region}
-    <EmptyState title="Region not found" description="It may have been deactivated or never existed." />
+    <DetailError error={loadError} noun="Region" onRetry={load} />
   {:else}
     <Card cornerBrackets>
       <CardHeader>
@@ -96,7 +103,7 @@
               <p id="name-error" class="text-destructive text-sm" role="alert">{nameError}</p>
             {/if}
           </div>
-          <div class="flex gap-3 pt-2">
+          <div class="flex flex-wrap gap-3 pt-2">
             <Button variant="primary" type="submit" class="cyberpunk-skewed-sm" disabled={submitting || !nameValid || unchanged}>
               {submitting ? 'Saving...' : 'Save'}
             </Button>

@@ -21,6 +21,7 @@
   import { showErrorToast } from '#lib/core/utils/toast.js'
   import { formatRelative, nodeStatusVariant, formatBinaryVersion } from '#lib/core/utils/format.js'
   import { poolUtilColor } from '#lib/core/utils/metrics.js'
+  import { errorText } from '#lib/core/utils/message.js'
   import { POLL_OPTIONS } from '#lib/core/utils/options.js'
   import { createActivePoll, type ActivePoll } from '#lib/core/utils/activePoll.js'
   import FilterPanel from '#lib/components/shared/FilterPanel.svelte'
@@ -150,11 +151,21 @@
   // Resolve cluster names for the Cluster column in a single account-scoped call
   // rather than fanning out one request per region. Refetches when the operator
   // switches accounts.
+  let clusterError = $state('')
+
   $effect(() => {
-    const accountId = accountStore.selectedAccountId
-    if (accountId == null) return
-    clusterStore.fetchAllClusters(accountId).catch(() => { /* non-fatal */ })
+    void loadClusterNames(accountStore.selectedAccountId)
   })
+
+  async function loadClusterNames(accountId: number | null) {
+    clusterError = ''
+    if (accountId == null) return
+    try {
+      await clusterStore.fetchAllClusters(accountId)
+    } catch (e: unknown) {
+      if (accountId === accountStore.selectedAccountId) clusterError = errorText(e, 'Request failed')
+    }
+  }
 
   // Release metadata for the update indicators. Fetched once; the server caches it and
   // an unreachable bucket degrades to "no indicator" rather than a page error.
@@ -269,6 +280,10 @@
       <TableHead class="th-cyber hidden lg:table-cell">Last Heartbeat</TableHead>
     </TableRow>
   {/snippet}
+
+  {#if clusterError && nodeStore.nodes.length > 0}
+    <LoadError compact message="The cluster names did not load, so the table shows the cluster numbers. {clusterError}" onRetry={() => loadClusterNames(accountStore.selectedAccountId)} />
+  {/if}
 
   {#if (regionStore.loading || nodeStore.loading) && nodeStore.nodes.length === 0}
     <TableSkeleton

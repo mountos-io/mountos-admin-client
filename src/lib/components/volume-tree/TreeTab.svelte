@@ -12,7 +12,6 @@
   } from '#lib/core/api/types.js';
 
   import { api } from '#lib/core/stores/client.svelte.js';
-  import { ApiError } from '#lib/core/api/errors.js';
   import { MAIN_FORK, gcFloorMs, forkAnchorFloorMs, asOfCeilingMs } from '#lib/core/utils/forkRetention.js';
   import { showSuccessToast } from '#lib/core/utils/toast.js';
   import { debounce } from '#lib/utils.js';
@@ -30,6 +29,7 @@
   import TreeFilePanel from './TreeFilePanel.svelte';
   import TreeVersionsModal from './TreeVersionsModal.svelte';
   import TreeContextChip from './TreeContextChip.svelte';
+  import { errorText } from '#lib/core/utils/message.js';
 
   let { volumeId, volume, forks }: { volumeId: number; volume: Volume | null; forks: Fork[] } = $props();
   const PAGE_SIZE = 20;
@@ -123,7 +123,7 @@
     } catch(e) {
       if ((e as Error).name === 'AbortError') return;
 
-      listError = e instanceof ApiError ? e.message : 'Failed to load directory';
+      listError = errorText(e, 'Failed to load directory');
 
       if (!append) entries = [];
     } finally {
@@ -205,7 +205,7 @@
     } catch(e) {
       if ((e as Error).name === 'AbortError') return;
 
-      searchError = e instanceof ApiError ? e.message : 'Search failed';
+      searchError = errorText(e, 'Search failed');
 
       if (!append) searchResults = [];
     } finally {
@@ -341,7 +341,7 @@
       if (!p && res?.path) panelPath = res.path
     } catch (e) {
       if ((e as Error).name === 'AbortError') return
-      detailError = e instanceof ApiError ? e.message : 'Failed to load entry'
+      detailError = errorText(e, 'Failed to load entry')
     } finally {
       if (detailCtrl === ctrl) detailLoading = false
     }
@@ -392,7 +392,7 @@
     } catch(e) {
       if ((e as Error).name === 'AbortError') return;
 
-      versionsError = e instanceof ApiError ? e.message : 'Failed to load versions';
+      versionsError = errorText(e, 'Failed to load versions');
     } finally {
       if (versionsCtrl === ctrl) versionsLoading = versionsLoadingMore = false
     }

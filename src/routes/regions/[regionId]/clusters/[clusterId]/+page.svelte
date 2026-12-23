@@ -9,8 +9,9 @@
   import { Card, CardContent, CardHeader, CardTitle } from '#lib/components/ui/card/index.js';
   import Input from '#lib/components/ui/input/input.svelte';
   import Label from '#lib/components/ui/label/label.svelte';
-  import LoadError from '#lib/components/shared/LoadError.svelte';
-  import EmptyState from '#lib/components/shared/EmptyState.svelte';
+  import DetailError from '#lib/components/shared/DetailError.svelte';
+  import { badAddress } from '#lib/core/api/errors.js';
+  import { editFocus } from '#lib/core/utils/focus.js';
   import DetailSkeleton from '#lib/components/shared/DetailSkeleton.svelte';
   import DeactivateClusterDialog from '#lib/components/shared/DeactivateClusterDialog.svelte';
   import { formatRelative } from '#lib/core/utils/format.js';
@@ -25,7 +26,7 @@
   const store = useClusters();
   const auth = useAuth();
   let cluster = $state<MetadataCluster | null>(null);
-  let loading = $state(false);
+  let loading = $state(true);
   let editing = $state(false);
   let nameDraft = $state('');
   let renameSubmitting = $state(false);
@@ -35,19 +36,23 @@
   const renameValid = $derived(isClusterNameValid(nameDraft));
   const renameUnchanged = $derived(!!cluster && nameDraft.trim() === cluster.name);
 
-  let loadError = $state('');
+  let loadError = $state.raw<unknown>(null);
 
   async function load() {
-    if (!regionId || !clusterId) return;
+    if (!regionId || !clusterId) {
+      loadError = badAddress();
+      loading = false;
+      return;
+    }
 
     loading = true;
-    loadError = '';
+    loadError = null;
 
     try {
       cluster = await store.getCluster(regionId, clusterId)
       nameDraft = cluster.name
     } catch (err: unknown) {
-      loadError = (err as Error).message || 'Failed to load the cluster'
+      loadError = err
     } finally {
       loading = false
     }
@@ -57,7 +62,6 @@
   async function startEdit() {
     editing = true
     await tick()
-    nameInputEl?.focus()
     nameInputEl?.select()
   }
 
@@ -119,10 +123,8 @@
   <h1 class="sr-only">{cluster ? `Cluster ${cluster.name}` : 'Cluster'}</h1>
   {#if loading && !cluster}
     <DetailSkeleton cards={[{ rows: 3, cols: 2 }]} />
-  {:else if loadError && !cluster}
-    <LoadError message={loadError} onRetry={load} />
   {:else if !cluster}
-    <EmptyState title="Cluster not found" description="It may have been deactivated or never existed." />
+    <DetailError error={loadError} noun="Cluster" onRetry={load} />
   {:else}
     <Card cornerBrackets>
       <CardHeader>
@@ -130,6 +132,7 @@
           {#if editing}
             <form
               class="flex flex-wrap items-start gap-2"
+              {@attach editFocus('rename-cluster')}
               onsubmit={(e) => { e.preventDefault(); saveName() }}
             >
               <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -163,7 +166,7 @@
             <div class="flex items-center gap-2">
               <span>{cluster.name}</span>
               {#if !auth.isUserRole}
-                <Button size="sm" variant="outline" onclick={startEdit}>Rename</Button>
+                <Button id="rename-cluster" size="sm" variant="outline" onclick={startEdit}>Rename</Button>
               {/if}
             </div>
           {/if}

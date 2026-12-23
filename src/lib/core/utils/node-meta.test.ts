@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { addressRows, metadataRows } from './node-meta'
+import { addressRows, metadataRows, valueText } from './node-meta'
 
 describe('metadataRows', () => {
   it('renders blockserv network tuning keys with labels, badge, byte sizes and order', () => {
@@ -79,5 +79,21 @@ describe('addressRows', () => {
 
   it('hides the raw addrs metadata key', () => {
     expect(metadataRows({ ready: true, addrs: [{ scope: 'public', ip: '203.0.113.5', family: 4 }] }).map((r) => r.key)).toEqual(['ready'])
+  })
+})
+
+describe('valueText', () => {
+  it.each([
+    [{ congestion: 'bbr', maxBuffer: 4 }, 'Congestion: bbr, Max Buffer: 4'],
+    [['a', 'b'], 'a, b'],
+    [[{ id: 1 }, { id: 2 }], '(Id: 1), (Id: 2)'],
+    [{ limits: { min: 1, max: 2 } }, 'Limits: (Min: 1, Max: 2)'],
+    [true, 'true'], [0, '0'], [null, ''],
+  ])('writes %j as text', (value, text) => {
+    expect(valueText(value)).toBe(text)
+  })
+
+  it('gives an object in the metadata a full row', () => {
+    expect(metadataRows({ NetTuning: { cc: 'bbr' } })[0]).toMatchObject({ kind: 'text', text: 'Cc: bbr', wide: true })
   })
 })

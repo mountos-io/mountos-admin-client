@@ -3,18 +3,23 @@
   import { Badge } from '#lib/components/ui/badge/index.js'
   import { CyberSkeleton } from '#lib/components/ui/skeleton/index.js'
   import { formatSessionStatus } from '#lib/core/utils/format.js'
+  import LoadError from '#lib/components/shared/LoadError.svelte'
   import InfoTip from '#lib/components/shared/InfoTip.svelte'
   import Activity from '@lucide/svelte/icons/activity'
   import MapPin from '@lucide/svelte/icons/map-pin'
   import HardDrive from '@lucide/svelte/icons/hard-drive'
   import Monitor from '@lucide/svelte/icons/monitor'
 
-  let { summary, loaded = true }: { summary: SessionSummaryData; loaded?: boolean } = $props()
+  let { summary, loaded = true, error = '', onRetry }: {
+    summary: SessionSummaryData; loaded?: boolean; error?: string; onRetry?: () => void
+  } = $props()
 
   function statusVariant(s: string) { return formatSessionStatus(s).variant }
 </script>
 
-{#if !loaded}
+{#if !loaded && error}
+  <LoadError compact message="The session summary did not load. {error}" {onRetry} />
+{:else if !loaded}
   <div class="summary-stats tech-grid summary-loading" role="status" aria-label="Loading session summary">
     <div class="summary-stat"><CyberSkeleton class="h-6 w-6" /><CyberSkeleton class="h-8 w-24" /></div>
     <span class="summary-divider hidden sm:block" aria-hidden="true"></span>

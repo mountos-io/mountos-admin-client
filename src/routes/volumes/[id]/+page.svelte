@@ -29,6 +29,7 @@
   import StatusBadge from '#lib/components/shared/StatusBadge.svelte';
   import ConfirmDialog from '#lib/components/shared/ConfirmDialog.svelte';
   import DeactivateVolumeDialog from '#lib/components/shared/DeactivateVolumeDialog.svelte';
+  import DetailError from '#lib/components/shared/DetailError.svelte';
   import DetailSkeleton from '#lib/components/shared/DetailSkeleton.svelte';
   import TableSkeleton from '#lib/components/shared/TableSkeleton.svelte';
   import LoadError from '#lib/components/shared/LoadError.svelte';
@@ -88,7 +89,9 @@
   import CopysetStateBadge from '#lib/components/shared/CopysetStateBadge.svelte';
   import { isCopysetState } from '#lib/core/api/copyset-ui-types.js';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
-  import { ApiError } from '#lib/core/api/errors.js';
+  import { ApiError, badAddress } from '#lib/core/api/errors.js';
+  import { focusById } from '#lib/core/utils/focus.js';
+  import { errorText } from '#lib/core/utils/message.js';
   import ExclusiveGrantsPanel from '#lib/components/shared/ExclusiveGrantsPanel.svelte';
   import type { ExclusiveGrantsResponse } from '#lib/core/api/types.js';
   import VolumeCopysetCountControl from '#lib/components/shared/VolumeCopysetCountControl.svelte';
@@ -151,6 +154,8 @@
     return on.meta || on.vault
   })
   let loading = $state(true);
+  let loadError = $state.raw<unknown>(null);
+  let attempt = $state(0); // Retry adds one, which loads the page again
   const dialog = useConfirmDialog(() => reload());
   const canEdit = $derived(volume?.isActive && auth.can('volumes', 'update'));
   let editing = $state(false);
@@ -369,15 +374,19 @@
   let userSearchQuery = $state('');
   let userOptions = $state<User[]>([]);
   let userSearchLoading = $state(false);
+  let userSearchError = $state('');
   const selectedUserLabel = $derived(userOptions.find((u) => String(u.id) === revokeUserId)?.username ?? (revokeUserId ? `User #${revokeUserId}` : ''));
 
   const debouncedUserSearch = debounce(
     async (accountId: number, query: string) => {
       userSearchLoading = true;
+      userSearchError = '';
 
       try {
       userOptions = await userStore.searchUsers(accountId, query)
-    } catch { /* swallow */ }
+    } catch (e: unknown) {
+      if ((e as Error).name !== 'AbortError') userSearchError = errorText(e, 'The users did not load.')
+    }
     finally { userSearchLoading = false }
   }, 300)
 
@@ -492,7 +501,10 @@
 
   let volFetchCtrl: AbortController | undefined
   $effect(() => {
+    void attempt;
     if (Number.isNaN(id)) {
+      volume = null;
+      loadError = badAddress();
       loading = false;
 
       return;
@@ -526,8 +538,10 @@
       fetchForks();
       fetchApiKeys();
       fetchCopysetConfig().then(fetchVolumeCopysets);
-    }).catch(() => {
-      if (!ctrl.signal.aborted) volume = null;
+    }).catch((e: unknown) => {
+      if (ctrl.signal.aborted) return;
+      volume = null;
+      loadError = e;
     }).finally(() => {
       if (!ctrl.signal.aborted) loading = false;
     });
@@ -552,10 +566,12 @@
   // dropdown is populated even for volumes the operator hasn't browsed via
   // the region detail page yet.
   $effect(() => {
-    if (moveClusterOpen && volume?.region?.id) {
-      clusterStore.fetchClusters(volume.region.id)
-    }
+    if (moveClusterOpen) loadMoveClusters()
   })
+
+  function loadMoveClusters() {
+    if (volume?.region?.id) clusterStore.fetchClusters(volume.region.id).catch(() => { /* the store has the error */ })
+  }
 
   const moveClusterCandidates = $derived(volume?.region?.id
     ? clusterStore.clustersFor(volume.region.id).filter((c) => c.isActive && c.isReady && c.id !== (volume?.metadataCluster?.id ?? 0))
@@ -578,9 +594,15 @@
     }
   }
 
+  function startEdit() {
+    editing = true
+    focusById('edit-desc')
+  }
+
   function cancelEdit() {
     if (volume) syncEditFields(volume)
     editing = false
+    focusById('edit-volume')
   }
 
   async function saveEdit() {
@@ -616,6 +638,7 @@
       }
       showSuccessToast('Volume updated')
       editing = false
+      focusById('edit-volume')
       await reload()
     } catch (e: unknown) { handleApiError(e, 'Failed to update volume') }
     finally { editSaving = false }
@@ -682,6 +705,7 @@
 
   let volSessions = $state<ClientSession[]>([])
   let sessionsLoading = $state(false)
+  let sessionsError = $state('')
   let sessionsTotal = $state(0)
   let sessionsTotalPages = $state(0)
   let sessionsPage = $state(1)
@@ -692,6 +716,7 @@
     sessionsCtrl?.abort()
     const ctrl = sessionsCtrl = new AbortController()
     sessionsLoading = true
+    sessionsError = ''
     try {
       const res = await api.clientSessions.list({
           accountId: volume.account.id,
@@ -706,6 +731,7 @@
       sessionsPage = res.pagination?.page ?? 1
     } catch (e) {
       if ((e as Error).name === 'AbortError') return
+      if (sessionsCtrl === ctrl) sessionsError = errorText(e, 'The active sessions did not load.')
     } finally {
       if (sessionsCtrl === ctrl) sessionsLoading = false
     }
@@ -714,10 +740,12 @@
   // One grants read per page load, covering every fork of the volume. Admin roles only: the user role gets 403.
   let grantsResult = $state<ExclusiveGrantsResponse | null>(null);
 
+  let grantsError = $state('');
   let grantsCtrl: AbortController | null = null;
 
   async function fetchGrants() {
     grantsCtrl?.abort()
+    grantsError = ''
     if (auth.isUserRole || !volume) { grantsResult = null; return }
     const ctrl = grantsCtrl = new AbortController()
     try {
@@ -725,13 +753,16 @@
       if (grantsCtrl === ctrl) grantsResult = r
     } catch (e) {
       if ((e as Error).name === 'AbortError') return
-      if (grantsCtrl === ctrl) grantsResult = null
+      if (grantsCtrl !== ctrl) return
+      grantsResult = null
+      grantsError = errorText(e, 'Request failed')
     }
   }
 
   const showGrants = $derived((grantsResult?.grants.length ?? 0) > 0);
   let forks = $state<Fork[]>([]);
   let forksLoading = $state(false);
+  let forksError = $state('');
 
   // Volume-scoped block placement: a block-backed volume's own copyset working set,
   // distinct from the storage-level K shown on the storage detail page. Block-backed only;
@@ -769,6 +800,7 @@
   let volumeCopysetsById = $state<Map<string, Copyset>>(new Map());
 
   let volumeCopysetsLoading = $state(false);
+  let volumeCopysetsError = $state('');
   let volumeCopysetsCtrl: AbortController | null = null;
 
   async function fetchVolumeCopysets() {
@@ -781,10 +813,14 @@
     volumeCopysetsLoading = true
     try {
       const list = await storagesStore.listCopysets(volume.storage.id, ctrl.signal)
-      if (volumeCopysetsCtrl === ctrl) volumeCopysetsById = new Map(list.map((c) => [c.id, c]))
+      if (volumeCopysetsCtrl !== ctrl) return
+      volumeCopysetsById = new Map(list.map((c) => [c.id, c]))
+      volumeCopysetsError = ''
     } catch (e: unknown) {
       if ((e as Error).name === 'AbortError') return
-      if (volumeCopysetsCtrl === ctrl) volumeCopysetsById = new Map()
+      if (volumeCopysetsCtrl !== ctrl) return
+      volumeCopysetsById = new Map()
+      volumeCopysetsError = errorText(e, 'Request failed')
     } finally {
       if (volumeCopysetsCtrl === ctrl) volumeCopysetsLoading = false
     }
@@ -850,6 +886,7 @@
   let sizeRange = $state<SizeRange>('30d');
   let sizePoints = $state<VolumeSizePoint[]>([]);
   let sizeLoading = $state(false);
+  let sizeError = $state('');
   let sizeCtrl: AbortController | null = null;
 
   async function fetchSizeHistory() {
@@ -857,6 +894,7 @@
     sizeCtrl?.abort()
     const ctrl = sizeCtrl = new AbortController()
     sizeLoading = true
+    sizeError = ''
     try {
       const to = new Date()
       const from = new Date(to.getTime() - sizeRangeDays[sizeRange] * 86400_000)
@@ -865,7 +903,9 @@
       sizePoints = res.points
     } catch (e) {
       if ((e as Error).name === 'AbortError') return
+      if (sizeCtrl !== ctrl) return
       sizePoints = []
+      sizeError = errorText(e, 'The size history did not load.')
     } finally {
       if (sizeCtrl === ctrl) sizeLoading = false
     }
@@ -885,9 +925,13 @@
   async function fetchForks() {
     if (!volume) return
     forksLoading = true
+    forksError = ''
     try {
       forks = await store.listAllForks(id, volume.volumeType)
-    } catch { forks = [] }
+    } catch (e: unknown) {
+      forks = []
+      forksError = errorText(e, 'The forks did not load.')
+    }
     finally { forksLoading = false }
   }
 
@@ -1119,22 +1163,28 @@
     <DetailSkeleton cards={[{ rows: 5, cols: 1 }]} />
   {:else if volume && activeTab === 'browse'}
     <div role="tabpanel" id="volume-tabpanel-browse" aria-labelledby="volume-tab-browse" tabindex={-1}>
+      {#if forksError}
+        <LoadError message="Only the main fork is available here, because the other forks did not load. {forksError}" onRetry={fetchForks} />
+      {/if}
       {#await import('#lib/components/volume-tree/TreeTab.svelte')}
         <ListSkeleton rows={6} />
       {:then { default: TreeTab }}
         <TreeTab volumeId={id} volume={volume} forks={forks} />
       {:catch}
-        <LoadError message="The file browser did not load. Reload the page to try again." />
+        <LoadError message="The file browser did not load. Reload the page to try again." onRetry={() => location.reload()} retryLabel="Reload page" />
       {/await}
     </div>
   {:else if volume && activeTab === 'vmdisk'}
     <div role="tabpanel" id="volume-tabpanel-vmdisk" aria-labelledby="volume-tab-vmdisk" tabindex={-1}>
+      {#if forksError}
+        <LoadError message="Only the main fork is available here, because the other forks did not load. {forksError}" onRetry={fetchForks} />
+      {/if}
       {#await import('#lib/components/vmdisk/VmDiskPanel.svelte')}
         <ListSkeleton rows={4} />
       {:then { default: VmDiskPanel }}
         <VmDiskPanel volumeId={id} forkOptions={forkParentOptions} canWrite={!!volume.isActive} canOperate={!auth.isUserRole} />
       {:catch}
-        <LoadError message="The disk panel did not load. Reload the page to try again." />
+        <LoadError message="The disk panel did not load. Reload the page to try again." onRetry={() => location.reload()} retryLabel="Reload page" />
       {/await}
     </div>
   {:else if volume && activeTab === 'overview'}
@@ -1175,7 +1225,8 @@
               {#if canEdit && !editing}
                 <button
                   type="button"
-                  onclick={() => editing = true}
+                  id="edit-volume"
+                  onclick={startEdit}
                   class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-6 sm:min-w-6 text-muted-foreground hover:text-primary transition-[color,opacity]"
                 title="Edit volume" aria-label="Edit volume"
               >
@@ -1545,13 +1596,13 @@
                       {/each}
                     </TableBody>
                   </Table>
+                  {#if volumeCopysetsError}
+                    <LoadError message="The copyset names and states did not load. {volumeCopysetsError}" onRetry={fetchVolumeCopysets} />
+                  {/if}
                 {/if}
               </div>
             {:else}
-            <div role="alert" class="flex items-start gap-2 rounded-sm border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
-                <TriangleAlert class="mt-0.5 size-4 shrink-0" />
-                <span>Failed to load copyset config.</span>
-              </div>
+              <LoadError message="Failed to load copyset config." onRetry={() => fetchCopysetConfig().then(fetchVolumeCopysets)} />
             {/if}
           </CardContent>
         </Card>
@@ -1577,13 +1628,15 @@
         <CardContent>
           {#if sizeLoading && sizePoints.length === 0}
             <ListSkeleton rows={3} />
+          {:else if sizeError}
+            <LoadError message={sizeError} onRetry={fetchSizeHistory} />
           {:else}
             {#await import('#lib/components/shared/VolumeSizeHistoryChart.svelte')}
               <ListSkeleton rows={4} />
             {:then { default: VolumeSizeHistoryChart }}
               <VolumeSizeHistoryChart points={sizePoints} />
             {:catch}
-              <LoadError message="The chart did not load. Reload the page to try again." />
+              <LoadError message="The chart did not load. Reload the page to try again." onRetry={() => location.reload()} retryLabel="Reload page" />
             {/await}
           {/if}
         </CardContent>
@@ -1594,7 +1647,7 @@
       <Card cornerBrackets>
         <CardHeader>
         <div class="flex items-center justify-between flex-wrap gap-2">
-            <CardTitle>Forks ({forks.length})</CardTitle>
+            <CardTitle>Forks{forksError ? '' : ` (${forks.length})`}</CardTitle>
             <div class="flex items-center gap-2 flex-wrap">
               {#if forks.length > 1}
             <div class="relative border border-border/30 rounded-sm px-3 py-2 w-fit hidden md:block">
@@ -1622,6 +1675,8 @@
         <CardContent>
           {#if forksLoading}
             <ListSkeleton rows={3} />
+          {:else if forksError}
+            <LoadError message={forksError} onRetry={fetchForks} />
           {:else if forks.length === 0}
             <p class="text-sm text-muted-foreground">No forks</p>
           {:else if forkView === 'list'}
@@ -1810,7 +1865,7 @@
         <Card>
           <CardHeader>
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle>Active Sessions ({sessionsTotal})</CardTitle>
+              <CardTitle>Active Sessions{sessionsError ? '' : ` (${sessionsTotal})`}</CardTitle>
             <Button variant="outline" size="sm" class="text-sm font-normal text-muted-foreground" href="/sessions?volumeId={id}">
               View all sessions
             </Button>
@@ -1831,6 +1886,8 @@
                 { width: 'w-20', class: 'hidden lg:table-cell' },
                 ]}
               />
+            {:else if sessionsError}
+              <LoadError message={sessionsError} onRetry={() => fetchVolumeSessions(sessionsPage)} />
             {:else if volSessions.length === 0}
               <p class="text-sm text-muted-foreground">No active sessions</p>
             {:else}
@@ -1871,6 +1928,9 @@
             {/if}
           </CardContent>
         </Card>
+        {#if grantsError}
+          <LoadError message="The exclusive grants did not load. {grantsError}" onRetry={fetchGrants} />
+        {/if}
         {#if grantsResult && showGrants}
           <div class="mt-6"><ExclusiveGrantsPanel result={grantsResult} /></div>
         {/if}
@@ -1892,13 +1952,7 @@
               {:else if auth.userMountosUserId == null}
                 <p class="text-sm text-muted-foreground">Your dashboard account has no linked mountOS user, so it holds no API keys.</p>
               {:else if !apiKeysKnown}
-                <div class="flex items-start gap-3">
-                <div role="alert" class="flex flex-1 items-start gap-2 rounded-sm border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
-                    <TriangleAlert class="mt-0.5 size-4 shrink-0" />
-                    <span>Could not load your API keys.</span>
-                  </div>
-                  <Button variant="outline" size="sm" onclick={fetchApiKeys}>Retry</Button>
-                </div>
+                <LoadError message="Could not load your API keys." onRetry={fetchApiKeys} />
               {:else if apiKeys.length === 0}
                 <p class="text-sm text-muted-foreground">No active keys for your account on this volume.</p>
               {:else}
@@ -1970,6 +2024,8 @@
                               <div class="flex items-center justify-center py-4">
                                 <Loader2 class="h-4 w-4 animate-spin text-muted-foreground" />
                               </div>
+                              {:else if userSearchError}
+                                <div class="px-3"><LoadError message={userSearchError} onRetry={() => volume && debouncedUserSearch(volume.account.id, userSearchQuery)} /></div>
                               {:else if userOptions.length === 0}
                                 <CommandEmpty>{userSearchQuery ? 'No users found.' : 'Type to search users...'}</CommandEmpty>
                               {:else}
@@ -2015,7 +2071,7 @@
       <p class="text-sm text-muted-foreground">Unknown tab.</p>
     </div>
   {:else}
-    <p class="text-muted-foreground">Volume not found.</p>
+    <DetailError error={loadError} noun="Volume" onRetry={() => attempt++} />
   {/if}
 </div>
 <ConfirmDialog bind:open={dialog.open} title={dialog.title} description={dialog.desc} variant={dialog.variant} onConfirm={dialog.action} />
@@ -2033,7 +2089,11 @@
         A volume can only be moved once every 15 minutes; earlier attempts are rejected.
       </Dialog.Description>
     </Dialog.Header>
-    {#if moveClusterCandidates.length === 0}
+    {#if volume?.region?.id && clusterStore.errorFor(volume.region.id)}
+      <LoadError message={clusterStore.errorFor(volume.region.id)} onRetry={loadMoveClusters} />
+    {:else if volume?.region?.id && clusterStore.isLoading(volume.region.id) && moveClusterCandidates.length === 0}
+      <p role="status" class="text-muted-foreground text-base">Loading clusters...</p>
+    {:else if moveClusterCandidates.length === 0}
       <p class="text-muted-foreground text-base">No other ready clusters available in this region.</p>
     {:else}
       <div class="space-y-2">
@@ -2203,6 +2263,8 @@
     <Dialog.Footer>
       {#if forksLoading && createForkSanitized && !createForkNameError}
         <span class="mr-auto self-center text-xs text-muted-foreground">Checking existing forks…</span>
+      {:else if forksError}
+        <span class="mr-auto self-center text-xs text-muted-foreground">The existing forks did not load, so a name in use is found only on submit.</span>
       {/if}
 
       <Button

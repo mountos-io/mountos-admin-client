@@ -25,6 +25,7 @@
   import { Separator } from '#lib/components/ui/separator/index.js';
   import Combobox from '#lib/components/shared/Combobox.svelte';
   import EmptyState from '#lib/components/shared/EmptyState.svelte';
+  import LoadError from '#lib/components/shared/LoadError.svelte';
   import FormSkeleton from '#lib/components/shared/FormSkeleton.svelte';
   import FieldLabel from '#lib/components/shared/FieldLabel.svelte';
   import InfoTip from '#lib/components/shared/InfoTip.svelte';
@@ -73,10 +74,13 @@
   let regionsLoaded = $state(false);
 
   $effect(() => {
-    if (accountId) {
+    if (accountId) loadRegions(accountId)
+  })
+
+  function loadRegions(accountId: number) {
       regionId = ''
       regionsLoaded = false
-      regionStore.fetchRegions(accountId, { page: 1, limit: 100 }).finally(async () => {
+      regionStore.fetchRegions(accountId, { page: 1, limit: 100 }).catch(() => { /* the store has the error */ }).finally(async () => {
         if (preselectedStorageId) {
           // Resolve the preselected storage's region so both fields land pre-filled.
           try {
@@ -90,8 +94,7 @@
         }
         regionsLoaded = true
       })
-    }
-  })
+  }
 
   // Volumes attach to a storage within a region; the hub region has no attachable storages.
   const regionOptions = $derived(regionStore.regions.filter((r) => r.name !== HUB_REGION_NAME).map((r) => ({ value: String(r.id), label: r.name })));
@@ -104,13 +107,17 @@
     lastStorageRegion = rid
     storageId = ''
     if (!rid || !accountId) return
-    storageStore.fetchStorages({ accountId, page: 1, limit: 100, filters: { regionId: Number(rid) } }).finally(() => {
+    loadStorages(accountId, Number(rid))
+  })
+
+  function loadStorages(accountId: number, regionId: number) {
+    storageStore.fetchStorages({ accountId, page: 1, limit: 100, filters: { regionId } }).catch(() => { /* the store has the error */ }).finally(() => {
       // Only honor the preselection when that storage is active and attachable.
       if (preselectedStorageId && storageStore.storages.some((s) => String(s.id) === preselectedStorageId && s.isActive)) {
         storageId = preselectedStorageId;
       }
     })
-  })
+  }
 
   // A volume can only attach to an active storage (the API rejects inactive ones).
   const storageOptions = $derived(
@@ -135,8 +142,12 @@
     lastClusterRegion = rid;
     metadataClusterId = '';
 
-    if (rid) clusterStore.fetchClusters(Number(rid), { isActive: true });
+    if (rid) loadClusters(Number(rid));
   });
+
+  function loadClusters(regionId: number) {
+    clusterStore.fetchClusters(regionId, { isActive: true }).catch(() => { /* the store has the error */ })
+  }
 
   // Only ready+active clusters can host a volume; each is an availability/placement boundary.
   const clusterOptions = $derived(clusterStore.clustersFor(Number(regionId)).filter((c) => c.isActive && c.isReady).map((c) => ({
@@ -263,7 +274,11 @@
           </div>
           <div class="space-y-2">
             <Label id="region-label">Region</Label>
-            <Combobox options={regionOptions} bind:value={regionId} placeholder="Select region..." emptyText={regionStore.error ? 'The regions did not load.' : 'No regions found.'} aria-labelledby="region-label" />
+            {#if regionStore.error}
+              <LoadError compact message="The regions did not load. {regionStore.error}" onRetry={() => accountId && loadRegions(accountId)} />
+            {:else}
+              <Combobox options={regionOptions} bind:value={regionId} placeholder="Select region..." emptyText="No regions found." aria-labelledby="region-label" />
+            {/if}
           </div>
           <div class="space-y-2">
             <Label id="storage-label">Storage</Label>
@@ -271,8 +286,10 @@
               <p class="text-sm text-muted-foreground">Select a region first.</p>
             {:else if storagesLoading}
               <p class="text-sm text-muted-foreground">Loading storages…</p>
+            {:else if storageStore.error}
+              <LoadError compact message="The storages did not load. {storageStore.error}" onRetry={() => accountId && loadStorages(accountId, Number(regionId))} />
             {:else}
-              <Combobox options={storageOptions} bind:value={storageId} placeholder="Select storage..." emptyText={storageStore.error ? 'The storages did not load.' : 'No storages found.'} aria-labelledby="storage-label" />
+              <Combobox options={storageOptions} bind:value={storageId} placeholder="Select storage..." emptyText="No storages found." aria-labelledby="storage-label" />
               <p class="text-xs text-warning" role="status">{vmDiskBlockSizeHint}</p>
             {/if}
           </div>
@@ -284,6 +301,8 @@
               <p class="text-sm text-muted-foreground">Select a region first.</p>
             {:else if clustersLoading}
               <p class="text-sm text-muted-foreground">Loading clusters…</p>
+            {:else if clusterStore.errorFor(Number(regionId))}
+              <LoadError compact message="The clusters did not load. Without a selection the default placement is used. {clusterStore.errorFor(Number(regionId))}" onRetry={() => loadClusters(Number(regionId))} />
             {:else if clusterOptions.length === 0}
               <p class="text-sm text-muted-foreground">No ready clusters in this region; the default placement is used.</p>
             {:else}

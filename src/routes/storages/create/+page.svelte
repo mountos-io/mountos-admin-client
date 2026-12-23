@@ -16,6 +16,7 @@
   import { Checkbox } from '#lib/components/ui/checkbox/index.js';
   import TuningFields from '#lib/components/vmdisk/tuning-fields.svelte';
   import { Separator } from '#lib/components/ui/separator/index.js';
+  import LoadError from '#lib/components/shared/LoadError.svelte';
   import Combobox from '#lib/components/shared/Combobox.svelte';
   import EmptyState from '#lib/components/shared/EmptyState.svelte';
   import FormSkeleton from '#lib/components/shared/FormSkeleton.svelte';
@@ -49,15 +50,17 @@
   let regionsLoaded = $state(false);
 
   $effect(() => {
-    if (accountId) {
-      regionId = ''
-      regionsLoaded = false
-      regionStore.fetchRegions(accountId, { page: 1, limit: 100 }).finally(() => {
-        if (preselectedRegionId) regionId = preselectedRegionId
-        regionsLoaded = true
-      })
-    }
+    if (accountId) loadRegions(accountId)
   })
+
+  function loadRegions(accountId: number) {
+    regionId = ''
+    regionsLoaded = false
+    regionStore.fetchRegions(accountId, { page: 1, limit: 100 }).catch(() => { /* the store has the error */ }).finally(() => {
+      if (preselectedRegionId) regionId = preselectedRegionId
+      regionsLoaded = true
+    })
+  }
 
   const regionOptions = $derived(regionStore.regions.filter((r) => r.name !== HUB_REGION_NAME).map((r) => ({ value: String(r.id), label: r.name })));
 
@@ -193,10 +196,14 @@
           </div>
           <div class="space-y-2">
             <Label id="region-label">Region</Label>
-            <Combobox options={regionOptions} bind:value={regionId} placeholder="Select region..." emptyText={regionStore.error ? 'The regions did not load.' : 'No regions found.'} aria-labelledby="region-label" />
+            {#if regionStore.error}
+              <LoadError compact message="The regions did not load. {regionStore.error}" onRetry={() => accountId && loadRegions(accountId)} />
+            {:else}
+              <Combobox options={regionOptions} bind:value={regionId} placeholder="Select region..." emptyText="No regions found." aria-labelledby="region-label" />
+            {/if}
           </div>
           <div class="space-y-2">
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <Label id="storageType-label" for="storageType">Storage Type</Label>
               <HowItWorks topic="storage-type" variant="ghost" class="ml-auto" />
             </div>
@@ -294,7 +301,7 @@
             {/if}
           {/if}
 
-          <div class="flex gap-3 pt-2">
+          <div class="flex flex-wrap gap-3 pt-2">
             <Button variant="primary" type="submit" class="cyberpunk-skewed-sm" disabled={submitting || !canSubmit}>
               {submitting ? 'Creating...' : 'Create Storage'}
             </Button>

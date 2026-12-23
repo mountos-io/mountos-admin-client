@@ -2,6 +2,7 @@ import type { AlertCountResponse, RegionAlert, RegionAlertListOptions } from '#l
 import { api } from './client.svelte'
 import { createActivePoll, type ActivePoll } from '#lib/core/utils/activePoll.js'
 import { TIME_RANGES } from './alerts.svelte'
+import { errorText } from '#lib/core/utils/message.js'
 
 export type { AlertCountResponse, RegionAlert }
 
@@ -101,7 +102,7 @@ export function useRegionAlerts(
       totalPages = res.pagination.totalPages
     } catch (e) {
       if ((e as Error).name === 'AbortError') return
-      error = (e as Error).message || 'Failed to load alerts'
+      error = errorText(e, 'Failed to load alerts')
     } finally {
       if (fetchCtrl === ctrl) loading = false
     }

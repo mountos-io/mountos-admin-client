@@ -2,6 +2,7 @@ import type { GCWorkerEvent, GCWorkerEventListOptions, GCWorkerEventBucket } fro
 import { api } from './client.svelte'
 import { TIME_RANGES } from './alerts.svelte'
 import { readCached, writeCached } from '#lib/core/utils/cache.js'
+import { errorText } from '#lib/core/utils/message.js'
 
 export type { GCWorkerEvent, GCWorkerEventBucket }
 
@@ -64,6 +65,7 @@ export function useGCWorkerEvents(
 
   let histogram = $state<GCWorkerEventBucket[]>([])
   let histogramLoading = $state(false)
+  let histogramError = $state('')
   let histogramBucketSeconds = $state(bucketSecondsFor(undefined))
   let histogramCtrl: AbortController | null = null
 
@@ -72,6 +74,7 @@ export function useGCWorkerEvents(
   // sid change), not folded into fetchAll()/debouncedFetchAll().
   let knownGoals = $state<string[]>([])
   let goalsLoading = $state(false)
+  let goalsError = $state('')
   let goalsCtrl: AbortController | null = null
 
   let goalFilter = $state('')
@@ -125,7 +128,7 @@ export function useGCWorkerEvents(
       totalPages = res.pagination.totalPages
     } catch (e) {
       if ((e as Error).name === 'AbortError') return
-      error = (e as Error).message || 'Failed to load gc worker events'
+      error = errorText(e, 'Failed to load gc worker events')
     } finally {
       if (fetchCtrl === ctrl) loading = false
     }
@@ -142,6 +145,7 @@ export function useGCWorkerEvents(
     histogramCtrl?.abort()
     const ctrl = histogramCtrl = new AbortController()
     histogramLoading = true
+    histogramError = ''
 
     const bucketSeconds = bucketSecondsFor(sinceToMs(sinceFilter))
     try {
@@ -159,10 +163,9 @@ export function useGCWorkerEvents(
       histogramBucketSeconds = bucketSeconds
     } catch (e) {
       if ((e as Error).name === 'AbortError') return
-      // Density chart degrades to empty rather than surfacing a second error
-      // banner alongside fetchEvents()'; the raw table/scatter remains the
-      // authoritative error signal for this feature.
+      if (histogramCtrl !== ctrl) return
       histogram = []
+      histogramError = errorText(e, 'Failed to load the event density')
     } finally {
       if (histogramCtrl === ctrl) histogramLoading = false
     }
@@ -191,13 +194,16 @@ export function useGCWorkerEvents(
     goalsCtrl?.abort()
     const ctrl = goalsCtrl = new AbortController()
     goalsLoading = true
+    goalsError = ''
     try {
       const res = await api.gcWorkerEvents.goals(regionId, nodeId, ctrl.signal)
       knownGoals = res.goals
       writeCached(cacheKey, res.goals)
     } catch (e) {
       if ((e as Error).name === 'AbortError') return
+      if (goalsCtrl !== ctrl) return
       knownGoals = []
+      goalsError = errorText(e, 'Failed to load the goals')
     } finally {
       if (goalsCtrl === ctrl) goalsLoading = false
     }
@@ -227,8 +233,10 @@ export function useGCWorkerEvents(
     totalPages = 0
     histogram = []
     histogramLoading = false
+    histogramError = ''
     knownGoals = []
     goalsLoading = false
+    goalsError = ''
     goalFilter = ''
     sidFilter = undefined
     sinceFilter = DEFAULT_SINCE
@@ -245,10 +253,12 @@ export function useGCWorkerEvents(
 
     get histogram() { return histogram },
     get histogramLoading() { return histogramLoading },
+    get histogramError() { return histogramError },
     get histogramBucketSeconds() { return histogramBucketSeconds },
 
     get knownGoals() { return knownGoals },
     get goalsLoading() { return goalsLoading },
+    get goalsError() { return goalsError },
 
     get goalFilter() { return goalFilter },
     get sidFilter() { return sidFilter },
@@ -261,6 +271,7 @@ export function useGCWorkerEvents(
     setPage(p: number) { page = p; fetchEvents() },
 
     fetchEvents: fetchAll,
+    fetchHistogram,
     fetchGoals,
     clearFilters,
     reset,

@@ -3,6 +3,7 @@ import { authAdapter } from '#lib/config/auth.js'
 import { fetchWithStepUp } from '#lib/core/stores/stepup.svelte.js'
 import { ApiError } from '#lib/core/api/errors.js'
 import { api } from './client.svelte'
+import { errorText } from '#lib/core/utils/message.js'
 
 let users = $state<User[]>([])
 let loading = $state(false)
@@ -23,7 +24,7 @@ async function fetchUsers(accountId: number, page = 1, limit = 20, search?: stri
     currentPage = res.pagination?.page ?? 1
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
-    if (fetchCtrl === ctrl) error = (e as Error).message || 'Failed to load users'
+    if (fetchCtrl === ctrl) error = errorText(e, 'Failed to load users')
     throw e
   } finally {
     if (fetchCtrl === ctrl) loading = false

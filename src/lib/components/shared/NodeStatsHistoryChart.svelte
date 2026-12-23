@@ -3,16 +3,17 @@
   import { Card, CardContent, CardHeader, CardTitle } from '#lib/components/ui/card/index.js'
   import { Skeleton } from '#lib/components/ui/skeleton/index.js'
   import TextTooltip from '#lib/components/shared/TextTooltip.svelte'
-  import TriangleAlert from '@lucide/svelte/icons/triangle-alert'
+  import LoadError from '#lib/components/shared/LoadError.svelte'
   import { formatBytes } from '#lib/core/utils/format.js'
   import type { NodeStatsSample } from '#lib/core/api/types.js'
 
-  let { samples, intervalMs, cpuCores = 0, loading = false, error = '' }: {
+  let { samples, intervalMs, cpuCores = 0, loading = false, error = '', onRetry }: {
     samples: NodeStatsSample[]
     intervalMs: number
     cpuCores?: number
     loading?: boolean
     error?: string
+    onRetry?: () => void
   } = $props()
 
   const hasDiskUsage = $derived(samples.some(s => (s.diskTotalBytes ?? 0) > 0))
@@ -637,10 +638,7 @@
   </CardHeader>
   <CardContent class="pt-0">
     {#if error}
-      <div role="alert" class="flex items-start gap-2 rounded-sm border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
-        <TriangleAlert class="mt-0.5 size-4 shrink-0" />
-        <span>{error}</span>
-      </div>
+      <LoadError message={error} {onRetry} />
     {:else if loading && samples.length === 0}
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-6" role="status" aria-busy="true" aria-label="Loading resource history">
         {#each { length: 4 } as _, i (i)}

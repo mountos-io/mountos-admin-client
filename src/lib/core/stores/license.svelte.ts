@@ -1,5 +1,6 @@
 import type { LicenseDetails, LicenseStatus } from '#lib/core/api/types.js'
 import { api, request } from './client.svelte'
+import { errorText } from '#lib/core/utils/message.js'
 
 let license = $state<LicenseDetails | null>(null)
 let loading = $state(false)
@@ -27,7 +28,7 @@ async function fetchLicense() {
     license = await api.license.get(ctrl.signal)
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
-    error = (e as Error).message || 'Failed to load license'
+    error = errorText(e, 'Failed to load license')
   } finally {
     if (fetchCtrl === ctrl) loading = false
   }

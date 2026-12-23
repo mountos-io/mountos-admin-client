@@ -80,10 +80,13 @@ describe('copyset detail page', () => {
     expect(screen.getByRole('status', { name: 'Loading details' })).toBeInTheDocument()
   })
 
-  it('shows a not-found message when the copyset fails to load', async () => {
-    getCopysetStatus.mockRejectedValue(new Error('not found'))
+  it('says that the copyset is not found only for a 404', async () => {
+    getCopysetStatus.mockRejectedValue(new ApiError('no answer', 502))
     render(Page)
-    await waitFor(() => expect(screen.getByText('Copyset not found.')).toBeInTheDocument())
+    expect(await screen.findByText('No answer')).toBeInTheDocument()
+    getCopysetStatus.mockRejectedValue(new ApiError('not found', 404))
+    await fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText('[ copyset not found ]')).toBeInTheDocument()
   })
 
   it('shows the copyset state and draining backlog in the shared header', async () => {
