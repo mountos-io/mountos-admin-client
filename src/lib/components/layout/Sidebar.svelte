@@ -115,7 +115,11 @@
         {#if !collapsed && modHeld && shortcut}
           <kbd class="rounded border bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">{shortcut}</kbd>
         {/if}
-        {#if isBell && alertStore.recentCount > 0}
+        {#if isBell && alertStore.countError}
+          <span class="alert-badge unknown" class:collapsed-badge={collapsed} role="status" title="The alert count did not load">
+            <span aria-hidden="true">?</span><span class="sr-only">The alert count did not load</span>
+          </span>
+        {:else if isBell && alertStore.recentCount > 0}
           <span class="alert-badge" class:collapsed-badge={collapsed}
             role="status" aria-atomic="true"
             aria-label="{alertStore.recentCount} recent {alertStore.recentCount === 1 ? 'alert' : 'alerts'}">
@@ -164,6 +168,12 @@
     font-weight: 600;
     line-height: 1;
     font-variant-numeric: tabular-nums;
+  }
+
+  .alert-badge.unknown {
+    background: var(--sidebar);
+    color: var(--sidebar-foreground);
+    box-shadow: inset 0 0 0 1px currentColor;
   }
 
   .collapsed-badge {

@@ -34,7 +34,7 @@
 
   let {
     copysets, storageId, blockVolumesById, nodesByVolume, directAccess = false, canUpdate,
-    staleStatus = false, nodesStale = false, activeCopysetCount, registering = $bindable(false),
+    staleStatus = false, nodesStale = false, nodesLoaded = true, activeCopysetCount, registering = $bindable(false),
     onDrain, onCancelDrain, onRegisterCopyset, onRegisterCopysetsBulk, onRemove,
   }: {
     copysets: Copyset[]
@@ -51,6 +51,8 @@
     activeCopysetCount: number
     // Set by the caller when its last service-node discovery fetch failed.
     nodesStale?: boolean
+    // False until the first node discovery. A server with no node is then not known to be unregistered.
+    nodesLoaded?: boolean
     // Bindable so a page-level "Add Copyset" action can open this same dialog without
     // duplicating the form (see the storage detail page's top-level action row).
     registering?: boolean
@@ -294,9 +296,10 @@
   // heartbeating (see the "Serving blockserv" column) - its BLOCK_VOLUME_ID is still live,
   // so the instance was never actually terminated. Removing the row now would just orphan
   // a running instance nobody tracks anymore. Blocked in the UI, not just discouraged: the
-  // Remove button stays disabled until no live blockserv reports this row's id.
+  // Remove button stays disabled until no live blockserv reports this row's id, and while
+  // the blockserv data is not known.
   function stillReachable(row: ServerRow): boolean {
-    return row.detached && row.servers.length > 0
+    return row.detached && (!nodesLoaded || row.servers.length > 0)
   }
 
   function handleRemoveClick(row: ServerRow) {
@@ -419,7 +422,7 @@
 
 {#snippet servingBadges(row: ServerRow)}
   {#if row.servers.length === 0}
-    <span class="text-xs text-muted-foreground">No blockserv registered</span>
+    <span class="text-xs text-muted-foreground">{nodesLoaded ? 'No blockserv registered' : 'Blockserv unknown'}</span>
   {:else}
     <span class="inline-flex flex-wrap items-center gap-1">
       {#if row.servers.length > 1}
@@ -482,7 +485,7 @@
     {#if nodesStale}
       <div role="alert" class="flex items-start gap-2 rounded-sm border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-xs text-destructive">
         <TriangleAlert class="mt-0.5 size-4 shrink-0" />
-        <span>Can't confirm blockserv node data right now. Showing the last-known servers.</span>
+        <span>Can't confirm blockserv node data right now. {nodesLoaded ? 'Showing the last-known servers.' : 'The state of each blockserv is not known.'}</span>
       </div>
     {/if}
     {#if rows.length === 0}
@@ -561,7 +564,9 @@
                       <div class="inline-flex flex-col items-end gap-1">
                         <Button variant="outline" size="sm" class="text-destructive hover:text-destructive"
                           disabled={removingId === row.id || blocked}
-                          title={blocked ? 'This server still has a live blockserv registered. Terminate its instance first, then remove it here.' : undefined}
+                          title={!blocked ? undefined : nodesLoaded
+                            ? 'This server still has a live blockserv registered. Terminate its instance first, then remove it here.'
+                            : 'The blockserv data did not load, so it is not known if this server still runs.'}
                           onclick={() => handleRemoveClick(row)}>
                           {removingId === row.id ? 'Removing...' : 'Remove'}
                         </Button>

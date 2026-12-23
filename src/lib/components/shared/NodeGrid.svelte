@@ -33,10 +33,12 @@
   import ActivityIcon from '@lucide/svelte/icons/activity'
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right'
 
-  let { copysets, blockVolumesById, nodesByVolume, storageId }: {
+  let { copysets, blockVolumesById, nodesByVolume, nodesLoaded = true, storageId }: {
     copysets: Copyset[]
     blockVolumesById: Map<string, BlockVolume>
     nodesByVolume: Map<string, ServiceNode[]>
+    /** False while the nodes are not known. */
+    nodesLoaded?: boolean
     storageId: number
   } = $props()
 
@@ -73,7 +75,7 @@
     if (!volumeId) {
       title = `Member ${label}: no member assigned`
     } else if (servers.length === 0) {
-      title = `Member ${label} (${name}): no blockserv registered yet, uncertain`
+      title = `Member ${label} (${name}): ${nodesLoaded ? 'no blockserv registered yet, uncertain' : 'the blockserv data did not load'}`
     } else if (servers.length === 1) {
       title = `Member ${label} (${name}): ${nodeHealthLabel(servers[0].status, nodeConverging(servers[0]))}, ${servers[0].nodeId}`
     } else {

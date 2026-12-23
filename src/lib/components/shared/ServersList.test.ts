@@ -472,6 +472,14 @@ describe('ServersList', () => {
     expect(screen.getByText('bv-a')).toBeInTheDocument()
   })
 
+  it('does not offer Remove for a detached server while the blockserv data is not known', async () => {
+    const blockVolumesById = new Map([['bv-detached', bv('bv-detached', { memberState: 'detached' } as Partial<BlockVolume>)]])
+    const { rerender } = render(ServersList, { props: baseProps({ copysets: [], blockVolumesById, nodesLoaded: false }) })
+    expect(screen.getByRole('button', { name: 'Remove' })).toBeDisabled()
+    await rerender({ nodesLoaded: true })
+    expect(screen.getByRole('button', { name: 'Remove' })).toBeEnabled()
+  })
+
   describe('local name filter', () => {
     function multiRowProps() {
       const blockVolumesById = new Map([

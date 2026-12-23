@@ -225,6 +225,8 @@ function refetch() {
 
 function resetPage() {
   displayPage = 1
+  // The number of results of one filter never shows as the number of another.
+  totalCount = null
   expanded = new Set()
   refetch()
 }

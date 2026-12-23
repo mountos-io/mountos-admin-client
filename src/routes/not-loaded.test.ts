@@ -14,7 +14,9 @@ import { useAccounts } from '#lib/core/stores/accounts.svelte.js'
 import { useAlerts } from '#lib/core/stores/alerts.svelte.js'
 import { useNodes } from '#lib/core/stores/nodes.svelte.js'
 import { useSessions } from '#lib/core/stores/sessions.svelte.js'
+import TreeTab from '#lib/components/volume-tree/TreeTab.svelte'
 import Dashboard from './+page.svelte'
+import Node from './nodes/[regionId]/[nodeId]/+page.svelte'
 import Region from './regions/[regionId]/+page.svelte'
 import Sessions from './sessions/+page.svelte'
 import Volume from './volumes/[id]/+page.svelte'
@@ -23,6 +25,8 @@ type Answer = 'fail' | 'wait' | object
 // The first path that matches gives the answer. All other requests give an empty list.
 let answers: [RegExp, Answer][]
 const summary = { byStatus: [{ status: 'active', count: 8 }, { status: 'connected', count: 9 }], byPlatform: [], byOsName: [], degradedCount: 0, regionCount: 1, volumeCount: 1, hostCount: 1 }
+
+const volume: [RegExp, object] = [/volumes\/1(\?|$)/, { id: 1, name: 'v', volumeType: 'volume', isActive: true, createdAt: 1_700_000_000, region: { id: 1, name: 'r' }, storage: { id: 1, name: 's' }, account: { id: 1, name: 'a' }, retention: { dataDays: 30, graceDays: 7, forkGraceDays: 7, eventLogDays: 7 } }]
 
 beforeEach(() => {
   answers = []
@@ -73,6 +77,17 @@ it('the total of live sessions and the number of results have one source each', 
   expect(screen.getByText('/17')).toBeInTheDocument()
 })
 
+it('the number of results of one filter does not show for another filter', async () => {
+  const store = useSessions()
+  answers = [[/client-sessions\/summary/, summary], [/client-sessions/, { items: [], pagination: { page: 1, totalPages: 1, total: 26 } }]]
+  await store.fetchAllSessions(1)
+  expect(store.listTotal).toBe(26)
+  answers[1][1] = 'wait'
+  store.setStatusFilter('expired')
+  expect(store.listTotal).toBeNull()
+  expect(store.summary.total).toBe(17)
+})
+
 it('the session counts of one account do not show for another account', async () => {
   const store = useSessions()
   answers = [[/client-sessions\/summary/, summary]]
@@ -107,7 +122,7 @@ it('the oldest snapshot of a volume is not known until the forks load', async ()
   page.params = { id: '1' }
   answers = [
     [/forks/, 'fail'],
-    [/volumes\/1(\?|$)/, { id: 1, name: 'v', volumeType: 'volume', isActive: true, createdAt: 1_700_000_000, region: { id: 1, name: 'r' }, storage: { id: 1, name: 's' }, account: { id: 1, name: 'a' }, retention: { dataDays: 30, graceDays: 7, forkGraceDays: 7, eventLogDays: 7 } }],
+    volume,
   ]
   render(Volume)
   const text = 'The forks did not load, so the oldest snapshot is not known. No answer'
@@ -122,15 +137,62 @@ it('the oldest snapshot of a volume is not known until the forks load', async ()
   expect(screen.queryByText(text)).not.toBeInTheDocument()
 })
 
+it('the nodes of a cluster do not show while the nodes of another load', async () => {
+  const store = useNodes()
+  answers = [[/nodes/, [{ nodeId: 'n1' }]]]
+  await store.fetchNodes(1, { metadataClusterId: 5 })
+  answers = [[/nodes/, 'wait']]
+  void store.fetchNodes(1, { metadataClusterId: 5 })
+  expect(store.nodes).toHaveLength(1)
+  void store.fetchNodes(1, { metadataClusterId: 6 })
+  expect(store.nodes).toHaveLength(0)
+})
+
+it('the active sessions of a volume are only the live sessions', async () => {
+  page.params = { id: '1' }
+  page.url = new URL('http://localhost/volumes/1?tab=sessions')
+  answers = [volume, [/exclusive-grants/, { grants: [], truncated: false }]]
+  const paths: string[] = []
+  const plain = globalThis.fetch
+  vi.stubGlobal('fetch', (path: string) => { paths.push(path); return plain(path) })
+  render(Volume)
+  await waitFor(() => expect(paths.some((p) => /client-sessions\/list/.test(p))).toBe(true))
+  expect(paths.find((p) => /client-sessions\/list/.test(p))).toMatch(/isActive=true/)
+  page.url = new URL('http://localhost/x')
+})
+
+it('a folder that did not load is not an empty folder', async () => {
+  answers = [[/tree/, 'fail']]
+  render(TreeTab, { volumeId: 1, volume: volume[1] as never, forks: [] })
+  expect((await screen.findAllByText(/[Nn]o answer/)).length).toBeGreaterThan(0)
+  expect(screen.queryByText(/Empty directory/)).not.toBeInTheDocument()
+})
+
 it('the region does not say that it has no activity before the logs load', async () => {
   page.params = { regionId: '1' }
   answers = [
     [/clusters/, 'wait'],
-    [/nodes/, [{ nodeId: 'n1', serviceType: 'dataserv', status: 'healthy', lastHeartbeatAt: 1 }]],
+    [/nodes/, [{ nodeId: 'n1', serviceType: 'dataserv', status: 'healthy', isActive: true, lastHeartbeatAt: 1 }]],
     [/regions\/1(\?|$)/, { id: 1, name: 'us-east', isActive: true }],
   ]
   render(Region)
   await waitFor(() => expect(useNodes().nodes).toHaveLength(1))
   expect(await screen.findByText('Region Audit Log')).toBeInTheDocument()
   expect(screen.queryByText('No regional audit activity')).not.toBeInTheDocument()
+})
+
+it('the alert count of a node is its total, and is unknown after a failure', async () => {
+  page.params = { regionId: '1', nodeId: 'n1' }
+  answers = [
+    [/alerts\/list/, { items: [{ id: 1, title: 'a', severity: 1, category: 'x', createdAt: 1, isActive: true }], pagination: { page: 1, totalPages: 2, total: 24 } }],
+    [/nodes(\?|$)/, [{ nodeId: 'n1', regionId: 1, serviceType: 'dataserv', status: 'healthy', isActive: true, lastHeartbeatAt: 1 }]],
+    [/history/, { samples: [], intervalMs: 60000 }],
+    [/\/stats/, Object('uptime_seconds 86400\n\n# Runtime\ngoroutines 210')],
+  ]
+  const { unmount } = render(Node)
+  expect(await screen.findByRole('tab', { name: /Alerts.*\[24\]/ })).toBeInTheDocument()
+  unmount()
+  answers[0][1] = 'fail'
+  render(Node)
+  expect(await screen.findByRole('tab', { name: /Alerts.*count unknown/ })).toBeInTheDocument()
 })

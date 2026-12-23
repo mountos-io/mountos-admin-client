@@ -47,6 +47,8 @@
   let staleStatus = $state(false)
   // Set when the last node-discovery fetch failed; nodesByVolume keeps its last-known-good value.
   let nodesStale = $state(false)
+  // False until the first node discovery. A server with no node is then not known to be unregistered.
+  let nodesLoaded = $state(false)
 
   // Copyset-centric summary: operators think in copysets, not individual servers.
   // Detached/unpaired counts come from blockVolumesById (the source of truth for a
@@ -106,6 +108,7 @@
       if (signal?.aborted || seq !== topologySeq) return
       nodesByVolume = groupNodesByVolume(nodes)
       nodesStale = false
+      nodesLoaded = true
     } catch (err) {
       // Discovery hiccup: keep the last-known-good node data and flag it stale rather than
       // rendering an empty list as if there really were no nodes.
@@ -266,8 +269,8 @@
         <Tabs.Trigger value="volumes">Volumes</Tabs.Trigger>
       </Tabs.List>
       <Tabs.Content value="servers" class="space-y-4">
-        <NodeGrid {copysets} {blockVolumesById} {nodesByVolume} {storageId} />
-        <ServersList {copysets} {storageId} {blockVolumesById} {nodesByVolume} {directAccess} {canUpdate} {staleStatus} {nodesStale}
+        <NodeGrid {copysets} {blockVolumesById} {nodesByVolume} {nodesLoaded} {storageId} />
+        <ServersList {copysets} {storageId} {blockVolumesById} {nodesByVolume} {directAccess} {canUpdate} {staleStatus} {nodesStale} {nodesLoaded}
           activeCopysetCount={summary.active}
           bind:registering={addServerOpen}
           onDrain={handleDrain} onCancelDrain={handleCancelDrain}

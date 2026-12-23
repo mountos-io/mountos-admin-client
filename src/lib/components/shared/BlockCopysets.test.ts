@@ -345,4 +345,12 @@ describe('BlockCopysets', () => {
     await waitFor(() => expect(screen.getByText(/Can't confirm blockserv node data right now/)).toBeInTheDocument())
     expect(screen.getByText('node-1')).toBeInTheDocument()
   })
+
+  it('does not say that a server has no blockserv when the first node discovery fails', async () => {
+    serviceNodesList.mockRejectedValueOnce(new Error('discovery unavailable'))
+    render(BlockCopysets, { props: baseProps })
+    expect(await screen.findByText(/The state of each blockserv is not known/)).toBeInTheDocument()
+    expect(screen.getAllByText('Blockserv unknown').length).toBeGreaterThan(0)
+    expect(screen.queryByText('No blockserv registered')).not.toBeInTheDocument()
+  })
 })
