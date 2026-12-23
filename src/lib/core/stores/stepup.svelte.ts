@@ -55,3 +55,14 @@ export function createStepUpHandler(): () => Promise<string> {
     })
   }
 }
+
+const askStepUp = createStepUpHandler()
+
+/** For the auth routes, which the SDK client does not cover. Sends the request again with a token when the server asks for a step-up. */
+export async function fetchWithStepUp(path: string, init: RequestInit & { headers: Record<string, string> }): Promise<Response> {
+  const res = await fetch(path, init)
+  if (res.status !== 403) return res
+  const body = await res.clone().json().catch(() => ({})) as { status?: string }
+  if (body.status !== 'step-up-required') return res
+  return fetch(path, { ...init, headers: { ...init.headers, 'X-StepUp-Token': await askStepUp() } })
+}

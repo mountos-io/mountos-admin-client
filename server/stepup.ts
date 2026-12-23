@@ -9,6 +9,9 @@ const DEFAULTS: StepUpRule[] = [
   { method: 'POST', pattern: /^\/api\/v1\/.*\/unlock$/ },
   { method: 'POST', pattern: /^\/api\/v1\/.*\/api-keys\/revoke$/ },
   { method: 'POST', pattern: /^\/api\/auth\/revoke-user$/ },
+  // server/localauth/routes.ts applies these two, because its routes come before the general step-up.
+  { method: 'POST', pattern: /^\/api\/auth\/local\/admin\/role$/ },
+  { method: 'POST', pattern: /^\/api\/auth\/local\/invite\/admin$/ },
 ]
 
 function matches(rules: StepUpRule[], method: string, path: string): boolean {

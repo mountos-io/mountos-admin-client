@@ -1,15 +1,16 @@
 // Thin client for the native-login extension's own endpoints (/api/auth/local/*).
-// These sit outside the generated appserv SDK, so requests go straight through
-// fetch with the same auth-header + cookie pattern used by revokeAdminSessions
+// These sit outside the generated appserv SDK, so requests go through
+// fetchWithStepUp with the same auth-header + cookie pattern used by revokeAdminSessions
 // in stores/users.svelte.ts.
 import { authAdapter } from '#lib/config/auth.js'
+import { fetchWithStepUp } from '#lib/core/stores/stepup.svelte.js'
 
 async function authHeaders(): Promise<Record<string, string>> {
   return { 'Content-Type': 'application/json', ...await authAdapter.getRequestHeaders() }
 }
 
 async function req<T>(path: string, method: 'GET' | 'POST', body?: unknown): Promise<T> {
-  const res = await fetch(path, {
+  const res = await fetchWithStepUp(path, {
     method,
     headers: await authHeaders(),
     body: body !== undefined ? JSON.stringify(body) : undefined,

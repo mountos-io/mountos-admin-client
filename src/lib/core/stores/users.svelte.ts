@@ -1,6 +1,6 @@
 import type { User, AddUserRequest, EditUserRequest } from '#lib/core/api/types.js'
 import { authAdapter } from '#lib/config/auth.js'
-import { createStepUpHandler } from '#lib/core/stores/stepup.svelte.js'
+import { fetchWithStepUp } from '#lib/core/stores/stepup.svelte.js'
 import { api } from './client.svelte'
 
 let users = $state<User[]>([])
@@ -57,33 +57,14 @@ async function searchUsers(accountId: number, search: string, signal?: AbortSign
   }
 }
 
-const stepUp = createStepUpHandler()
-
 // Raw fetch; targets auth-layer endpoint, not the /api/v1/* proxy
 async function revokeAdminSessions(target: { username: string; userId: number } | { email: string }) {
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    ...await authAdapter.getRequestHeaders(),
-  }
-  let res = await fetch('/api/auth/revoke-user', {
+  const res = await fetchWithStepUp('/api/auth/revoke-user', {
     method: 'POST',
-    headers,
+    headers: { 'Content-Type': 'application/json', ...await authAdapter.getRequestHeaders() },
     body: JSON.stringify(target),
     credentials: 'include',
   })
-  if (res.status === 403) {
-    const rb = await res.json().catch(() => ({})) as Record<string, string>
-    if (rb.status === 'step-up-required') {
-      const token = await stepUp()
-      headers['X-StepUp-Token'] = token
-      res = await fetch('/api/auth/revoke-user', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(target),
-        credentials: 'include',
-      })
-    }
-  }
   if (!res.ok) {
     const data = await res.json().catch(() => ({})) as Record<string, string>
     throw new Error(data.message ?? 'Failed to revoke sessions')

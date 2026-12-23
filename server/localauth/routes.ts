@@ -1,4 +1,4 @@
-import { Hono, type Context } from 'hono'
+import { Hono, type Context, type MiddlewareHandler } from 'hono'
 import type { WebAuthnManager } from '../webauthn'
 import { dashboardAuth, nowSeconds } from '../auth'
 import { ROLE, isAdmin, type AdminUser } from '../types'
@@ -65,7 +65,7 @@ async function trySendEmail(send: () => Promise<void>): Promise<boolean> {
   }
 }
 
-export async function createLocalAuthRoutes({ webauthnManager }: { webauthnManager: WebAuthnManager }) {
+export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webauthnManager: WebAuthnManager; stepUp: MiddlewareHandler }) {
   const cfg = loadLocalAuthConfig()
   const pool = initPortalDb(cfg.databaseUrl)
   await pool.query('SELECT 1') // fail fast on a bad connection string at boot, not on first request
@@ -383,6 +383,8 @@ export async function createLocalAuthRoutes({ webauthnManager }: { webauthnManag
 
   app.use('/api/auth/local/invite/*', requireSessionNow)
   app.use('/api/auth/local/admin/*', requireSessionNow)
+  app.use('/api/auth/local/invite/admin', stepUp)
+  app.use('/api/auth/local/admin/role', stepUp)
 
   // Lets a per-user page render "Send invite" vs "Resend invite" vs
   // "Invite active" without a dedicated portal-users listing UI.

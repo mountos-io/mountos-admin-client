@@ -32,10 +32,11 @@ vi.mock('./localauth/email', () => ({ initEmailSender: async () => {} }))
 
 let passkeyChecks = 0
 let hasPasskey = false
+const stepUpTokens = new Set<string>()
 const webauthn = {
   listCredentials: async () => [],
   hasCredentials: async () => hasPasskey,
-  consumeStepUpToken: async (token: string) => token === 'fresh',
+  consumeStepUpToken: async (token: string) => stepUpTokens.delete(token),
   generateAuthenticationOptions: async () => { passkeyChecks++; return {} },
   verifyAuthentication: async () => { passkeyChecks++; return 't' },
 } as never
@@ -111,7 +112,7 @@ describe('session routes and the state of the user', () => {
     app.onError(handleError)
     app.route('/', createSessionRoutes({ webauthnManager: webauthn }))
     app.get('/login', async c => c.json(await issueSession(c, webauthn, user, nowSeconds())))
-    app.route('/', await createLocalAuthRoutes({ webauthnManager: webauthn }))
+    app.route('/', await createLocalAuthRoutes({ webauthnManager: webauthn, stepUp: createStepUpMiddleware(webauthn) }))
     app.use('/api/*', auth)
     app.use('/api/*', createStepUpMiddleware(webauthn))
     app.route('/', createRevokeRoute(true))
@@ -125,6 +126,8 @@ describe('session routes and the state of the user', () => {
     lookups = 0
     passkeyChecks = 0
     hasPasskey = false
+    stepUpTokens.clear()
+    stepUpTokens.add('fresh')
     portalUser = undefined
     portalQueries.length = 0
     userRow = { id: 7, isActive: true }
@@ -259,6 +262,25 @@ describe('session routes and the state of the user', () => {
       expect((await read(portalSession)).status).toBe(200)
       expect((await revoke({ 'X-StepUp-Token': 'fresh' })).status).toBe(200)
       expect((await read(portalSession)).status).toBe(401)
+    })
+
+    it.each([
+      ['admin/role', { email: 'e@example.com', role: ROLE.l2admin }, 'UPDATE portal_users'],
+      ['invite/admin', { email: 'new@example.com', name: 'n', role: ROLE.l2admin }, 'INSERT INTO portal_users'],
+    ])('%s asks a superadmin who has a passkey for it, one time for each request', async (path, body, change) => {
+      const authorization = `Bearer ${await dashboardAuth.signSessionToken(root)}`
+      const send = async (headers = {}) => {
+        portalQueries.length = 0
+        const res = await app.request(`/api/auth/local/${path}`, { method: 'POST', headers: { authorization, ...headers }, body: JSON.stringify(body) })
+        return [res.status, (await res.json() as { status: string }).status, portalQueries.some(q => q.includes(change))]
+      }
+      hasPasskey = true
+      expect(await send()).toEqual([403, 'step-up-required', false])
+      expect((await read(portalSession)).status).toBe(200)
+      expect(await send({ 'X-StepUp-Token': 'fresh' })).toEqual([200, 'ok', true])
+      expect(await send({ 'X-StepUp-Token': 'fresh' })).toEqual([403, 'step-up-invalid', false])
+      hasPasskey = false
+      expect(await send()).toEqual([200, 'ok', true])
     })
 
     it('do not end at Revoke Sessions of a lower admin', async () => {

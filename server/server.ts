@@ -147,7 +147,7 @@ app.route('/', createSessionRoutes({ webauthnManager }))
 // Native username+password login extension — a no-op mount when the portal DB
 // URL isn't set, so a default deployment's behavior is unchanged.
 if (LOCAL_LOGIN_ENABLED) {
-  app.route('/', await createLocalAuthRoutes({ webauthnManager }))
+  app.route('/', await createLocalAuthRoutes({ webauthnManager, stepUp: stepUpMiddleware }))
   console.log('Local login: enabled')
 }
 
