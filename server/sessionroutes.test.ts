@@ -78,7 +78,8 @@ let userRow: Row
 let accountRow: Row
 let lookups = 0
 type Item = { id: number; username: string; isActive: boolean }
-let listUsers: () => Promise<{ items: Item[] }>
+type ListOptions = { accountId: number; username?: string; search?: string; limit: number }
+let listUsers: (opts: ListOptions) => Promise<{ items: Item[] }>
 let addUser: () => Promise<{ id: number }>
 const answer = async (row: Row) => { lookups++; if (row instanceof Error) throw row; return row }
 
@@ -117,7 +118,7 @@ describe('session routes and the state of the user', () => {
       sessionPub: await parseVerifyKey('V', Buffer.from(ml_dsa44.keygen(seed).publicKey).toString('base64')),
       redis,
       providerPub: await parseVerifyKey('V', Buffer.from(ml_dsa44.keygen(seed).publicKey).toString('base64')),
-      sdk: { users: { get: () => answer(userRow), list: () => listUsers(), add: () => addUser() }, accounts: { get: () => answer(accountRow) } },
+      sdk: { users: { get: () => answer(userRow), list: (opts: ListOptions) => listUsers(opts), add: () => addUser() }, accounts: { get: () => answer(accountRow) } },
     })
     vi.spyOn(console, 'error').mockImplementation(() => {})
     for (const name of ['DATABASE_URL', 'PASSWORD_PEPPER', 'APP_URL']) vi.stubEnv(`MOUNTOS_PORTAL_${name}`, 'x')
@@ -332,6 +333,16 @@ describe('session routes and the state of the user', () => {
       expect((await exchange(admin)).answer).toEqual([200, undefined])
       listUsers = async () => ({ items: [{ id: 7, username: 'mem', isActive: true }] })
       expect((await exchange(member)).answer).toEqual([200, undefined])
+    })
+
+    it.each([[member, 5], [admin, 0]])('finds %o behind 11 newer users with a longer name', async (claims, accountId) => {
+      const rows = Array.from({ length: 11 }, (_, i) => ({ id: 100 - i, username: `${claims.username}${i}`, isActive: true }))
+      rows.push({ id: 7, username: claims.username, isActive: true })
+      listUsers = async (opts) => ({ items: rows
+        .filter(r => opts.accountId === accountId && (!opts.username || r.username === opts.username) && r.username.includes(opts.search ?? ''))
+        .slice(0, opts.limit) })
+      addUser = () => Promise.reject(new MountOSError('username already exists in this account', 409))
+      expect((await exchange(claims)).answer).toEqual([200, undefined])
     })
 
     it('refuses a token that is not valid with 401', async () => {

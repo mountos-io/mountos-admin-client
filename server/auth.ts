@@ -373,9 +373,12 @@ class DashboardAuth {
   }
 
   private async findActiveUser(accountId: number, username: string) {
+    // username finds the exact name. search gives one page of partial matches, which can miss the
+    // user, and is for an appserv that does not know username.
+    const filter = { accountId, username, search: username, page: 1, limit: 10 }
     let items
     try {
-      ({ items } = await this.sdk.users.list({ accountId, search: username, page: 1, limit: 10 }, AbortSignal.timeout(ACTIVE_LOOKUP_TIMEOUT_MS)))
+      ({ items } = await this.sdk.users.list(filter, AbortSignal.timeout(ACTIVE_LOOKUP_TIMEOUT_MS)))
     } catch (err) {
       throw new UserLookupError(`lookup of user ${JSON.stringify(username)} in account ${accountId} failed`, { cause: err })
     }
