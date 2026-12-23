@@ -992,20 +992,22 @@
                 <hr class="border-border" aria-hidden="true" />
                 <div class="flex justify-between">
                   <dt class="text-muted-foreground">Issued</dt>
-                  <dd>{formatDate(lic.issuedAt)}</dd>
+                  <dd>{formatDate(lic.issuedAt) || 'n/a'}</dd>
                 </div>
                 <div class="flex justify-between">
                   <dt class="text-muted-foreground">Expires</dt>
                   <dd class:text-destructive={lic.status === 'expired' || lic.status === 'expired_access'} class:text-warning={lic.status === 'expiring' || lic.status === 'grace'}>
-                    {formatDate(lic.expiresAt)}
-                    {#if lic.daysRemaining > 0}<span aria-label="{lic.daysRemaining} days remaining">({lic.daysRemaining}d remaining)</span>{:else if lic.daysRemaining === 0}<span aria-label="expires today">(today)</span>{:else}<span aria-label="{Math.abs(lic.daysRemaining)} days ago">({Math.abs(lic.daysRemaining)}d ago)</span>{/if}
+                    {#if lic.expiresAt}
+                      {formatDate(lic.expiresAt)}
+                      {#if lic.daysRemaining > 0}<span aria-label="{lic.daysRemaining} days remaining">({lic.daysRemaining}d remaining)</span>{:else if lic.daysRemaining === 0}<span aria-label="expires today">(today)</span>{:else}<span aria-label="{Math.abs(lic.daysRemaining)} days ago">({Math.abs(lic.daysRemaining)}d ago)</span>{/if}
+                    {:else}Never{/if}
                   </dd>
                 </div>
                 {#if lic.status === 'grace' || lic.status === 'expired_access' || lic.status === 'expired'}
                   <div class="flex justify-between">
                     <dt class="text-muted-foreground">{lic.status === 'grace' ? 'Grace ends' : 'Grace ended'}</dt>
                     <dd class:text-destructive={lic.graceDaysLeft <= 0}>
-                      {formatDate(lic.graceEndsAt)}
+                      {formatDate(lic.graceEndsAt) || 'n/a'}
                       {#if lic.graceDaysLeft > 0}<span aria-label="{lic.graceDaysLeft} days left">({lic.graceDaysLeft}d left)</span>{/if}
                     </dd>
                   </div>
@@ -1014,7 +1016,7 @@
                   <div class="flex justify-between">
                     <dt class="text-muted-foreground">{lic.status === 'expired_access' ? 'Expired access ends' : 'Expired access ended'}</dt>
                     <dd class:text-destructive={lic.expiredAccessDaysLeft <= 0}>
-                      {formatDate(lic.expiredAccessEndsAt)}
+                      {formatDate(lic.expiredAccessEndsAt) || 'n/a'}
                       {#if lic.expiredAccessDaysLeft > 0}<span aria-label="{lic.expiredAccessDaysLeft} days left">({lic.expiredAccessDaysLeft}d left)</span>{/if}
                     </dd>
                   </div>

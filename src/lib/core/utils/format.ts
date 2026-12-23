@@ -14,7 +14,9 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ['second', 1000],
 ]
 
+// Gives an invalid Date for an empty or malformed value. Each formatter below then gives ''.
 export function parseDate(date: string | number | Date): Date {
+  if (date == null || date === '') return new Date(NaN)
   if (date instanceof Date) return date
   if (typeof date === 'number') return new Date(date * 1000)
   if (/^\d+$/.test(date)) return new Date(Number(date) * 1000)
@@ -25,7 +27,8 @@ export function parseDate(date: string | number | Date): Date {
 }
 
 export function formatDate(date: string | number | Date): string {
-  return dtf.format(parseDate(date))
+  const d = parseDate(date)
+  return Number.isFinite(d.getTime()) ? dtf.format(d) : ''
 }
 
 // Operator-readable UTC stamp: "2026-05-12 01:14 UTC". Forensic surfaces
@@ -92,6 +95,7 @@ export function formatTzFull(date: string | number | Date, tz: string): string {
 
 export function formatRelative(date: string | number | Date): string {
   const d = parseDate(date)
+  if (!Number.isFinite(d.getTime())) return ''
   const diff = d.getTime() - Date.now()
   for (const [unit, ms] of UNITS) {
     if (Math.abs(diff) >= ms) {
