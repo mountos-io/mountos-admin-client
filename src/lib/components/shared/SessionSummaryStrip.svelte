@@ -21,14 +21,14 @@
   <LoadError compact message="The session summary did not load. {error}" {onRetry} />
 {:else if !loaded}
   <div class="summary-stats tech-grid summary-loading" role="status" aria-label="Loading session summary">
-    <div class="summary-stat"><CyberSkeleton class="h-6 w-6" /><CyberSkeleton class="h-8 w-24" /></div>
+    <div class="summary-stat"><CyberSkeleton class="h-6 w-6" /><CyberSkeleton class="h-8 w-14" /><CyberSkeleton class="h-3 w-16" /></div>
     <span class="summary-divider hidden sm:block" aria-hidden="true"></span>
-    <div class="summary-stat"><CyberSkeleton class="h-6 w-16" /><CyberSkeleton class="h-8 w-8" /></div>
-    <div class="summary-stat"><CyberSkeleton class="h-6 w-16" /><CyberSkeleton class="h-8 w-8" /></div>
+    <div class="summary-stat"><CyberSkeleton class="h-6 w-20" /><CyberSkeleton class="h-8 w-8" /></div>
+    <div class="summary-stat"><CyberSkeleton class="h-6 w-24" /><CyberSkeleton class="h-8 w-8" /></div>
     <span class="summary-divider hidden sm:block" aria-hidden="true"></span>
-    <div class="summary-stat"><CyberSkeleton class="h-5 w-5" /><CyberSkeleton class="h-8 w-10" /><CyberSkeleton class="h-3 w-14" /></div>
-    <div class="summary-stat"><CyberSkeleton class="h-5 w-5" /><CyberSkeleton class="h-8 w-10" /><CyberSkeleton class="h-3 w-14" /></div>
-    <div class="summary-stat"><CyberSkeleton class="h-5 w-5" /><CyberSkeleton class="h-8 w-10" /><CyberSkeleton class="h-3 w-14" /></div>
+    <div class="summary-stat"><CyberSkeleton class="h-5 w-5" /><CyberSkeleton class="h-8 w-10" /><CyberSkeleton class="h-3 w-20" /></div>
+    <div class="summary-stat"><CyberSkeleton class="h-5 w-5" /><CyberSkeleton class="h-8 w-10" /><CyberSkeleton class="h-3 w-20" /></div>
+    <div class="summary-stat"><CyberSkeleton class="h-5 w-5" /><CyberSkeleton class="h-8 w-10" /><CyberSkeleton class="h-3 w-20" /></div>
   </div>
 {:else}
   <div class="summary-stats">
@@ -45,7 +45,7 @@
       </div>
     {/each}
     <span class="summary-divider hidden sm:block" aria-hidden="true"></span>
-    <InfoTip label="Active" text={"Regions, Volumes, and Hosts count only **active** sessions (connected, active, or degraded) across the whole account.\n\nThese counts exclude expired and disconnected sessions. They can differ from the total and from every row in the table below."} />
+    <InfoTip label="Active" text={"All counts here include only **live** sessions (connected, active, or degraded). The number after the slash is the total of live sessions.\n\nThey exclude expired and disconnected sessions, so they can differ from the number of rows in the sessions table."} />
     <div class="summary-stat">
       <MapPin class="h-5 w-5 text-primary" />
       <span class="summary-val">{summary.regionCount}</span>

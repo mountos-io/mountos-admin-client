@@ -27,6 +27,7 @@
   import Pagination from '#lib/components/shared/Pagination.svelte';
   import EmptyState from '#lib/components/shared/EmptyState.svelte';
   import TableSkeleton from '#lib/components/shared/TableSkeleton.svelte';
+  import { CyberSkeleton } from '#lib/components/ui/skeleton/index.js';
   import SessionSummaryStrip from '#lib/components/shared/SessionSummaryStrip.svelte';
   import InfoTip from '#lib/components/shared/InfoTip.svelte';
 
@@ -244,6 +245,12 @@
     <!-- Summary Stats -->
     <div class="flex flex-wrap gap-3 items-center">
       <SessionSummaryStrip summary={store.summary} loaded={store.summaryLoaded} error={store.summaryError} onRetry={() => store.refetch()} />
+      {#if !store.summaryLoaded && !store.summaryError}
+        <!-- Holds the place of the platform and OS counts, so the list does not move down when they load. -->
+        {#each ['w-28', 'w-32', 'w-36', 'w-28', 'w-32'] as width}
+          <CyberSkeleton class="h-8 {width}" />
+        {/each}
+      {/if}
       {#if store.summary.byPlatform.length > 0 || store.summary.byOs.length > 1}
         <span class="stat-divider" aria-hidden="true"></span>
       {/if}
@@ -303,7 +310,7 @@
           class="text-sm text-muted-foreground"
         />
         <span class="text-sm text-muted-foreground">
-          {#if store.loading && store.summary.total === 0}·{:else}{store.summary.total} result{store.summary.total !== 1 ? 's' : ''}{/if}
+          {#if store.listTotal !== null}{store.listTotal} result{store.listTotal !== 1 ? 's' : ''}{:else if store.loading}·{/if}
         </span>
         <FilterSelect options={SESSION_POLL_OPTIONS} value={pollValue} placeholder="Poll Off" onchange={setPoll} />
       </div>

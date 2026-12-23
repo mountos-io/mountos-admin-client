@@ -13,6 +13,7 @@ export interface SessionSummaryData {
   regionCount: number
   volumeCount: number
   hostCount: number
+  /** All live sessions: the sum of `byStatus`, so it has the same source as `activeCount`. */
   total: number
 }
 
@@ -29,7 +30,8 @@ let userIdConstraint = $state<number | undefined>(undefined)
 
 // Page state (server-paginated + server-filtered)
 let pageSessions = $state<ClientSession[]>([])
-let totalCount = $state(0)
+// The number of rows of the list with every filter. Null until the list answers, and after a failure.
+let totalCount = $state<number | null>(null)
 let totalPages = $state(0)
 let loading = $state(false)
 let error = $state<string | null>(null)
@@ -111,8 +113,10 @@ let globalSummary = $state<SessionSummary | null>(null)
 const summary: SessionSummaryData = $derived.by(() => {
   const byStatus: Record<string, number> = {}
   let activeCount = 0
+  let total = 0
   for (const r of globalSummary?.byStatus ?? []) {
     byStatus[r.status] = (byStatus[r.status] ?? 0) + Number(r.count)
+    total += Number(r.count)
     if (r.status === 'active') activeCount += Number(r.count)
   }
   const byPlatform: [string, number][] = (globalSummary?.byPlatform ?? [])
@@ -128,12 +132,14 @@ const summary: SessionSummaryData = $derived.by(() => {
     regionCount: Number(globalSummary?.regionCount ?? 0),
     volumeCount: Number(globalSummary?.volumeCount ?? 0),
     hostCount: Number(globalSummary?.hostCount ?? 0),
-    total: totalCount,
+    total,
   }
 })
 
 const summaryLoaded = $derived(globalSummary !== null)
 let summaryError = $state('')
+// The account and the filters that the summary request has.
+let summaryScope = ''
 
 function buildListOptions(accountId: number): ClientSessionListOptions {
   const opts: ClientSessionListOptions = {
@@ -164,16 +170,26 @@ function cancelSearchDebounce() {
 }
 
 async function fetchSummary(accountId: number) {
+  const scope = [accountId, regionFilter, volumeIdFilter, userIdConstraint].join('/')
+  // The counts of one scope never show as the counts of another.
+  if (scope !== summaryScope) {
+    globalSummary = null
+    summaryError = ''
+  }
+  summaryScope = scope
   try {
-    globalSummary = await api.clientSessions.summary(
+    const res = await api.clientSessions.summary(
       accountId,
       regionFilter,
       undefined,
       volumeIdFilter,
       userIdConstraint,
     )
+    if (scope !== summaryScope) return
+    globalSummary = res
     summaryError = ''
   } catch (e) {
+    if (scope !== summaryScope) return
     // The last summary stays. The page shows this error only when there is none.
     summaryError = errorText(e, 'Failed to load the session summary')
   }
@@ -194,7 +210,7 @@ async function fetchPage(accountId: number) {
     if ((e as Error).name === 'AbortError') return
     error = errorText(e, 'Failed to load sessions')
     pageSessions = []
-    totalCount = 0
+    totalCount = null
     totalPages = 0
   } finally {
     if (fetchCtrl === ctrl) loading = false
@@ -221,7 +237,11 @@ function scheduleSearch() {
 // Entry point used by the page: matches the previous signature so the caller
 // keeps working unchanged. Triggers a fresh fetch when the account changes.
 async function fetchAllSessions(accountId: number) {
-  if (fetchedAccountId !== accountId) displayPage = 1
+  if (fetchedAccountId !== accountId) {
+    displayPage = 1
+    pageSessions = []
+    totalCount = null
+  }
   await Promise.all([fetchPage(accountId), fetchSummary(accountId)])
 }
 
@@ -230,7 +250,8 @@ function reset() {
   pageSessions = []
   globalSummary = null
   summaryError = ''
-  totalCount = 0
+  summaryScope = ''
+  totalCount = null
   totalPages = 0
   loading = false
   error = null
@@ -275,6 +296,7 @@ export function useSessions() {
     get displaySessions() { return pageSessions },
     get filtered() { return pageSessions },
     get summary() { return summary },
+    get listTotal() { return totalCount },
     get summaryLoaded() { return summaryLoaded },
     get loading() { return loading },
     get error() { return error },
