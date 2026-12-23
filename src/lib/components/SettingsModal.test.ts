@@ -49,3 +49,26 @@ it.each([[true, 'Two-Factor Authentication'], [false, 'Theme']])('keeps the Secu
   expect(await screen.findByText(shown)).toBeInTheDocument()
   expect(screen.queryAllByRole('tab', { name: 'Security' })).toHaveLength(isPortalUser ? 1 : 0)
 })
+
+it('tells passkeys with the same name apart, and renames one', async () => {
+  const label = 'Chrome on macOS'
+  routes['/api/auth/local/config'] = () => json({ enabled: false })
+  routes['/api/webauthn/credentials'] = () => json([
+    { id: 'a', label, createdAt: '2026-01-02T10:00:00Z', lastUsedAt: '2026-03-04T10:00:00Z' },
+    { id: 'b', label, createdAt: '2026-01-02T11:00:00Z', lastUsedAt: '2026-05-06T10:00:00Z' },
+  ])
+  const renamed = vi.fn(() => json({ status: 'ok' }))
+  routes['/api/webauthn/credentials/b'] = renamed
+  useSettingsModal().show('security')
+  render(SettingsModal)
+  await waitFor(() => expect(screen.getAllByText(/^Last used /)).toHaveLength(2))
+  expect(new Set(screen.getAllByText(/^Last used /).map(e => e.textContent)).size).toBe(2)
+
+  await fireEvent.click(screen.getAllByRole('button', { name: `Rename ${label}` })[1])
+  await fireEvent.input(screen.getByLabelText('Passkey name'), { target: { value: ' Work laptop ' } })
+  await fireEvent.click(screen.getByText('Save'))
+  expect(await screen.findByText('Work laptop')).toBeInTheDocument()
+  expect(screen.getAllByText(label)).toHaveLength(1)
+  const call = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === 'PATCH')!
+  expect(call[1]!.body).toBe('{"label":"Work laptop"}')
+})

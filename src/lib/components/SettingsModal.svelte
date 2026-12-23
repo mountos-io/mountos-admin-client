@@ -28,7 +28,7 @@
   import { useAuth } from '#lib/core/stores/auth.svelte.js'
   import { useUsers } from '#lib/core/stores/users.svelte.js'
   import { ROLE } from '#lib/core/auth/adapter.js'
-  import { MAX_PASSKEYS } from '#lib/core/auth/passkeys.js'
+  import { MAX_PASSKEYS, MAX_PASSKEY_LABEL } from '#lib/core/auth/passkeys.js'
   import { useLicense } from '#lib/core/stores/license.svelte.js'
   import { useReleases, severityClass, severityLabel, semverLess, type ReleaseUnit } from '#lib/core/stores/releases.svelte.js'
   import { Badge } from '#lib/components/ui/badge/index.js'
@@ -40,6 +40,7 @@
   import { useWebAuthn } from '#lib/core/stores/webauthn.svelte.js'
   import KeyIcon from '@lucide/svelte/icons/key'
   import TrashIcon from '@lucide/svelte/icons/trash-2'
+  import PencilIcon from '@lucide/svelte/icons/pencil'
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert'
   import { showSuccessToast, showWarningToast, handleApiError } from '#lib/core/utils/toast.js'
   import TotpSetupFlow from '#lib/components/auth/TotpSetupFlow.svelte'
@@ -139,10 +140,10 @@
   let removingPasskey = $state(false)
 
   // Does not wait for the removal: the proof dialog opens after the confirm dialog closes.
-  function confirmRemovePasskey(cred: { id: string; label: string }) {
+  function confirmRemovePasskey(cred: { id: string; label: string; createdAt: string }) {
     revokeDialog.confirm(
       'Remove Passkey',
-      `Remove the passkey "${cred.label}"? It can no longer sign you in.`,
+      `Remove the passkey "${cred.label}", added ${formatDate(cred.createdAt)}? It can no longer sign you in.`,
       async () => { void removePasskey(cred.id) },
       'destructive',
     )
@@ -157,6 +158,30 @@
       handleApiError(e, 'Could not remove passkey')
     } finally {
       removingPasskey = false
+    }
+  }
+
+  let renamingPasskey = $state<string | null>(null)
+  let passkeyLabel = $state('')
+  let savingPasskeyLabel = $state(false)
+
+  function startRenamePasskey(cred: { id: string; label: string }) {
+    passkeyLabel = cred.label
+    renamingPasskey = cred.id
+  }
+
+  async function submitRenamePasskey(e: Event) {
+    e.preventDefault()
+    const label = passkeyLabel.trim()
+    if (!renamingPasskey || !label) return
+    savingPasskeyLabel = true
+    try {
+      await webauthn.renameCredential(renamingPasskey, label)
+      renamingPasskey = null
+    } catch (e: unknown) {
+      handleApiError(e, 'Could not rename passkey')
+    } finally {
+      savingPasskeyLabel = false
     }
   }
 
@@ -904,23 +929,43 @@
                 <ul class="space-y-2">
                   {#each webauthn.credentials as cred (cred.id)}
                     <li class="flex items-center justify-between gap-2 rounded-md border p-2.5">
-                      <span class="flex items-center gap-2 text-sm">
-                        <KeyIcon class="size-4 text-muted-foreground" aria-hidden="true" />
-                        <span>
-                          {cred.label}
-                          <span class="block text-xs text-muted-foreground">Added {formatDate(cred.createdAt)}</span>
+                      {#if renamingPasskey === cred.id}
+                        <form onsubmit={submitRenamePasskey} class="flex w-full flex-wrap items-center gap-2">
+                          <Input bind:value={passkeyLabel} required maxlength={MAX_PASSKEY_LABEL} aria-label="Passkey name" class="min-w-40 flex-1" />
+                          <Button type="submit" size="sm" disabled={savingPasskeyLabel || !passkeyLabel.trim()}>{savingPasskeyLabel ? 'Saving...' : 'Save'}</Button>
+                          <Button type="button" variant="outline" size="sm" onclick={() => renamingPasskey = null}>Cancel</Button>
+                        </form>
+                      {:else}
+                        <span class="flex min-w-0 items-center gap-2 text-sm">
+                          <KeyIcon class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                          <span class="min-w-0 break-words">
+                            {cred.label}
+                            <span class="block text-xs text-muted-foreground">Added {formatDate(cred.createdAt)}</span>
+                            <span class="block text-xs text-muted-foreground">Last used {formatDate(cred.lastUsedAt)}</span>
+                          </span>
                         </span>
-                      </span>
-                      <button
-                        type="button"
-                        onclick={() => confirmRemovePasskey(cred)}
-                        disabled={removingPasskey}
-                        class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-8 sm:min-w-8 opacity-70 hover:opacity-100 hover:text-destructive transition-opacity"
-                        title="Remove"
-                        aria-label={`Remove ${cred.label}`}
-                      >
-                        <TrashIcon class="size-4" aria-hidden="true" />
-                      </button>
+                        <span class="flex shrink-0">
+                          <button
+                            type="button"
+                            onclick={() => startRenamePasskey(cred)}
+                            class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-8 sm:min-w-8 opacity-70 hover:opacity-100 hover:text-primary transition-opacity"
+                            title="Rename"
+                            aria-label={`Rename ${cred.label}`}
+                          >
+                            <PencilIcon class="size-4" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onclick={() => confirmRemovePasskey(cred)}
+                            disabled={removingPasskey}
+                            class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-8 sm:min-w-8 opacity-70 hover:opacity-100 hover:text-destructive transition-opacity"
+                            title="Remove"
+                            aria-label={`Remove ${cred.label}`}
+                          >
+                            <TrashIcon class="size-4" aria-hidden="true" />
+                          </button>
+                        </span>
+                      {/if}
                     </li>
                   {/each}
                 </ul>

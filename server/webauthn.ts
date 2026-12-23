@@ -8,7 +8,7 @@ import {
 } from '@simplewebauthn/server'
 import type { AuthenticatorTransportFuture } from '@simplewebauthn/server'
 import type { WebAuthnConfig, StoredCredential } from './types'
-import { MAX_PASSKEYS } from '../src/lib/core/auth/passkeys'
+import { MAX_PASSKEYS, MAX_PASSKEY_LABEL } from '../src/lib/core/auth/passkeys'
 
 const KEY_CREDS = (uid: string) => `mountos:webauthn:creds:${uid}`
 const KEY_CHALLENGE = (uid: string) => `mountos:webauthn:challenge:${uid}`
@@ -19,7 +19,6 @@ const KEY_REGISTER = (uid: string) => `mountos:webauthn:register:${uid}`
 const KEY_OWNER = (username: string) => `mountos:webauthn:owner:${username}`
 const KEY_STEPUP = (token: string) => `mountos:webauthn:stepup:${token}`
 
-const MAX_LABEL_LENGTH = 64
 const CHALLENGE_TTL = 120
 const STEPUP_TTL = 300
 
@@ -36,7 +35,7 @@ export class PasskeyProofError extends Error {}
 
 function validateLabel(label: unknown): string {
   if (typeof label !== 'string' || label.length === 0) return 'Security Key'
-  if (label.length > MAX_LABEL_LENGTH) throw new Error(`label exceeds ${MAX_LABEL_LENGTH} characters`)
+  if (label.length > MAX_PASSKEY_LABEL) throw new Error(`label exceeds ${MAX_PASSKEY_LABEL} characters`)
   return label
 }
 
