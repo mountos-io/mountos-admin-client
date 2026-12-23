@@ -8,6 +8,7 @@ const DEFAULTS: StepUpRule[] = [
   { method: 'POST', pattern: /^\/api\/v1\/.*\/lock$/ },
   { method: 'POST', pattern: /^\/api\/v1\/.*\/unlock$/ },
   { method: 'POST', pattern: /^\/api\/v1\/.*\/api-keys\/revoke$/ },
+  { method: 'POST', pattern: /^\/api\/auth\/revoke-user$/ },
 ]
 
 function matches(rules: StepUpRule[], method: string, path: string): boolean {

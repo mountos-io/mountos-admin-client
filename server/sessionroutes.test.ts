@@ -9,6 +9,7 @@ import { handleError } from './errors'
 import { issueSession } from './session'
 import { createRevokeRoute, createSessionRoutes } from './sessionroutes'
 import { auth } from './middleware'
+import { createStepUpMiddleware } from './stepup'
 import { createLocalAuthRoutes } from './localauth/routes'
 import { encryptTotpSecret, generateTotpSecret, hashPassword } from './localauth/crypto'
 import { ROLE, type AdminUser } from './types'
@@ -30,9 +31,11 @@ vi.mock('./localauth/db', () => {
 vi.mock('./localauth/email', () => ({ initEmailSender: async () => {} }))
 
 let passkeyChecks = 0
+let hasPasskey = false
 const webauthn = {
   listCredentials: async () => [],
-  hasCredentials: async () => false,
+  hasCredentials: async () => hasPasskey,
+  consumeStepUpToken: async (token: string) => token === 'fresh',
   generateAuthenticationOptions: async () => { passkeyChecks++; return {} },
   verifyAuthentication: async () => { passkeyChecks++; return 't' },
 } as never
@@ -110,6 +113,7 @@ describe('session routes and the state of the user', () => {
     app.get('/login', async c => c.json(await issueSession(c, webauthn, user, nowSeconds())))
     app.route('/', await createLocalAuthRoutes({ webauthnManager: webauthn }))
     app.use('/api/*', auth)
+    app.use('/api/*', createStepUpMiddleware(webauthn))
     app.route('/', createRevokeRoute(true))
     app.get('/api/v1/x', c => c.json({}))
     app.get('/api/v1/broken', () => { throw new Error('route') })
@@ -120,6 +124,7 @@ describe('session routes and the state of the user', () => {
     store.clear()
     lookups = 0
     passkeyChecks = 0
+    hasPasskey = false
     portalUser = undefined
     portalQueries.length = 0
     userRow = { id: 7, isActive: true }
@@ -242,6 +247,17 @@ describe('session routes and the state of the user', () => {
     ])('end at %s', async (_, path, body) => {
       const headers = { authorization: `Bearer ${await dashboardAuth.signSessionToken(root)}` }
       expect((await app.request(path, { method: 'POST', headers, body: JSON.stringify(body) })).status).toBe(200)
+      expect((await read(portalSession)).status).toBe(401)
+    })
+
+    it.each([{ username: 'appserv-name', userId: 7 }, { email: 'e@example.com' }])('do not end at Revoke Sessions %o without the passkey of the caller', async (body) => {
+      hasPasskey = true
+      const authorization = `Bearer ${await dashboardAuth.signSessionToken(root)}`
+      const revoke = (headers = {}) => app.request('/api/auth/revoke-user', { method: 'POST', headers: { authorization, ...headers }, body: JSON.stringify(body) })
+      const res = await revoke()
+      expect([res.status, await res.json()]).toMatchObject([403, { status: 'step-up-required' }])
+      expect((await read(portalSession)).status).toBe(200)
+      expect((await revoke({ 'X-StepUp-Token': 'fresh' })).status).toBe(200)
       expect((await read(portalSession)).status).toBe(401)
     })
 
