@@ -28,6 +28,7 @@
 // =============================================================================
 import type { MiddlewareHandler } from 'hono'
 import { dashboardAuth } from './auth'
+import { bodyObject } from './request'
 import { Cap, ROLE } from './types'
 
 const SLUG_TO_RESOURCE: Record<string, string> = {
@@ -154,7 +155,13 @@ export const authz: MiddlewareHandler = async (c, next) => {
       return c.json({ status: 'failure', message: 'forbidden' }, 403)
     }
     if (user.accountId != null) {
-      const qAccountId = c.req.query('accountId')
+      // Appserv reads the parameters of a QUERY request from its body only.
+      let qAccountId: unknown = c.req.query('accountId')
+      if (c.req.method === 'QUERY') {
+        const params = bodyObject(await c.req.text())
+        if (!params) return c.json({ status: 'failure', message: 'the request body is not a JSON object' }, 400)
+        qAccountId = params.accountId
+      }
       if (qAccountId && Number(qAccountId) !== user.accountId) {
         return c.json({ status: 'failure', message: 'forbidden' }, 403)
       }

@@ -16,6 +16,7 @@ import { handleError } from './errors'
 import { auth } from './middleware'
 import { authz } from './authz'
 import { proxy } from './proxy'
+import { requireCanonicalRequest } from './request'
 import { WebAuthnManager, summarizeUserAgent } from './webauthn'
 import { createStepUpMiddleware } from './stepup'
 import { getReleases } from './releases'
@@ -104,8 +105,11 @@ app.onError(handleError)
 // compressing it; gzip cuts that (and every JSON/HTML/JS response) by
 // ~80% on the wire. Registered first so it wraps every downstream response.
 app.use(compress())
-app.use(logger())
 app.use(secureHeaders({ contentSecurityPolicy: cspConfig }))
+// Before the access log and the metrics, so a refused path is in neither, and
+// before each check that reads the path.
+app.use('/api/v1/*', requireCanonicalRequest)
+app.use(logger())
 app.use(metricsMiddleware)
 
 const csrfCheck = csrf(csrfConfig.origin ? { origin: csrfConfig.origin } : undefined)

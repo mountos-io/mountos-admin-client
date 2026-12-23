@@ -4,6 +4,7 @@ import { TokenSigner, requestTarget, signDashboardUser } from '@mountos-io/admin
 import type { DashboardUser } from '@mountos-io/admin-sdk'
 import type { AdminUser } from './types'
 import { ROLE } from './types'
+import { bodyObject, upstreamTarget } from './request'
 import { checkSigningKeyText } from '../src/lib/core/auth/jwt-keys'
 
 const APPSERV_URL = process.env.MOUNTOS_APPSERV_URL ?? 'http://localhost:8080'
@@ -60,20 +61,6 @@ function sameField(a: string, b: string): boolean {
   return fold(a) === fold(b)
 }
 
-// Returns the JSON object of a body, or null for a body that is not one JSON
-// object. Appserv reads only the first value of a body, so text after it must
-// not hide the object from the checks here.
-function bodyObject(body: string | undefined): Record<string, unknown> | null {
-  if (!body?.trim()) return {}
-  try {
-    const parsed: unknown = JSON.parse(body)
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
-    return parsed as Record<string, unknown>
-  } catch {
-    return null
-  }
-}
-
 // Sets one field of a body and removes each other spelling of its name.
 export function setBodyField(body: string | undefined, key: string, value: unknown): string {
   const fields = Object.entries(bodyObject(body) ?? {}).filter(([name]) => !sameField(name, key))
@@ -126,8 +113,9 @@ export function checkUserRoleVolumeBody(path: string, method: string, body: stri
 export const proxy = new Hono()
 
 proxy.all('/api/v1/*', async (c) => {
-  const upstreamPath = c.req.path
-  const url = new URL(c.req.url)
+  const target = upstreamTarget(c)
+  if (!target) return c.json({ status: 'failure', message: 'invalid request path or query' }, 400)
+  const { path: upstreamPath, query } = target
 
   const method = c.req.method
   let body = ['GET', 'HEAD'].includes(method) ? undefined : await c.req.text()
@@ -168,7 +156,7 @@ proxy.all('/api/v1/*', async (c) => {
   // For user role, enforce userId from the session token on scoped list/aggregate endpoints;
   // overwrites whatever the client sent so a tampered client cannot read another user's data.
   if (adminUser?.role === ROLE.user && adminUser.userId != null && USER_SCOPED_QUERY_PATHS.some(p => p.test(upstreamPath))) {
-    url.searchParams.set('userId', String(adminUser.userId))
+    query.set('userId', String(adminUser.userId))
   }
 
   if (adminUser?.role === ROLE.user && AUDIT_LOG_LIST_PATH.test(upstreamPath)) {
@@ -178,7 +166,7 @@ proxy.all('/api/v1/*', async (c) => {
     if (adminUser.userId == null) {
       return c.json({ status: 'failure', message: 'no linked user id on this account; cannot list audit logs' }, 403)
     }
-    url.searchParams.set('createdBy', String(adminUser.userId))
+    query.set('createdBy', String(adminUser.userId))
     if (method === METHOD_QUERY) {
       body = setBodyField(body, 'createdBy', String(adminUser.userId))
     }
@@ -191,7 +179,8 @@ proxy.all('/api/v1/*', async (c) => {
     }
     if (body) headers['Content-Type'] = 'application/json'
 
-    const upstreamUrl = `${APPSERV_URL}${upstreamPath}${url.search}`
+    const search = query.toString()
+    const upstreamUrl = `${APPSERV_URL}${upstreamPath}${search && `?${search}`}`
     if (adminUser) {
       headers['X-MountOS-Dashboard-User'] = await signDashboardUser(
         adminUser as DashboardUser, DASHBOARD_USER_HMAC_KEY, method, requestTarget(upstreamUrl)
