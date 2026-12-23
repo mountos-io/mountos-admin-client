@@ -24,7 +24,8 @@ if (!DASHBOARD_USER_HMAC_KEY) {
 // Volume fields a regular user is not allowed to set on create/edit. Rejected
 // pre-proxy so a tampered client can't sneak past the UI gates. Appserv
 // enforces the same constraints based on the signed DashboardUser role.
-const USER_ROLE_FORBIDDEN_VOLUME_FIELDS = ['gracePeriod', 'restrictByLiveVolume', 'quotaLimit'] as const
+// A name with a dot is a field of a nested object.
+const USER_ROLE_FORBIDDEN_VOLUME_FIELDS = ['retention.graceDays', 'restrictByLiveVolume', 'quotaLimit'] as const
 const VOLUME_EDIT_PATH = /^\/api\/v1\/volumes\/\d+\/edit$/
 const VOLUME_QUOTA_PATH = /^\/api\/v1\/volumes\/\d+\/quota$/
 const VOLUME_CREATE_PATH = '/api/v1/volumes/create'
@@ -51,13 +52,32 @@ const AUDIT_LOG_LIST_PATH = /^\/api\/v1\/audit-logs\/list$/
 // method actually reads, or it is silently dropped.
 const METHOD_QUERY = 'QUERY'
 
-function setBodyField(body: string | undefined, key: string, value: string): string {
-  let parsed: Record<string, unknown> = {}
-  if (body) {
-    try { parsed = JSON.parse(body) as Record<string, unknown> } catch { parsed = {} }
+// Appserv matches the field names of a JSON body without case, and the last
+// match wins. Each check of a body here must do the same. Upper case comes
+// first: it folds the long s (U+017F) to S, as appserv does.
+function sameField(a: string, b: string): boolean {
+  const fold = (s: string) => s.toUpperCase().toLowerCase()
+  return fold(a) === fold(b)
+}
+
+// Returns the JSON object of a body, or null for a body that is not one JSON
+// object. Appserv reads only the first value of a body, so text after it must
+// not hide the object from the checks here.
+function bodyObject(body: string | undefined): Record<string, unknown> | null {
+  if (!body?.trim()) return {}
+  try {
+    const parsed: unknown = JSON.parse(body)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
+    return parsed as Record<string, unknown>
+  } catch {
+    return null
   }
-  parsed[key] = value
-  return JSON.stringify(parsed)
+}
+
+// Sets one field of a body and removes each other spelling of its name.
+export function setBodyField(body: string | undefined, key: string, value: unknown): string {
+  const fields = Object.entries(bodyObject(body) ?? {}).filter(([name]) => !sameField(name, key))
+  return JSON.stringify({ ...Object.fromEntries(fields), [key]: value })
 }
 
 const VOLUME_API_KEYS_REVOKE_BY_USER_PATH = /^\/api\/v1\/volumes\/(\d+)\/api-keys\/revoke-by-user$/
@@ -75,27 +95,32 @@ const CLIENT_SESSION_GET_PATH = /^\/api\/v1\/client-sessions\/(\d+)$/
 // someone else. Overwrite, don't merge.
 function injectGenerateApiKeysUserId(body: string | undefined, adminUser: AdminUser | undefined): { body: string; error?: undefined } | { body?: undefined; error: string } {
   if (!adminUser?.userId) return { error: 'no linked user id on this account; cannot generate API token' }
-  let parsed: Record<string, unknown> = {}
-  if (body) {
-    try { parsed = JSON.parse(body) as Record<string, unknown> } catch { parsed = {} }
-  }
-  parsed.userId = adminUser.userId
-  return { body: JSON.stringify(parsed) }
+  return { body: setBodyField(body, 'userId', adminUser.userId) }
 }
 
-function rejectUserRoleVolumeFields(path: string, method: string, body: string | undefined): string | null {
-  if (!body) return null
+// Reports whether an object has a field, with its name matched as appserv does.
+// A dotted path names a field of a nested object.
+function hasField(obj: unknown, path: string): boolean {
+  const [name, ...rest] = path.split('.')
+  if (!obj || typeof obj !== 'object') return false
+  return Object.entries(obj).some(([key, value]) =>
+    sameField(key, name) && (rest.length ? hasField(value, rest.join('.')) : true))
+}
+
+type CheckedBody = { body: string | undefined; error?: undefined; status?: undefined } | { body?: undefined; error: string; status: 400 | 403 }
+
+// Refuses a volume write of a user role with a field that this role cannot set.
+// The answer carries the body to forward, written from the checked object: in a
+// body with the same key two times, the check sees only the last value.
+export function checkUserRoleVolumeBody(path: string, method: string, body: string | undefined): CheckedBody {
   const isWrite = method === 'POST' || method === 'PUT' || method === 'PATCH'
-  if (!isWrite) return null
-  if (path !== VOLUME_CREATE_PATH && !VOLUME_EDIT_PATH.test(path) && !VOLUME_QUOTA_PATH.test(path)) return null
-  let parsed: unknown
-  try { parsed = JSON.parse(body) } catch { return null }
-  if (!parsed || typeof parsed !== 'object') return null
-  const obj = parsed as Record<string, unknown>
-  for (const field of USER_ROLE_FORBIDDEN_VOLUME_FIELDS) {
-    if (obj[field] !== undefined) return field
-  }
-  return null
+  if (!body || !isWrite) return { body }
+  if (path !== VOLUME_CREATE_PATH && !VOLUME_EDIT_PATH.test(path) && !VOLUME_QUOTA_PATH.test(path)) return { body }
+  const obj = bodyObject(body)
+  if (!obj) return { error: 'the request body is not a JSON object', status: 400 }
+  const field = USER_ROLE_FORBIDDEN_VOLUME_FIELDS.find(name => hasField(obj, name))
+  if (field) return { error: `field not permitted for this role: ${field}`, status: 403 }
+  return { body: JSON.stringify(obj) }
 }
 
 export const proxy = new Hono()
@@ -109,10 +134,11 @@ proxy.all('/api/v1/*', async (c) => {
 
   const adminUser = c.get('mountosUser') as AdminUser | undefined
   if (adminUser?.role === ROLE.user) {
-    const blocked = rejectUserRoleVolumeFields(upstreamPath, method, body)
-    if (blocked) {
-      return c.json({ status: 'failure', message: `field not permitted for this role: ${blocked}` }, 403)
+    const checked = checkUserRoleVolumeBody(upstreamPath, method, body)
+    if (checked.error !== undefined) {
+      return c.json({ status: 'failure', message: checked.error }, checked.status)
     }
+    body = checked.body
   }
 
   if (method === 'POST' && VOLUME_API_KEYS_GENERATE_PATH.test(upstreamPath)) {
