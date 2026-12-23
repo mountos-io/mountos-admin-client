@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/svelte'
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
 
 // jsdom has no matchMedia, and the preferences read it when the module loads.
 vi.hoisted(() => { window.matchMedia = (() => ({ matches: false, addEventListener: () => {} })) as never })
@@ -32,4 +32,20 @@ it('shows a license without dates', async () => {
   const value = (term: string) => screen.getByText(term).nextElementSibling?.textContent?.trim()
   await waitFor(() => expect(screen.getByText('Expires')).toBeInTheDocument())
   expect([value('Issued'), value('Expires')]).toEqual(['n/a', 'Never'])
+})
+
+it.each([[true, 'Two-Factor Authentication'], [false, 'Theme']])('keeps the Security tab with a retry when its status fails, then portal user %s', async (isPortalUser, shown) => {
+  let calls = 0
+  routes['/api/auth/local/config'] = () => json({ enabled: true })
+  routes['/api/webauthn/credentials'] = () => json([])
+  routes['/api/auth/local/totp/status'] = () => { calls++; return json({ status: 'failure', message: 'rate limit exceeded' }, 429) }
+  useSettingsModal().show()
+  render(SettingsModal)
+  await fireEvent.click(await screen.findByRole('tab', { name: 'Security' }))
+  expect(await screen.findByText(/rate limit exceeded/)).toBeInTheDocument()
+  expect(calls).toBe(1)
+  routes['/api/auth/local/totp/status'] = () => json({ isPortalUser, totpEnabled: false })
+  await fireEvent.click(screen.getByText('Retry'))
+  expect(await screen.findByText(shown)).toBeInTheDocument()
+  expect(screen.queryAllByRole('tab', { name: 'Security' })).toHaveLength(isPortalUser ? 1 : 0)
 })

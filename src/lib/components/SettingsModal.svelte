@@ -69,6 +69,7 @@
   // portal_users row, so nothing here applies to it) and its TOTP state.
   let totpStatus = $state<TotpStatus | null>(null)
   let totpStatusLoading = $state(false)
+  let totpStatusError = $state('')
 
   type SecurityStep = 'idle' | 'confirm_current' | 'setup'
   let securityStep = $state<SecurityStep>('idle')
@@ -88,16 +89,24 @@
   let newBackupCodes = $state<string[]>([])
 
   // Fetched as soon as we know the extension is on (not lazily on tab-open):
-  // whether the tab itself should be offered depends on `isPortalUser`.
+  // whether the tab itself should be offered depends on `isPortalUser`. After a failure the tab
+  // shows the error, and only its Retry asks again.
   $effect(() => {
-    if (localLoginEnabled && totpStatus === null && !totpStatusLoading) {
-      totpStatusLoading = true
-      localAuthApi.totpStatus()
-        .then((s) => { totpStatus = s })
-        .catch(() => { totpStatus = { isPortalUser: false, totpEnabled: false } })
-        .finally(() => { totpStatusLoading = false })
-    }
+    if (localLoginEnabled && totpStatus === null && !totpStatusLoading && !totpStatusError) loadTotpStatus()
   })
+
+  async function loadTotpStatus() {
+    totpStatusLoading = true
+    try {
+      totpStatus = await localAuthApi.totpStatus()
+      totpStatusError = ''
+      if (!totpStatus.isPortalUser && modal.tab === 'security') modal.tab = 'appearance'
+    } catch (e: unknown) {
+      totpStatusError = e instanceof Error ? e.message : 'Request failed'
+    } finally {
+      totpStatusLoading = false
+    }
+  }
 
   // Fetch exactly once per modal lifetime. A guard based on the *result*
   // (e.g. credentials.length === 0) instead of "have we already tried" stays
@@ -397,7 +406,7 @@
     { id: 'appearance', label: 'Appearance', icon: Palette },
     { id: 'preferences', label: 'Preferences', icon: SlidersHorizontal },
     { id: 'shortcuts', label: 'Shortcuts', icon: Keyboard },
-    ...(totpStatus?.isPortalUser ? [{ id: 'security' as SettingsTab, label: 'Security', icon: KeyRound }] : []),
+    ...(totpStatus?.isPortalUser || totpStatusError ? [{ id: 'security' as SettingsTab, label: 'Security', icon: KeyRound }] : []),
     ...(!auth.isUserRole ? [{ id: 'license' as SettingsTab, label: 'License', icon: ShieldCheck }] : []),
     ...(!auth.isUserRole ? [{ id: 'updates' as SettingsTab, label: 'Updates', icon: RefreshCw }] : []),
     ...(localLoginEnabled && auth.user?.role === ROLE.superadmin ? [{ id: 'invite-admin' as SettingsTab, label: 'Invite Admin', icon: UserPlus }] : []),
@@ -782,6 +791,17 @@
                 </kbd>
               </div>
             {/each}
+          </div>
+
+        {:else if modal.tab === 'security' && totpStatusError}
+          <div class="space-y-3">
+            <div role="alert" class="flex items-start gap-2 rounded-sm border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
+              <TriangleAlert class="mt-0.5 size-4 shrink-0" />
+              <span>Cannot load the security settings: {totpStatusError}</span>
+            </div>
+            <Button variant="outline" size="sm" onclick={loadTotpStatus} disabled={totpStatusLoading}>
+              {totpStatusLoading ? 'Loading...' : 'Retry'}
+            </Button>
           </div>
 
         {:else if modal.tab === 'security'}
