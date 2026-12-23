@@ -75,7 +75,7 @@
       {:else}
         <ul class="divide-y divide-border/30 border border-border/40 rounded-sm">
           {#each versions as v, i (v.generation)}
-            <li class="grid grid-cols-[max-content_1fr_max-content] gap-3 px-3 py-2 items-center">
+            <li class="grid grid-cols-[max-content_minmax(0,1fr)] sm:grid-cols-[max-content_minmax(0,1fr)_max-content] gap-x-3 gap-y-1 px-3 py-2 items-center">
               <span class="font-mono text-xs text-muted-foreground tabular-nums">v{versions.length - i}</span>
               <div class="min-w-0">
                 {#if v.mtime}
@@ -100,7 +100,7 @@
                   </div>
                 {/if}
               </div>
-              <span class="text-xs tabular-nums">{formatBytes(v.size)}</span>
+              <span class="col-start-2 text-xs tabular-nums sm:col-start-auto">{formatBytes(v.size)}</span>
             </li>
           {/each}
         </ul>

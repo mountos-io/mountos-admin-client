@@ -54,7 +54,7 @@
       </div>
 
       <div class="pt-2">
-        <div class="flex justify-end gap-2">
+        <div class="flex flex-wrap-reverse justify-end gap-2">
           <Button variant="outline" class="cyberpunk-skewed-sm" onclick={handleClose} disabled={loading}>Cancel</Button>
           <Button
             variant={isDestructive ? 'destructive-solid' : 'primary'}

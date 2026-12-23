@@ -8,6 +8,6 @@
 </script>
 
 <div bind:this={ref} data-slot="dialog-header"
-  class={cn("flex flex-col gap-2 text-center sm:text-left", className)} {...restProps}>
+  class={cn("flex flex-col gap-2 text-left *:data-[slot=dialog-title]:pr-10", className)} {...restProps}>
   {@render children?.()}
 </div>

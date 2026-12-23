@@ -37,7 +37,7 @@
         <div class="flex h-10 w-10 shrink-0 items-center justify-center text-destructive">
           <TriangleAlert class="h-6 w-6" />
         </div>
-        <div class="flex flex-col gap-1.5 pt-0.5">
+        <div class="flex min-w-0 flex-col gap-1.5 pt-0.5">
           <Dialog.Title class="text-base font-semibold tracking-tight">Deactivate cluster</Dialog.Title>
           <Dialog.Description class="text-base text-muted-foreground leading-relaxed">
             Deactivate "{clusterName}"?
@@ -50,7 +50,7 @@
       </div>
 
       <div class="pt-2">
-        <div class="flex justify-end gap-2">
+        <div class="flex flex-wrap-reverse justify-end gap-2">
           <Button variant="outline" class="cyberpunk-skewed-sm" onclick={handleClose} disabled={loading}>Cancel</Button>
           <Button variant="primary" class="cyberpunk-skewed-sm" disabled={loading} onclick={handleConfirm}>
             {loading ? 'Processing...' : 'Deactivate'}
