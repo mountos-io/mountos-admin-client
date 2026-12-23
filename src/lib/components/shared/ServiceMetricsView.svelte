@@ -431,7 +431,7 @@
     <!-- Runtime Gauges; instrument panel -->
     <div class="">
       <div
-        class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-px rounded-sm overflow-hidden bg-border/50"
+        class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-px rounded-sm overflow-hidden bg-border/50"
       >
         <div class="gauge-cell bg-card px-4 py-3 corner-plus">
           <div class="gauge-lbl">Uptime</div>
@@ -816,7 +816,7 @@
             >
           {/if}
         </div>
-        <div class="flex flex-wrap items-center gap-3">
+        <div class="flex min-w-0 flex-wrap items-center gap-3">
           {@render bandPills(bands)}
           {@render toggleBar(section.groups, sectionKey)}
         </div>
@@ -850,7 +850,7 @@
             <Badge variant="outline" class="font-mono tabular-nums text-xs">{formatTotalTime(totalDuration)} total</Badge>
           {/if}
         </div>
-        <div class="flex flex-wrap items-center gap-3">
+        <div class="flex min-w-0 flex-wrap items-center gap-3">
           {@render bandPills(bands)}
           {@render toggleBar(section.groups, section.name)}
         </div>
@@ -986,14 +986,14 @@
       </div>
     </CardHeader>
     <CardContent class="pt-0 space-y-4">
-      <div class="flex items-start gap-6">
+      <div class="flex flex-wrap items-start gap-6">
         <div class="shrink-0">
           {@render ringGauge(memUsedPct, 'Memory', memColor, formatBytes(sysMemUsed), 'var(--muted)')}
         </div>
-        <div class="flex-1 space-y-4 min-w-0">
+        <div class="flex-1 basis-32 space-y-4 min-w-0">
           <!-- Memory detail -->
           <div class="space-y-1">
-            <div class="flex justify-between text-sm font-mono text-muted-foreground">
+            <div class="flex flex-wrap justify-between gap-x-3 text-sm font-mono text-muted-foreground">
               <span>{formatBytes(sysMemUsed)} used</span>
               <span>{formatBytes(sysMemAvail)} avail / {formatBytes(sysMemTotal)}</span>
             </div>
@@ -1040,7 +1040,7 @@
             <div class="h-full rounded-sm origin-left [transition:transform_700ms_ease,background-color_700ms_ease]"
               style="background: {hitColor}; transform: scaleX({cacheHitRatio})"></div>
           </div>
-          <div class="grid grid-cols-2 gap-x-6 gap-y-1 text-sm font-mono">
+          <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7.5rem),1fr))] gap-x-6 gap-y-1 text-sm font-mono">
             <div class="flex justify-between">
               <span class="text-muted-foreground">Lookup</span>
               <span class="tabular-nums">{fmtNum(lookupHits)} <span class="text-muted-foreground">/</span> {fmtNum(lookupHits + lookupMisses)}</span>

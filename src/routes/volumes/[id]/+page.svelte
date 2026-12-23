@@ -1184,7 +1184,7 @@
               {/if}
             </div>
           </CardHeader>
-          <CardContent class="grid gap-3">
+          <CardContent class="grid *:min-w-0 gap-3">
             {#if editing}
               <div class="space-y-1.5">
               <Label for="edit-desc" class="text-sm uppercase tracking-wider font-semibold text-muted-foreground">Description</Label>
@@ -1413,7 +1413,7 @@
               </div>
             {:else if !editing}
               <div class="flex flex-wrap gap-x-6 gap-y-2">
-                <div class="min-w-[16rem]">
+                <div class="min-w-[min(100%,16rem)]">
                 <span class="text-sm uppercase tracking-wider font-semibold text-muted-foreground inline-flex items-center gap-1">
                   Quota
                 </span>
@@ -1559,11 +1559,11 @@
 
       <Card cornerBrackets>
         <CardHeader>
-          <div class="flex items-center justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <CardTitle>Size History</CardTitle>
           <div class="relative border border-border/30 rounded-sm px-3 py-2 w-fit">
             <div class="tech-grid absolute inset-0 pointer-events-none"></div>
-            <div class="relative flex items-center gap-1.5" role="group" aria-label="Select size history range">
+            <div class="relative flex flex-wrap items-center gap-1.5" role="group" aria-label="Select size history range">
               {#each [['24h','24h'],['7d','7d'],['30d','30d'],['1y','1y']] as [val, label]}
                 <Button variant={sizeRange === val ? 'primary' : 'ghost'} size="sm"
                     class="h-7 px-3 min-h-[44px] sm:min-h-6 text-xs font-mono justify-center"
@@ -1643,7 +1643,7 @@
                       </span>
                     {/if}
                     {#if node.fid !== 0 && node.snapshotTs}
-                    <span class="text-sm text-muted-foreground sm:whitespace-nowrap">
+                    <span class="text-sm text-muted-foreground">
                       snapshot of <span class="font-medium">{node.parentName}</span> @ <span class="font-mono">{formatTimestamp(node.snapshotTs / 1000)}</span>
                       </span>
                     {/if}
@@ -1660,7 +1660,7 @@
                     {/if}
                   </div>
                   {#if node.fid !== 0}
-                  <div class="flex items-center gap-2 mt-0.5 text-sm text-muted-foreground">
+                  <div class="flex flex-wrap items-center gap-x-2 mt-0.5 text-sm text-muted-foreground">
                       {#if node.createdAt}
                       <span>created <span class="font-mono">{formatRelative(node.createdAt / 1_000_000)}</span></span>
                       {/if}
@@ -1809,7 +1809,7 @@
       {#if auth.can('clientSessions', 'read')}
         <Card>
           <CardHeader>
-            <div class="flex items-center justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <CardTitle>Active Sessions ({sessionsTotal})</CardTitle>
             <Button variant="outline" size="sm" class="text-sm font-normal text-muted-foreground" href="/sessions?volumeId={id}">
               View all sessions
@@ -1949,7 +1949,7 @@
               <div class="space-y-4 rounded-md bg-destructive/5 p-3">
                 <fieldset class="space-y-3">
                   <legend class="text-sm font-semibold">Revoke by User</legend>
-                  <div class="flex items-end gap-3">
+                  <div class="flex flex-wrap items-end gap-3 sm:flex-nowrap">
                     <div class="w-full max-w-64 space-y-1">
                       <Label for="revoke-user-id">User</Label>
                       <Popover bind:open={userSelectOpen}>
@@ -1992,7 +1992,7 @@
                 <Separator class="opacity-50" />
                 <fieldset class="space-y-3">
                   <legend class="text-sm font-semibold">Revoke API Key</legend>
-                  <div class="flex items-end gap-3">
+                  <div class="flex flex-wrap items-end gap-3 sm:flex-nowrap">
                     <div class="w-full max-w-64 space-y-1">
                       <Label for="revoke-key-id">API Key</Label>
                     <Input id="revoke-key-id" bind:value={revokeKey} placeholder="API key to revoke" />

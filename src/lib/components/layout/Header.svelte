@@ -82,112 +82,116 @@
   let signOutOpen = $state(false)
 </script>
 
-<header class="@container sticky top-0 z-40 flex h-14 items-center gap-3 border-b bg-background px-4">
-  <button
-    class="flex h-9 w-9 min-h-[44px] min-w-[44px] sm:min-h-9 sm:min-w-9 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-    onclick={onToggleSidebar}
-    aria-label="Toggle sidebar"
-    aria-expanded={sidebarExpanded}
-    title={`Toggle sidebar (${modSymbol}B)`}
-  >
-    <PanelLeft class="h-4 w-4" />
-  </button>
-
-  <div class="h-4 w-px bg-border"></div>
-
-  <Breadcrumb.Breadcrumb class="@container min-w-0 flex-1">
-    <!-- The rtl scroller rests at its end, so a trail that is too wide shows the current page. -->
-    <div class="overflow-x-auto scrollbar-none [direction:rtl]">
-      <Breadcrumb.BreadcrumbList class="h-14 w-max min-w-full flex-nowrap px-2.5 [direction:ltr]">
-        {#each crumbs as crumb, i}
-          {#if i > 0}
-            <Breadcrumb.BreadcrumbSeparator class="shrink-0" />
-          {/if}
-          <Breadcrumb.BreadcrumbItem class={crumb.href ? 'min-w-6 shrink-0' : 'max-w-[calc(100cqw-1.25rem)] shrink-0'}>
-            {#if crumb.href}
-              <Breadcrumb.BreadcrumbLink href={crumb.href} class="whitespace-nowrap">{crumb.label}</Breadcrumb.BreadcrumbLink>
-            {:else}
-              <Breadcrumb.BreadcrumbPage class="truncate">{crumb.label}</Breadcrumb.BreadcrumbPage>
-            {/if}
-          </Breadcrumb.BreadcrumbItem>
-        {/each}
-      </Breadcrumb.BreadcrumbList>
-    </div>
-  </Breadcrumb.Breadcrumb>
-
-  <div class="ml-auto flex items-center gap-3">
+<header class="@container sticky top-0 z-40 h-14 border-b bg-background px-[min(1rem,4.5vw)]">
+  <div class="flex h-full items-center gap-1 @xs:gap-3">
     <button
-      type="button"
-      onclick={onOpenCommandPalette}
-      aria-label="Open command palette"
-      class="flex items-center gap-2 rounded-sm border border-border bg-transparent min-h-[44px] min-w-[44px] sm:min-h-9 px-2 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @5xl:min-w-[11.25rem] @3xl:px-3 justify-between"
-    >
-      <div class="flex items-center gap-2">
-        <Search class="h-4 w-4" aria-hidden="true" />
-        <span class="hidden @3xl:inline">Search</span>
-      </div>
-      <kbd class="pointer-events-none hidden @3xl:inline-flex h-5 select-none items-center gap-1 rounded border border-border bg-muted px-1.5 font-mono text-xs font-medium text-muted-foreground">
-        <span class="text-sm">{modSymbol}</span>K
-      </kbd>
-    </button>
-    {#if !auth.isUserRole && licenseStore.license?.quota?.state === 'exceeded'}
-      {@const q = licenseStore.license.quota}
-      {@const cap = licenseStore.license.maxStorageBytes}
-      <button
-        type="button"
-        class="flex items-center gap-1.5 rounded-sm px-2 min-h-[44px] text-sm font-medium transition-colors hover:bg-accent/50"
-        onclick={() => settingsModal.show('license')}
-        title="License storage quota exceeded - click for details"
-        aria-label="License storage quota exceeded. Total used: {licenseStore.formatBytes(q.totalVolume)}{cap > 0 ? `, cap: ${licenseStore.formatBytes(cap)}` : ''}"
-      >
-        <AlertOctagon class="size-3.5 text-destructive" aria-hidden="true" />
-        <span aria-hidden="true">
-          <Badge variant="destructive">Quota{cap > 0 ? ` ${Math.round(q.totalVolume / cap * 100)}%` : ''}</Badge>
-        </span>
-      </button>
-    {/if}
-    {#if !auth.isUserRole && licenseStore.needsAttention && licenseStore.license}
-      {@const lic = licenseStore.license}
-      <button
-        type="button"
-        class="flex items-center gap-1.5 rounded-sm px-2 min-h-[44px] text-sm font-medium transition-colors hover:bg-accent/50"
-        onclick={() => settingsModal.show('license')}
-        title="License: {licenseStore.statusLabel(lic.status)}"
-        aria-label="License: {licenseStore.statusLabel(lic.status)}{lic.status === 'expiring' && lic.daysRemaining > 0 ? `, ${lic.daysRemaining} days remaining` : lic.status === 'grace' && lic.graceDaysLeft > 0 ? `, ${lic.graceDaysLeft} days left in grace period` : ''}"
-      >
-        <ShieldAlert class="size-3.5 {lic.status === 'expired' || lic.status === 'expired_access' ? 'text-destructive' : 'text-warning'}" aria-hidden="true" />
-        <span aria-hidden="true">
-          <Badge variant={licenseStore.badgeVariant}>
-            {#if lic.status === 'expired'}Expired{:else if lic.status === 'expired_access'}Read-only{:else if lic.status === 'grace'}Grace{:else if lic.daysRemaining > 0}{lic.daysRemaining}d left{:else}Today{/if}
-          </Badge>
-        </span>
-        {#if lic.licenseType === 'trial'}
-          <span class="hidden sm:inline text-muted-foreground">Trial</span>
-        {/if}
-      </button>
-    {:else if !auth.isUserRole && licenseStore.license?.licenseType === 'trial'}
-      <button
-        type="button"
-        class="flex items-center gap-1.5 rounded-sm px-2 min-h-[44px] text-sm transition-colors hover:bg-accent/50"
-        onclick={() => settingsModal.show('license')}
-        title="Trial license" aria-label="Trial license"
-      >
-        <Badge variant="outline">Trial</Badge>
-      </button>
-    {/if}
-    {#if auth.user}
-      <span class="hidden @3xl:inline rounded-sm bg-muted px-1.5 py-0.5 text-sm font-medium text-muted-foreground" aria-label="Role: {auth.user.role}">{auth.user.role}</span>
-      <span class="hidden @3xl:inline text-sm text-muted-foreground truncate max-w-[clamp(80px,15vw,200px)]" aria-label="User: {auth.user.name}">{auth.user.name}</span>
-    {/if}
-    <button
-      type="button"
-      onclick={() => { signOutOpen = true }}
       class="flex h-9 w-9 min-h-[44px] min-w-[44px] sm:min-h-9 sm:min-w-9 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-      aria-label="Sign out"
-      title="Sign out"
+      onclick={onToggleSidebar}
+      aria-label="Toggle sidebar"
+      aria-expanded={sidebarExpanded}
+      title={`Toggle sidebar (${modSymbol}B)`}
     >
-      <LogOut class="h-4 w-4" />
+      <PanelLeft class="h-4 w-4" />
     </button>
+
+    <div class="hidden h-4 w-px bg-border @xs:block"></div>
+
+    <Breadcrumb.Breadcrumb class="@container min-w-0 flex-1">
+      <!-- The rtl scroller rests at its end, so a trail that is too wide shows the current page. -->
+      <!-- A slot with no room for a page name shows no trail. -->
+      <div class="hidden overflow-x-auto scrollbar-none [direction:rtl] @[2.5rem]:block">
+        <Breadcrumb.BreadcrumbList class="h-14 w-max min-w-full flex-nowrap px-2.5 [direction:ltr]">
+          {#each crumbs as crumb, i}
+            {#if i > 0}
+              <Breadcrumb.BreadcrumbSeparator class="shrink-0" />
+            {/if}
+            <Breadcrumb.BreadcrumbItem class={crumb.href ? 'min-w-6 shrink-0' : 'max-w-[calc(100cqw-1.25rem)] shrink-0'}>
+              {#if crumb.href}
+                <Breadcrumb.BreadcrumbLink href={crumb.href} class="whitespace-nowrap">{crumb.label}</Breadcrumb.BreadcrumbLink>
+              {:else}
+                <Breadcrumb.BreadcrumbPage class="truncate">{crumb.label}</Breadcrumb.BreadcrumbPage>
+              {/if}
+            </Breadcrumb.BreadcrumbItem>
+          {/each}
+        </Breadcrumb.BreadcrumbList>
+      </div>
+    </Breadcrumb.Breadcrumb>
+
+    <!-- In a narrow header the license buttons show only their icon. The label has the full text. -->
+    <div class="ml-auto flex items-center gap-1 @xs:gap-3">
+      <button
+        type="button"
+        onclick={onOpenCommandPalette}
+        aria-label="Open command palette"
+        class="flex items-center gap-2 rounded-sm border border-border bg-transparent min-h-[44px] min-w-[44px] sm:min-h-9 px-2 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @5xl:min-w-[11.25rem] @3xl:px-3 justify-between"
+      >
+        <div class="flex items-center gap-2">
+          <Search class="h-4 w-4" aria-hidden="true" />
+          <span class="hidden @3xl:inline">Search</span>
+        </div>
+        <kbd class="pointer-events-none hidden @3xl:inline-flex h-5 select-none items-center gap-1 rounded border border-border bg-muted px-1.5 font-mono text-xs font-medium text-muted-foreground">
+          <span class="text-sm">{modSymbol}</span>K
+        </kbd>
+      </button>
+      {#if !auth.isUserRole && licenseStore.license?.quota?.state === 'exceeded'}
+        {@const q = licenseStore.license.quota}
+        {@const cap = licenseStore.license.maxStorageBytes}
+        <button
+          type="button"
+          class="flex min-w-[44px] items-center justify-center gap-1.5 rounded-sm px-2 min-h-[44px] text-sm font-medium transition-colors hover:bg-accent/50"
+          onclick={() => settingsModal.show('license')}
+          title="License storage quota exceeded - click for details"
+          aria-label="License storage quota exceeded. Total used: {licenseStore.formatBytes(q.totalVolume)}{cap > 0 ? `, cap: ${licenseStore.formatBytes(cap)}` : ''}"
+        >
+          <AlertOctagon class="size-3.5 text-destructive" aria-hidden="true" />
+          <span class="hidden @xs:inline" aria-hidden="true">
+            <Badge variant="destructive">Quota{cap > 0 ? ` ${Math.round(q.totalVolume / cap * 100)}%` : ''}</Badge>
+          </span>
+        </button>
+      {/if}
+      {#if !auth.isUserRole && licenseStore.needsAttention && licenseStore.license}
+        {@const lic = licenseStore.license}
+        <button
+          type="button"
+          class="{lic.quota?.state === 'exceeded' ? 'hidden @md:flex' : 'flex'} min-w-[44px] items-center justify-center gap-1.5 rounded-sm px-2 min-h-[44px] text-sm font-medium transition-colors hover:bg-accent/50"
+          onclick={() => settingsModal.show('license')}
+          title="License: {licenseStore.statusLabel(lic.status)}"
+          aria-label="License: {licenseStore.statusLabel(lic.status)}{lic.status === 'expiring' && lic.daysRemaining > 0 ? `, ${lic.daysRemaining} days remaining` : lic.status === 'grace' && lic.graceDaysLeft > 0 ? `, ${lic.graceDaysLeft} days left in grace period` : ''}"
+        >
+          <ShieldAlert class="size-3.5 {lic.status === 'expired' || lic.status === 'expired_access' ? 'text-destructive' : 'text-warning'}" aria-hidden="true" />
+          <span class="hidden @xs:inline" aria-hidden="true">
+            <Badge variant={licenseStore.badgeVariant}>
+              {#if lic.status === 'expired'}Expired{:else if lic.status === 'expired_access'}Read-only{:else if lic.status === 'grace'}Grace{:else if lic.daysRemaining > 0}{lic.daysRemaining}d left{:else}Today{/if}
+            </Badge>
+          </span>
+          {#if lic.licenseType === 'trial'}
+            <span class="hidden sm:inline text-muted-foreground">Trial</span>
+          {/if}
+        </button>
+      {:else if !auth.isUserRole && licenseStore.license?.licenseType === 'trial'}
+        <button
+          type="button"
+          class="hidden items-center gap-1.5 rounded-sm px-2 min-h-[44px] text-sm transition-colors hover:bg-accent/50 @3xs:flex"
+          onclick={() => settingsModal.show('license')}
+          title="Trial license" aria-label="Trial license"
+        >
+          <Badge variant="outline">Trial</Badge>
+        </button>
+      {/if}
+      {#if auth.user}
+        <span class="hidden @3xl:inline rounded-sm bg-muted px-1.5 py-0.5 text-sm font-medium text-muted-foreground" aria-label="Role: {auth.user.role}">{auth.user.role}</span>
+        <span class="hidden @3xl:inline text-sm text-muted-foreground truncate max-w-[clamp(80px,15vw,200px)]" aria-label="User: {auth.user.name}">{auth.user.name}</span>
+      {/if}
+      <button
+        type="button"
+        onclick={() => { signOutOpen = true }}
+        class="flex h-9 w-9 min-h-[44px] min-w-[44px] sm:min-h-9 sm:min-w-9 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        aria-label="Sign out"
+        title="Sign out"
+      >
+        <LogOut class="h-4 w-4" />
+      </button>
+    </div>
   </div>
 </header>
 

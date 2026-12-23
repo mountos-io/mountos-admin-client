@@ -618,7 +618,7 @@
   </div>
 
   <!-- Tab bar -->
-  <div class="flex items-center rounded-md border border-border/50 p-0.5 w-fit" role="tablist" aria-label="Region details">
+  <div class="flex items-center rounded-md border border-border/50 p-0.5 w-fit max-w-full overflow-x-auto scrollbar-none" role="tablist" aria-label="Region details">
     <button
       role="tab"
       id="tab-overview"
@@ -1087,7 +1087,7 @@
                 <div class="relative border border-border/30 rounded-sm px-3 py-2 w-full sm:w-fit">
                   <div class="tech-grid absolute inset-0 pointer-events-none"></div>
                   <div class="relative flex flex-wrap items-center gap-1.5">
-                      <div class="flex items-center gap-1.5">
+                      <div class="flex flex-wrap items-center gap-1.5">
                       <Button variant={activityDays === 'auto' ? 'primary' : 'ghost'} size="sm"
                           class="h-7 w-12 min-h-[44px] sm:min-h-0 text-xs font-mono justify-center"
                         onclick={() => activityDays = 'auto'}>Auto</Button>

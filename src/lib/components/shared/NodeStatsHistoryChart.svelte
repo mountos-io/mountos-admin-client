@@ -461,7 +461,7 @@
   <div class="space-y-2">
     <div class="flex items-baseline justify-between gap-3 flex-wrap">
       <span class="text-xs font-mono text-muted-foreground tracking-[0.15em] uppercase">{title} <span class="tracking-normal">({unit})</span></span>
-      <span class="flex items-center gap-3 font-mono tabular-nums text-base font-semibold">
+      <span class="flex min-w-0 flex-wrap items-center gap-x-3 font-mono tabular-nums text-base font-semibold">
         {#each visible as s, si (si)}
           {@const latestValue = fmt(s.values[s.values.length - 1] ?? 0)}
           <TextTooltip
@@ -486,87 +486,93 @@
         {/if}
       </span>
     </div>
-    <div class="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-2 gap-y-1">
-      <!-- y axis: tick values centered on their gridlines; column widened
-           to fit the 16px floor (e.g. "123.4 MB/s") without clipping. -->
-      <div class="relative text-right text-xs leading-none font-mono tabular-nums text-muted-foreground">
-        {#if visible.length > 0}
-          <span class="absolute inset-x-0 -translate-y-1/2" style="top: {(PY / H) * 100}%">{fmt(max)}</span>
-          {#if middleValue}<span class="absolute inset-x-0 top-1/2 -translate-y-1/2">{fmt((min + max) / 2)}</span>{/if}
-          <span class="absolute inset-x-0 -translate-y-1/2" style="top: {((PY + PH) / H) * 100}%">{fmt(min)}</span>
-        {/if}
-      </div>
-      <div class="relative border border-border rounded-sm overflow-hidden bg-background">
-        <!-- The crosshair scrubs a sample index, so the chart is a slider to
-             AT: arrowing announces the sample's time and values via valuetext. -->
-        <svg viewBox="0 0 {W} {H}" tabindex="0" role="slider" aria-label={srSummary(title, visible, fmt)}
-          aria-orientation="horizontal" aria-valuemin={0} aria-valuemax={len - 1} aria-valuenow={vi}
-          aria-valuetext={visible.length > 0
-            ? `${timeLabels[vi]}: ${visible.map(s => `${s.label} ${fmt(s.values[vi])}`).join(', ')}`
-            : 'all series hidden'}
-          class="w-full h-auto block select-none [touch-action:pan-y] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          onmousemove={e => onMove(e, tile)} onmouseleave={onLeave} onkeydown={e => onKey(e, tile)} onblur={onLeave}
-          ontouchstart={e => onTouch(e, tile)} ontouchmove={e => onTouch(e, tile)} ontouchend={onTouchEnd}>
-          {#each [PY, H / 2, PY + PH] as gy (gy)}
-            <line x1="0" y1={gy} x2={W} y2={gy} stroke="currentColor" opacity="0.08" />
-          {/each}
-          {#each xTickIndexes(len) as ti (ti)}
-            <line x1={xFor(ti, len)} y1={PY + PH} x2={xFor(ti, len)} y2={H} stroke="currentColor" opacity="0.25" />
-          {/each}
+    <div class="@container">
+      {#if visible.length > 0}
+        <!-- A narrow tile gives its full width to the plot, so the range is a line above it. -->
+        <div class="mb-1 text-xs font-mono tabular-nums text-muted-foreground @xs:hidden">{fmt(min)} to {fmt(max)}</div>
+      {/if}
+      <div class="grid gap-x-2 gap-y-1 @xs:grid-cols-[6.5rem_minmax(0,1fr)]">
+        <!-- y axis: tick values centered on their gridlines; column widened
+             to fit the 16px floor (e.g. "123.4 MB/s") without clipping. -->
+        <div class="relative hidden text-right text-xs leading-none @xs:block font-mono tabular-nums text-muted-foreground">
+          {#if visible.length > 0}
+            <span class="absolute inset-x-0 -translate-y-1/2" style="top: {(PY / H) * 100}%">{fmt(max)}</span>
+            {#if middleValue}<span class="absolute inset-x-0 top-1/2 -translate-y-1/2">{fmt((min + max) / 2)}</span>{/if}
+            <span class="absolute inset-x-0 -translate-y-1/2" style="top: {((PY + PH) / H) * 100}%">{fmt(min)}</span>
+          {/if}
+        </div>
+        <div class="relative border border-border rounded-sm overflow-hidden bg-background">
+          <!-- The crosshair scrubs a sample index, so the chart is a slider to
+               AT: arrowing announces the sample's time and values via valuetext. -->
+          <svg viewBox="0 0 {W} {H}" tabindex="0" role="slider" aria-label={srSummary(title, visible, fmt)}
+            aria-orientation="horizontal" aria-valuemin={0} aria-valuemax={len - 1} aria-valuenow={vi}
+            aria-valuetext={visible.length > 0
+              ? `${timeLabels[vi]}: ${visible.map(s => `${s.label} ${fmt(s.values[vi])}`).join(', ')}`
+              : 'all series hidden'}
+            class="w-full h-auto block select-none [touch-action:pan-y] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            onmousemove={e => onMove(e, tile)} onmouseleave={onLeave} onkeydown={e => onKey(e, tile)} onblur={onLeave}
+            ontouchstart={e => onTouch(e, tile)} ontouchmove={e => onTouch(e, tile)} ontouchend={onTouchEnd}>
+            {#each [PY, H / 2, PY + PH] as gy (gy)}
+              <line x1="0" y1={gy} x2={W} y2={gy} stroke="currentColor" opacity="0.08" />
+            {/each}
+            {#each xTickIndexes(len) as ti (ti)}
+              <line x1={xFor(ti, len)} y1={PY + PH} x2={xFor(ti, len)} y2={H} stroke="currentColor" opacity="0.25" />
+            {/each}
+            {#if ceiling && visible.length > 0}
+              {@const cy = yFor(ceiling.value, min, max)}
+              <line x1={PX} y1={cy} x2={PX + PW} y2={cy} stroke="currentColor" opacity="0.45" stroke-dasharray="6 4" />
+            {/if}
+            {#each visible as s, si (si)}
+              {@const d = pathFor(s.values, min, max)}
+              <path d={areaFor(d, s.values.length)} fill={s.color} opacity="0.06" />
+              <path {d} fill="none" stroke={s.color} stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+            {/each}
+            {#if validIndex !== null && crosshairX !== null}
+              <line x1={crosshairX} y1={PY} x2={crosshairX} y2={PY + PH} stroke="currentColor" opacity="0.3" stroke-dasharray="3 3" />
+              {#each visible as s, si (si)}
+                <circle cx={crosshairX} cy={yFor(s.values[validIndex], min, max)} r="3" fill={s.color} stroke="var(--background)" stroke-width="1.5" />
+              {/each}
+            {/if}
+          </svg>
           {#if ceiling && visible.length > 0}
             {@const cy = yFor(ceiling.value, min, max)}
-            <line x1={PX} y1={cy} x2={PX + PW} y2={cy} stroke="currentColor" opacity="0.45" stroke-dasharray="6 4" />
+            <!-- HTML, not SVG text, so the label keeps its size when the plot scales.
+                 It goes below a line that is at the top of the plot. -->
+            <span class="pointer-events-none absolute right-1 font-mono text-xs leading-none text-muted-foreground {cy < PY + 24 ? 'translate-y-1' : '-translate-y-full'}"
+              style="top: {(cy / H) * 100}%" aria-hidden="true">{ceiling.label} {fmt(ceiling.value)}</span>
           {/if}
-          {#each visible as s, si (si)}
-            {@const d = pathFor(s.values, min, max)}
-            <path d={areaFor(d, s.values.length)} fill={s.color} opacity="0.06" />
-            <path {d} fill="none" stroke={s.color} stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
-          {/each}
+          {#if visible.length === 0}
+            <div class="absolute inset-0 flex items-center justify-center text-xs font-mono text-muted-foreground">all series hidden</div>
+          {/if}
           {#if validIndex !== null && crosshairX !== null}
-            <line x1={crosshairX} y1={PY} x2={crosshairX} y2={PY + PH} stroke="currentColor" opacity="0.3" stroke-dasharray="3 3" />
-            {#each visible as s, si (si)}
-              <circle cx={crosshairX} cy={yFor(s.values[validIndex], min, max)} r="3" fill={s.color} stroke="var(--background)" stroke-width="1.5" />
-            {/each}
+            <!-- Pinned to the corner away from the crosshair: never clipped by
+                 overflow-hidden and keeps the hovered region visible on every tile. -->
+            {@const pinLeft = crosshairX / W > 0.55}
+            <div class="absolute top-2 {pinLeft ? 'left-2' : 'right-2'} pointer-events-none z-10 rounded-sm border border-border bg-popover px-2.5 py-1.5 text-xs font-mono space-y-0.5 whitespace-nowrap shadow-sm"
+              role="tooltip">
+              <div class="text-muted-foreground">{timeLabels[validIndex]}</div>
+              {#each visible as s, si (si)}
+                <div class="flex items-center gap-2">
+                  <span class="h-1.5 w-1.5 rounded-full shrink-0" style="background: {s.color}"></span>
+                  <span class="text-muted-foreground">{s.label}</span>
+                  <span class="ml-auto pl-3 tabular-nums">{fmt(s.values[validIndex])}</span>
+                </div>
+              {/each}
+            </div>
           {/if}
-        </svg>
-        {#if ceiling && visible.length > 0}
-          {@const cy = yFor(ceiling.value, min, max)}
-          <!-- HTML, not SVG text, so the label keeps its size when the plot scales.
-               It goes below a line that is at the top of the plot. -->
-          <span class="pointer-events-none absolute right-1 font-mono text-xs leading-none text-muted-foreground {cy < PY + 24 ? 'translate-y-1' : '-translate-y-full'}"
-            style="top: {(cy / H) * 100}%" aria-hidden="true">{ceiling.label} {fmt(ceiling.value)}</span>
-        {/if}
-        {#if visible.length === 0}
-          <div class="absolute inset-0 flex items-center justify-center text-xs font-mono text-muted-foreground">all series hidden</div>
-        {/if}
-        {#if validIndex !== null && crosshairX !== null}
-          <!-- Pinned to the corner away from the crosshair: never clipped by
-               overflow-hidden and keeps the hovered region visible on every tile. -->
-          {@const pinLeft = crosshairX / W > 0.55}
-          <div class="absolute top-2 {pinLeft ? 'left-2' : 'right-2'} pointer-events-none z-10 rounded-sm border border-border bg-popover px-2.5 py-1.5 text-xs font-mono space-y-0.5 whitespace-nowrap shadow-sm"
-            role="tooltip">
-            <div class="text-muted-foreground">{timeLabels[validIndex]}</div>
-            {#each visible as s, si (si)}
-              <div class="flex items-center gap-2">
-                <span class="h-1.5 w-1.5 rounded-full shrink-0" style="background: {s.color}"></span>
-                <span class="text-muted-foreground">{s.label}</span>
-                <span class="ml-auto pl-3 tabular-nums">{fmt(s.values[validIndex])}</span>
-              </div>
+        </div>
+        <!-- x axis: time ticks + name, aligned under the plot -->
+        <div class="hidden @xs:block"></div>
+        <div class="space-y-1">
+          <div class="relative h-5 text-xs leading-none font-mono tabular-nums text-muted-foreground" bind:clientWidth={plotWidth} bind:clientHeight={labelRow}>
+            {#each xTickIndexes(len) as ti (ti)}
+              {@const pct = (xFor(ti, len) / W) * 100}
+              <span class="absolute top-0 whitespace-nowrap {ti === 0 ? '' : ti === len - 1 ? '-translate-x-full' : '-translate-x-1/2'}"
+                style="left: {pct}%">{timeLabels[ti]}</span>
             {/each}
           </div>
-        {/if}
-      </div>
-      <!-- x axis: time ticks + name, aligned under the plot -->
-      <div></div>
-      <div class="space-y-1">
-        <div class="relative h-5 text-xs leading-none font-mono tabular-nums text-muted-foreground" bind:clientWidth={plotWidth} bind:clientHeight={labelRow}>
-          {#each xTickIndexes(len) as ti (ti)}
-            {@const pct = (xFor(ti, len) / W) * 100}
-            <span class="absolute top-0 whitespace-nowrap {ti === 0 ? '' : ti === len - 1 ? '-translate-x-full' : '-translate-x-1/2'}"
-              style="left: {pct}%">{timeLabels[ti]}</span>
-          {/each}
+          <div class="text-center text-xs font-mono uppercase tracking-[0.12em] text-muted-foreground">time</div>
         </div>
-        <div class="text-center text-xs font-mono uppercase tracking-[0.12em] text-muted-foreground">time</div>
       </div>
     </div>
     {#if series.length > 1}

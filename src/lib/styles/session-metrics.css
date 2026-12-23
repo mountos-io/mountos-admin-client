@@ -5,6 +5,7 @@
   font-weight: 600;
   color: var(--label-foreground);
   margin-bottom: 0.25rem;
+  overflow-wrap: break-word;
 }
 
 .detail-link {

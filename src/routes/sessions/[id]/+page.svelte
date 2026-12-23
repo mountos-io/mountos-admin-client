@@ -617,7 +617,7 @@
     <!-- Info -->
     <div class="corner-brackets relative border border-border/30 rounded-sm">
       <div class="tech-grid absolute inset-0 pointer-events-none"></div>
-      <div class="relative p-5 space-y-5">
+      <div class="@container relative p-5 space-y-5">
         <!-- Host + badges -->
         <div class="flex flex-wrap items-center gap-4">
           <div class="min-w-0 flex-1">
@@ -648,7 +648,7 @@
         <div class="border-t border-border/40"></div>
 
         <!-- Detail grid -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 *:min-w-0 gap-x-6 gap-y-4">
+        <div class="grid @[12rem]:grid-cols-2 lg:grid-cols-4 *:min-w-0 gap-x-6 gap-y-4">
           <div><p class="detail-label">Account</p><a href="/accounts/{session.account.id}" class="detail-link text-sm">{session.account.name}</a></div>
           <div><p class="detail-label">Volume</p><a href="/volumes/{session.volume.id}" class="detail-link text-sm">{session.volume.name || `#${session.volume.id}`}</a></div>
           {#if role === 'mount' || role === 'gateway' || role === 'utility'}
@@ -680,7 +680,7 @@
         </div>
 
         <!-- IDs -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 *:min-w-0 gap-x-6 gap-y-3">
+        <div class="grid @[12rem]:grid-cols-2 lg:grid-cols-4 *:min-w-0 gap-x-6 gap-y-3">
           <div class="min-w-0"><p class="detail-label">User</p>{#if session.user}<a href="/users/{session.user.id}" class="detail-link text-sm font-mono truncate" title={session.user.name}>{session.user.name || `#${session.user.id}`}</a>{:else}<p class="text-sm font-mono">·</p>{/if}</div>
           {#if session.appVersion}
             <div><p class="detail-label">App Version</p><p class="text-sm font-mono">{session.appVersion}</p></div>
@@ -1142,9 +1142,9 @@
       {@const netTuning = getNetTuning(m)}
       <div class="corner-brackets relative border border-border/30 rounded-sm">
         <div class="tech-grid absolute inset-0 pointer-events-none"></div>
-        <div class="relative p-5">
+        <div class="@container relative p-5">
           <h2 class="text-lg font-semibold mb-4">Metrics</h2>
-          <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-x-8 gap-y-5">
+          <div class="grid @2xs:grid-cols-2 @lg:grid-cols-3 @4xl:grid-cols-5 *:min-w-0 gap-x-8 gap-y-5">
             {#if spec.showsFuseIo}
               <div class="metric-group">
                 <p class="detail-label">I/O</p>
@@ -1515,7 +1515,7 @@
                       {snap.errors}/{snap.requests} err
                     </Badge>
                 </div>
-                  <dl class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm font-mono">
+                  <dl class="grid grid-cols-[1fr_auto] *:min-w-0 *:wrap-anywhere gap-x-4 gap-y-1 text-sm font-mono">
                   <dt class="text-muted-foreground">requests</dt>
                   <dd class="text-right">{formatNum(snap.requests)}</dd>
                   <dt class="text-muted-foreground">errors</dt>
@@ -1542,7 +1542,7 @@
             <div class="flex flex-wrap items-center gap-3 mb-4">
               <h2 class="text-lg font-semibold">Watcher Activity</h2>
             </div>
-            <dl class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm font-mono max-w-sm">
+            <dl class="grid grid-cols-[1fr_auto] *:min-w-0 *:wrap-anywhere gap-x-4 gap-y-1 text-sm font-mono max-w-sm">
             <dt class="text-muted-foreground">folders watched</dt>
             <dd class="text-right">{formatNum(wt.watchedFolders ?? 0)}</dd>
             <dt class="text-muted-foreground">folders tracked</dt>
@@ -1576,12 +1576,12 @@
             <span class="text-sm text-muted-foreground font-mono">{entries.length} {labels.items}</span>
             <span class="text-sm text-muted-foreground font-mono">{formatNum(totalHits)} hits</span>
             <span class="text-sm text-muted-foreground font-mono">{formatTotalTime(totalTimeSec)} total</span>
-            <div class="flex flex-wrap items-center gap-1.5 ml-auto">
+            <div class="flex min-w-0 flex-wrap items-center gap-1.5 ml-auto">
               {#each bands as { band, count } (band.label)}
                 <Badge variant={band.variant} class="font-mono text-xs">{band.label}: {count}</Badge>
               {/each}
               {#if hasBuckets}
-                  <div class="rpc-toggle-group flex items-center font-mono overflow-hidden ml-2" role="group" aria-label="{title} display mode">
+                  <div class="rpc-toggle-group flex min-w-0 flex-wrap items-center font-mono overflow-hidden sm:ml-2" role="group" aria-label="{title} display mode">
                     <button type="button" class="rpc-toggle-btn" class:rpc-toggle-active={metricMode === 'minMax'} aria-pressed={metricMode === 'minMax'} onclick={() => setMode('minMax')}>Min/Max</button>
                   <span class="text-border/40" aria-hidden="true">|</span>
                     <button type="button" class="rpc-toggle-btn" class:rpc-toggle-active={metricMode === 'percentiles'} aria-pressed={metricMode === 'percentiles'} onclick={() => setMode('percentiles')}>Percentiles</button>

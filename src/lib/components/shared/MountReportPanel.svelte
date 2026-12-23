@@ -82,7 +82,7 @@
       <Button
         variant="outline"
         size="sm"
-        class="ml-auto min-h-[44px] sm:min-h-8"
+        class="ml-auto h-auto min-h-[44px] max-w-full shrink whitespace-normal py-1 sm:min-h-8"
         onclick={downloadBundle}
         disabled={downloading || failure === 'forbidden'}
         aria-busy={downloading}

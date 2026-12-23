@@ -295,7 +295,7 @@
       {#if hasFilters}
         <Button variant="ghost" size="sm" onclick={() => store.clearFilters()}>Clear</Button>
       {/if}
-      <div class="flex items-center gap-2 ml-auto">
+      <div class="flex flex-wrap items-center gap-2 ml-auto">
         <Checkbox
           name="show-inactive"
           label="Inactive"
