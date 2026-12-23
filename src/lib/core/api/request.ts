@@ -5,7 +5,7 @@ export interface BrowserClientConfig {
   baseUrl?: string
   getHeaders?: () => Record<string, string> | Promise<Record<string, string>>
   onUnauthorized?: () => void
-  /** Called on 401. Return true if token was refreshed and request should retry. */
+  /** Called on 401. Returns true for a retry, false for a sign-in. When it throws, the request fails and the session stays. */
   onRefreshToken?: () => Promise<boolean>
   /** Called on 403 step-up-required. Perform WebAuthn ceremony and return step-up token for retry. */
   onStepUpRequired?: () => Promise<string>

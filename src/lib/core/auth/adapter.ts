@@ -45,6 +45,6 @@ export interface AuthAdapter {
   signOut(): Promise<void>
   getUser(): Promise<UserInfo | null>
   getRequestHeaders(): Promise<Record<string, string>>
-  /** Attempt to refresh the session token. Returns true if refreshed successfully. */
+  /** Refreshes the session token. Returns false when the server refuses the session, and throws on any other failure. */
   tryRefreshToken(): Promise<boolean>
 }

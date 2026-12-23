@@ -214,6 +214,8 @@ export async function createLocalAuthRoutes({ webauthnManager }: { webauthnManag
     const user = await store.findById(pending.userId)
     if (!user) return c.json({ status: 'failure', message: 'invalid setup' }, 401)
 
+    // Before the enrollment: a refusal after it would lose the backup codes, which show only once.
+    await dashboardAuth.requireActive(portalUserToAdmin(user))
     const backupCodes = await finishTotpEnrollment(user, pending.secretBase32)
     await redis.del(keySetup(setupToken))
     return c.json({ ...(await issueSession(c, webauthnManager, portalUserToAdmin(user))), backupCodes })

@@ -1,6 +1,6 @@
 import type { Context } from 'hono'
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
-import { ROLE, type AdminUser } from './types'
+import type { AdminUser } from './types'
 import { dashboardAuth } from './auth'
 import type { WebAuthnManager } from './webauthn'
 
@@ -48,20 +48,18 @@ export async function webauthnState(webauthnManager: WebAuthnManager, userId: st
 export async function enrichUserResponse(webauthnManager: WebAuthnManager, user: AdminUser, extra: Record<string, unknown> = {}) {
   const capabilities = dashboardAuth.resolveCapabilities(user.role)
   const webauthn = await webauthnState(webauthnManager, user.id)
-  const result: Record<string, unknown> = { user, capabilities, webauthn, ...extra }
-  if (user.role === ROLE.user && user.accountId != null) {
-    result.account = await dashboardAuth.fetchAccountForUser(user.accountId).catch(() => undefined)
-  }
-  return result
+  return { user, capabilities, webauthn, ...extra }
 }
 
 // Issues session+refresh tokens and sets cookies — the single path any login
 // method (provider exchange, local password+TOTP) uses to establish a session.
+// A deactivated user gets no token.
 export async function issueSession(c: Context, webauthnManager: WebAuthnManager, user: AdminUser, extra: Record<string, unknown> = {}) {
+  const account = await dashboardAuth.requireActive(user)
   const [token, refreshToken] = await Promise.all([
     dashboardAuth.signSessionToken(user),
     dashboardAuth.signRefreshToken(user),
   ])
   setTokenCookies(c, token, refreshToken)
-  return enrichUserResponse(webauthnManager, user, { token, refreshToken, ...extra })
+  return enrichUserResponse(webauthnManager, user, { token, refreshToken, account, ...extra })
 }

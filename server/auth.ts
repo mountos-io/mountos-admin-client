@@ -1,6 +1,6 @@
 import * as jose from 'jose'
 import Redis from 'ioredis'
-import { createServerClient, MountOSError, type AdminClient } from '@mountos-io/admin-sdk'
+import { createServerClient, MountOSError, type Account, type AdminClient } from '@mountos-io/admin-sdk'
 import { ROLE, type AdminUser, type Capabilities, type DashboardAuthConfig } from './types'
 import { providerAuthConfig } from '../src/provider/server/config'
 import { checkSigningKeyText, parseSigningKey, parseVerifyKey, signJwt, verifyJwt, type SigningKey, type VerifyKey } from '../src/lib/core/auth/jwt-keys'
@@ -10,6 +10,15 @@ const AUD_SESSION = 'mountos/dashboard/session'
 const AUD_REFRESH = 'mountos/dashboard/refresh'
 const SYSTEM_ACCOUNT_ID = 0
 const SYSTEM_EMAIL_DOMAIN = 'system.local'
+const ACTIVE_LOOKUP_TIMEOUT_MS = 10_000
+
+// The appserv user of the session, or its account, is deactivated. The server answers 401 and
+// clears the cookies.
+export class SessionInactiveError extends Error {}
+
+// Appserv did not say if the user is active. The server answers 503 and the session stays, so an
+// appserv outage does not sign out active users.
+export class UserLookupError extends Error {}
 
 const RESOURCES = ['accounts', 'users', 'regions', 'storages', 'volumes', 'auditLogs', 'serviceNodes', 'clientSessions', 'alerts', 'discover', 'vault', 'metrics', 'dashboard', 'license'] as const
 const allCaps = (v: number) => Object.fromEntries(RESOURCES.map(r => [r, v]))
@@ -172,13 +181,52 @@ class DashboardAuth {
     return adminUserFromPayload(payload)
   }
 
-  async verifyRefreshToken(token: string): Promise<AdminUser> {
+  // A refresh token works once. It is used up only after the checks pass, so the caller can send
+  // it again after a UserLookupError.
+  async consumeRefreshToken(token: string): Promise<{ user: AdminUser; account?: Account }> {
     const payload = await verifyJwt(token, this.sessionPub, { audience: AUD_REFRESH })
-    if (!payload.jti || !await this.redis.del(`mountos:refresh:${payload.jti}`)) {
-      throw new Error('refresh token already consumed')
+    const key = `mountos:refresh:${payload.jti}`
+    if (!payload.jti || !await this.redis.exists(key)) throw new Error('refresh token already consumed')
+    const user = adminUserFromPayload(payload)
+    if (await this.isUserRevoked(user.username)) throw new Error('session revoked')
+    const account = await this.requireActive(user)
+    // Of two requests with the same token, one deletes the key and the other one fails here.
+    if (!await this.redis.del(key)) throw new Error('refresh token already consumed')
+    if (user.username) await this.redis.srem(`mountos:user-refresh:${user.username}`, payload.jti)
+    return { user, account }
+  }
+
+  // Checks that the appserv user of a session is active, and for an account user also the
+  // account, which it returns. A deactivated user loses all its sessions. A dashboard user with
+  // no appserv user has nothing to check.
+  async requireActive(user: AdminUser): Promise<Account | undefined> {
+    const signal = AbortSignal.timeout(ACTIVE_LOOKUP_TIMEOUT_MS)
+    const { userId, accountId } = user
+    const [appservUser, account] = await Promise.all([
+      userId == null ? undefined : this.lookup('user', () => this.sdk.users.get(userId, signal)),
+      user.role !== ROLE.user || accountId == null ? undefined : this.lookup('account', () => this.sdk.accounts.get(accountId, signal)),
+    ])
+    if (appservUser !== null && account !== null) return account
+    if (user.username) {
+      try {
+        await this.revokeUserSessions(user.username)
+      } catch (err) {
+        console.error(`auth: cannot revoke the sessions of the deactivated user ${user.username}:`, err)
+      }
     }
-    if (payload.username) await this.redis.srem(`mountos:user-refresh:${payload.username}`, payload.jti)
-    return adminUserFromPayload(payload)
+    throw new SessionInactiveError('user or account is deactivated')
+  }
+
+  // Returns null for a deactivated or unknown user or account. Appserv hides a deactivated user
+  // behind this exact 404. Another 404, for example from a load balancer, is a lookup error.
+  private async lookup<T extends { isActive: boolean }>(kind: 'user' | 'account', get: () => Promise<T>): Promise<T | null> {
+    try {
+      const row = await get()
+      return row.isActive ? row : null
+    } catch (err) {
+      if (err instanceof MountOSError && err.status === 404 && err.message === `${kind} not found`) return null
+      throw new UserLookupError(`${kind} lookup failed`, { cause: err })
+    }
   }
 
   resolveCapabilities(role: string): Capabilities {
@@ -186,7 +234,12 @@ class DashboardAuth {
   }
 
   private async findActiveUser(accountId: number, username: string) {
-    const { items } = await this.sdk.users.list({ accountId, search: username, page: 1, limit: 10 })
+    let items
+    try {
+      ({ items } = await this.sdk.users.list({ accountId, search: username, page: 1, limit: 10 }))
+    } catch (err) {
+      throw new UserLookupError('user lookup failed', { cause: err })
+    }
     return items.find(u => u.username === username && u.isActive) ?? null
   }
 
@@ -208,10 +261,6 @@ class DashboardAuth {
       }
       throw err
     }
-  }
-
-  async fetchAccountForUser(accountId: number) {
-    return this.sdk.accounts.get(accountId)
   }
 
   async revokeRefreshToken(token: string) {

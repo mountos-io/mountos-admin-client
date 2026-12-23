@@ -17,7 +17,8 @@ function stubAuth(seed: Uint8Array) {
   return Promise.all([
     parseSigningKey('K', 'mldsa44:' + Buffer.from(seed).toString('base64')),
     parseVerifyKey('V', Buffer.from(ml_dsa44.keygen(seed).publicKey).toString('base64')),
-  ]).then(([sk, pk]) => Object.assign(dashboardAuth as object, { sessionKey: sk, sessionPub: pk, redis: { pipeline: () => pipeline } }))
+  ]).then(([sk, pk]) => Object.assign(dashboardAuth as object, { sessionKey: sk, sessionPub: pk, redis: { pipeline: () => pipeline },
+    sdk: { users: { get: async () => ({ isActive: true }) }, accounts: { get: async () => ({ isActive: true }) } } }))
 }
 
 // Appserv allows 255 chars for name and email and 100 for username.

@@ -6,7 +6,6 @@ import { compress } from 'hono/compress'
 import { logger } from 'hono/logger'
 import { secureHeaders } from 'hono/secure-headers'
 import { csrf } from 'hono/csrf'
-import { getCookie } from 'hono/cookie'
 import { bootstrap } from '../src/provider/server/bootstrap'
 import { providerCsrfConfig, providerCspConfig, providerStepUpRules, providerWebAuthnConfig, providerRateLimitRules, providerThrottleConfig } from '../src/provider/server/config'
 import { providerAuthzMiddleware } from '../src/provider/server/middleware'
@@ -22,8 +21,8 @@ import { createStepUpMiddleware } from './stepup'
 import { getReleases } from './releases'
 import { createRateLimiter } from './ratelimit'
 import { createThrottle } from './throttle'
-import { registry, metricsMiddleware, authFailuresTotal, webauthnOpsTotal } from './metrics'
-import { setTokenCookies, clearTokenCookies, enrichUserResponse, issueSession, COOKIE_SESSION, COOKIE_REFRESH } from './session'
+import { registry, metricsMiddleware, webauthnOpsTotal } from './metrics'
+import { createSessionRoutes } from './sessionroutes'
 import { LOCAL_LOGIN_ENABLED } from './localauth/config'
 import { createLocalAuthRoutes } from './localauth/routes'
 
@@ -142,96 +141,8 @@ app.get('/metrics', async (c) => {
   return c.text(metrics, 200, { 'Content-Type': registry.contentType })
 })
 
-// Provider token exchange (token in body, not URL)
-app.post('/api/auth/exchange', async (c) => {
-  try {
-    const { token: providerToken } = await c.req.json<{ token: string }>()
-    const user = await dashboardAuth.validateProviderToken(providerToken)
-    return c.json(await issueSession(c, webauthnManager, user))
-  } catch {
-    authFailuresTotal.inc({ type: 'provider_exchange' })
-    return c.json({ status: 'failure', message: 'invalid provider token' }, 401)
-  }
-})
-
-// Session verification & cookie recovery, before auth middleware
-app.get('/api/me', async (c) => {
-  const authHeader = c.req.header('authorization')
-  const bearer = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : undefined
-  if (bearer) {
-    try {
-      const user = await dashboardAuth.verifySessionToken(bearer)
-      if (await dashboardAuth.isUserRevoked(user.username)) {
-        return c.json({ status: 'failure', message: 'session revoked' }, 401)
-      }
-      return c.json(await enrichUserResponse(webauthnManager, user))
-    } catch {
-      return c.json({ status: 'failure', message: 'invalid session token' }, 401)
-    }
-  }
-
-  // Try cookie-based session recovery
-  const sessionCookie = getCookie(c, COOKIE_SESSION)
-  if (sessionCookie) {
-    try {
-      const user = await dashboardAuth.verifySessionToken(sessionCookie)
-      if (await dashboardAuth.isUserRevoked(user.username)) {
-        clearTokenCookies(c)
-        return c.json({ status: 'failure', message: 'session revoked' }, 401)
-      }
-      const refreshCookie = getCookie(c, COOKIE_REFRESH)
-      return c.json(await enrichUserResponse(webauthnManager, user, { token: sessionCookie, refreshToken: refreshCookie }))
-    } catch { /* session expired, fall through to refresh */ }
-  }
-
-  const refreshCookie = getCookie(c, COOKIE_REFRESH)
-  if (refreshCookie) {
-    try {
-      const user = await dashboardAuth.verifyRefreshToken(refreshCookie)
-      if (await dashboardAuth.isUserRevoked(user.username)) {
-        clearTokenCookies(c)
-        return c.json({ status: 'failure', message: 'session revoked' }, 401)
-      }
-      const [token, refreshToken] = await Promise.all([
-        dashboardAuth.signSessionToken(user),
-        dashboardAuth.signRefreshToken(user),
-      ])
-      setTokenCookies(c, token, refreshToken)
-      return c.json(await enrichUserResponse(webauthnManager, user, { token, refreshToken }))
-    } catch {
-      clearTokenCookies(c)
-    }
-  }
-
-  return c.json({ status: 'failure', message: 'unauthorized' }, 401)
-})
-
-app.post('/api/auth/refresh', async (c) => {
-  try {
-    const { refreshToken } = await c.req.json<{ refreshToken: string }>()
-    const user = await dashboardAuth.verifyRefreshToken(refreshToken)
-    if (await dashboardAuth.isUserRevoked(user.username)) {
-      return c.json({ status: 'failure', message: 'session revoked' }, 401)
-    }
-    const capabilities = dashboardAuth.resolveCapabilities(user.role)
-    const [token, newRefreshToken] = await Promise.all([
-      dashboardAuth.signSessionToken(user),
-      dashboardAuth.signRefreshToken(user),
-    ])
-    setTokenCookies(c, token, newRefreshToken)
-    return c.json({ token, refreshToken: newRefreshToken, capabilities })
-  } catch {
-    authFailuresTotal.inc({ type: 'refresh' })
-    return c.json({ status: 'failure', message: 'invalid refresh token' }, 401)
-  }
-})
-
-app.post('/api/auth/logout', async (c) => {
-  const refreshCookie = getCookie(c, COOKIE_REFRESH)
-  if (refreshCookie) await dashboardAuth.revokeRefreshToken(refreshCookie)
-  clearTokenCookies(c)
-  return c.json({ status: 'ok' })
-})
+// Before the auth middleware: these routes make, renew, read or end the session.
+app.route('/', createSessionRoutes({ webauthnManager }))
 
 // Native username+password login extension — a no-op mount when the portal DB
 // URL isn't set, so a default deployment's behavior is unchanged.

@@ -1,5 +1,6 @@
 import { toUserInfo, type AuthAdapter, type UserInfo } from './adapter.js'
 import type { Account } from '#lib/core/api/types.js'
+import { ApiError } from '#lib/core/api/errors.js'
 
 export interface TokenAuthConfig {
   loginUrl: string
@@ -91,47 +92,40 @@ export class TokenAuthAdapter implements AuthAdapter {
     return { Authorization: `Bearer ${token}` }
   }
 
+  // Returns false when the server refuses the session. Any other failure throws and keeps the
+  // tokens, because the session can still be valid.
   async tryRefreshToken(): Promise<boolean> {
     const refreshToken = sessionStorage.getItem(this.refreshKey)
     if (!refreshToken) return false
-    try {
-      const res = await fetch('/api/auth/refresh', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken }),
-      })
-      if (!res.ok) {
-        this.clearTokens()
-        return false
-      }
-      const data = await res.json()
-      this.storeTokens(data.token, data.refreshToken)
-      return true
-    } catch (e) {
-      console.warn('Token refresh failed:', e)
+    const res = await fetch('/api/auth/refresh', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+    })
+    if (res.status === 401) {
       this.clearTokens()
       return false
     }
+    const data = await res.json().catch(() => ({})) as { token?: string; refreshToken?: string; message?: string }
+    if (!res.ok || !data.token) {
+      throw new ApiError(data.message ?? `session refresh failed (${res.status})`, res.status)
+    }
+    this.storeTokens(data.token, data.refreshToken)
+    return true
   }
 
   private async tryRefresh(): Promise<UserInfo | null> {
     const refreshed = await this.tryRefreshToken()
     if (!refreshed) return null
-    try {
-      const res = await fetch(this.config.userEndpoint, {
-        headers: await this.getRequestHeaders(),
-      })
-      if (res.ok) {
-        const data = await res.json()
-        this.cacheBootstrapData(data)
-        return toUserInfo(data)
-      }
-      this.clearTokens()
-      return null
-    } catch (e) {
-      console.warn('Session refresh failed:', e)
-      this.clearTokens()
-      return null
+    const res = await fetch(this.config.userEndpoint, {
+      headers: await this.getRequestHeaders(),
+    })
+    if (res.ok) {
+      const data = await res.json()
+      this.cacheBootstrapData(data)
+      return toUserInfo(data)
     }
+    if (res.status === 401) this.clearTokens()
+    return null
   }
 }
