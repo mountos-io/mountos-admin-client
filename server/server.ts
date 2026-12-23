@@ -233,6 +233,7 @@ app.post('/api/auth/revoke-user', async (c) => {
   if (!username) {
     return c.json({ status: 'failure', message: 'username required' }, 400)
   }
+  await dashboardAuth.requireActive(caller)
   const revokedCount = await dashboardAuth.revokeUserSessions(username)
   return c.json({ status: 'success', revokedRefreshTokens: revokedCount })
 })

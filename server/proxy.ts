@@ -4,6 +4,7 @@ import { TokenSigner, requestTarget, signDashboardUser } from '@mountos-io/admin
 import type { DashboardUser } from '@mountos-io/admin-sdk'
 import type { AdminUser } from './types'
 import { ROLE } from './types'
+import { dashboardAuth } from './auth'
 import { ACCOUNT_PARAM, bodyObject, foldName, isAccountParam, upstreamTarget } from './request'
 import { checkSigningKeyText } from '../src/lib/core/auth/jwt-keys'
 
@@ -65,6 +66,7 @@ const VOLUME_API_KEYS_REVOKE_BY_USER_PATH = /^\/api\/v1\/volumes\/(\d+)\/api-key
 // asking for someone else's id; injecting keeps it consistent with the other
 // two key endpoints rather than relying on that check alone.
 const VOLUME_STT_KEY_GENERATE_PATH = /^\/api\/v1\/volumes\/(\d+)\/stt-key\/generate$/
+const DEACTIVATE_PATH = /^\/api\/v1\/(user|account)s\/(\d+)\/deactivate$/
 const CLIENT_SESSION_GET_PATH = /^\/api\/v1\/client-sessions\/(\d+)$/
 
 // Self-service token generation: the frontend never sends a userId;
@@ -259,5 +261,9 @@ proxy.all('/api/v1/*', async (c) => {
       { status: 'failure', message: e.message ?? 'proxy error', errorCode: e.errorCode },
       (upstream === 401 ? 502 : upstream) as ContentfulStatusCode,
     )
+  } finally {
+    // Also after a failure: appserv can fail after it stored the deactivation.
+    const deactivated = method === 'POST' ? DEACTIVATE_PATH.exec(upstreamPath) : null
+    if (deactivated) await dashboardAuth.forgetActive(deactivated[1] as 'user' | 'account', Number(deactivated[2]))
   }
 })

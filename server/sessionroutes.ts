@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { getCookie } from 'hono/cookie'
-import { dashboardAuth, SessionInactiveError, UserLookupError } from './auth'
+import { dashboardAuth, SessionInactiveError, SessionRevokedError, UserLookupError } from './auth'
 import { authFailuresTotal } from './metrics'
 import { setTokenCookies, clearTokenCookies, enrichUserResponse, issueSession, COOKIE_SESSION, COOKIE_REFRESH } from './session'
 import type { WebAuthnManager } from './webauthn'
@@ -33,14 +33,11 @@ export function createSessionRoutes({ webauthnManager }: { webauthnManager: WebA
     if (bearer) {
       try {
         const user = await dashboardAuth.verifySessionToken(bearer)
-        if (await dashboardAuth.isUserRevoked(user.username)) {
-          return c.json({ status: 'failure', message: 'session revoked' }, 401)
-        }
         const account = await dashboardAuth.requireActive(user)
         return c.json(await enrichUserResponse(webauthnManager, user, { account }))
       } catch (err) {
         if (hasOwnAnswer(err)) throw err
-        return c.json({ status: 'failure', message: 'invalid session token' }, 401)
+        return c.json({ status: 'failure', message: err instanceof SessionRevokedError ? 'session revoked' : 'invalid session token' }, 401)
       }
     }
 
@@ -49,24 +46,24 @@ export function createSessionRoutes({ webauthnManager }: { webauthnManager: WebA
     if (sessionCookie) {
       try {
         const user = await dashboardAuth.verifySessionToken(sessionCookie)
-        if (await dashboardAuth.isUserRevoked(user.username)) {
-          clearTokenCookies(c)
-          return c.json({ status: 'failure', message: 'session revoked' }, 401)
-        }
         const account = await dashboardAuth.requireActive(user)
         return c.json(await enrichUserResponse(webauthnManager, user, { token: sessionCookie, refreshToken: refreshCookie, account }))
       } catch (err) {
         if (hasOwnAnswer(err)) throw err
+        if (err instanceof SessionRevokedError) {
+          clearTokenCookies(c)
+          return c.json({ status: 'failure', message: 'session revoked' }, 401)
+        }
         // The session has expired. The refresh cookie can renew it.
       }
     }
 
     if (refreshCookie) {
       try {
-        const { user, account } = await dashboardAuth.consumeRefreshToken(refreshCookie)
+        const { user, account, authTime } = await dashboardAuth.consumeRefreshToken(refreshCookie)
         const [token, refreshToken] = await Promise.all([
-          dashboardAuth.signSessionToken(user),
-          dashboardAuth.signRefreshToken(user),
+          dashboardAuth.signSessionToken(user, authTime),
+          dashboardAuth.signRefreshToken(user, authTime),
         ])
         setTokenCookies(c, token, refreshToken)
         return c.json(await enrichUserResponse(webauthnManager, user, { token, refreshToken, account }))
@@ -82,11 +79,11 @@ export function createSessionRoutes({ webauthnManager }: { webauthnManager: WebA
   app.post('/api/auth/refresh', async (c) => {
     try {
       const { refreshToken } = await c.req.json<{ refreshToken: string }>()
-      const { user } = await dashboardAuth.consumeRefreshToken(refreshToken)
+      const { user, authTime } = await dashboardAuth.consumeRefreshToken(refreshToken)
       const capabilities = dashboardAuth.resolveCapabilities(user.role)
       const [token, newRefreshToken] = await Promise.all([
-        dashboardAuth.signSessionToken(user),
-        dashboardAuth.signRefreshToken(user),
+        dashboardAuth.signSessionToken(user, authTime),
+        dashboardAuth.signRefreshToken(user, authTime),
       ])
       setTokenCookies(c, token, newRefreshToken)
       return c.json({ token, refreshToken: newRefreshToken, capabilities })

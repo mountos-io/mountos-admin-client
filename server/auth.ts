@@ -12,12 +12,21 @@ const SYSTEM_ACCOUNT_ID = 0
 const SYSTEM_EMAIL_DOMAIN = 'system.local'
 const ACTIVE_LOOKUP_TIMEOUT_MS = 10_000
 
+// The longest time that a deactivated user can still use a data route.
+const ACTIVE_CACHE_TTL = 60 // seconds
+
+const activeKey = (kind: 'user' | 'account', id: number) => `mountos:active:${kind}:${id}`
+const nowSeconds = () => Math.floor(Date.now() / 1000)
+
+// The sessions of the user were revoked after the sign-in that made this token.
+export class SessionRevokedError extends Error {}
+
 // The appserv user of the session, or its account, is deactivated. The server answers 401 and
 // clears the cookies.
 export class SessionInactiveError extends Error {}
 
-// Appserv did not say if the user is active. The server answers 503 and the session stays, so an
-// appserv outage does not sign out active users.
+// Appserv or Redis did not say if the user is active. The server answers 503 and the session
+// stays, so an outage does not sign out active users.
 export class UserLookupError extends Error {}
 
 const RESOURCES = ['accounts', 'users', 'regions', 'storages', 'volumes', 'auditLogs', 'serviceNodes', 'clientSessions', 'alerts', 'discover', 'vault', 'metrics', 'dashboard', 'license'] as const
@@ -66,7 +75,7 @@ function adminUserFromPayload(payload: jose.JWTPayload): AdminUser {
 // for any name and email. A username longer than 100 chars, or one that needs JSON escapes, can
 // push the cookie over the limit. The sign-in then fails with a 413.
 const MAX_NAME_CLAIM_BYTES = 48
-const MAX_EMAIL_CLAIM_BYTES = 80
+const MAX_EMAIL_CLAIM_BYTES = 64
 
 export function truncateUtf8(value: string, maxBytes: number): string {
   let bytes = 0
@@ -99,6 +108,7 @@ class DashboardAuth {
   private redis!: Redis
   private sdk!: AdminClient
   private config: DashboardAuthConfig
+  private activeLookups = new Map<string, Promise<boolean>>()
 
   constructor() {
     this.config = { ...defaults, ...providerAuthConfig }
@@ -149,8 +159,11 @@ class DashboardAuth {
     return user
   }
 
-  async signSessionToken(user: AdminUser): Promise<string> {
-    return signJwt(this.sessionKey, userRoleClaims(user), {
+  // authTime is the time of the sign-in, in seconds. A renewed token keeps it, so a revoke also
+  // stops the tokens that a refresh made at the same moment. The claim name is short because the
+  // cookie has little space left.
+  async signSessionToken(user: AdminUser, authTime = nowSeconds()): Promise<string> {
+    return signJwt(this.sessionKey, { ...userRoleClaims(user), at: authTime }, {
       subject: user.id,
       audience: AUD_SESSION,
       ttlSeconds: this.config.sessionTTL,
@@ -158,9 +171,9 @@ class DashboardAuth {
     })
   }
 
-  async signRefreshToken(user: AdminUser): Promise<string> {
+  async signRefreshToken(user: AdminUser, authTime = nowSeconds()): Promise<string> {
     const jti = crypto.randomUUID()
-    const token = await signJwt(this.sessionKey, userRoleClaims(user), {
+    const token = await signJwt(this.sessionKey, { ...userRoleClaims(user), at: authTime }, {
       subject: user.id,
       audience: AUD_REFRESH,
       ttlSeconds: this.config.refreshTTL,
@@ -178,22 +191,23 @@ class DashboardAuth {
 
   async verifySessionToken(token: string): Promise<AdminUser> {
     const payload = await verifyJwt(token, this.sessionPub, { audience: AUD_SESSION })
+    await this.refuseRevoked(payload)
     return adminUserFromPayload(payload)
   }
 
   // A refresh token works once. It is used up only after the checks pass, so the caller can send
   // it again after a UserLookupError.
-  async consumeRefreshToken(token: string): Promise<{ user: AdminUser; account?: Account }> {
+  async consumeRefreshToken(token: string): Promise<{ user: AdminUser; account?: Account; authTime?: number }> {
     const payload = await verifyJwt(token, this.sessionPub, { audience: AUD_REFRESH })
+    await this.refuseRevoked(payload)
     const key = `mountos:refresh:${payload.jti}`
     if (!payload.jti || !await this.redis.exists(key)) throw new Error('refresh token already consumed')
     const user = adminUserFromPayload(payload)
-    if (await this.isUserRevoked(user.username)) throw new Error('session revoked')
     const account = await this.requireActive(user)
     // Of two requests with the same token, one deletes the key and the other one fails here.
     if (!await this.redis.del(key)) throw new Error('refresh token already consumed')
     if (user.username) await this.redis.srem(`mountos:user-refresh:${user.username}`, payload.jti)
-    return { user, account }
+    return { user, account, authTime: payload.at as number | undefined }
   }
 
   // Checks that the appserv user of a session is active, and for an account user also the
@@ -215,6 +229,49 @@ class DashboardAuth {
       }
     }
     throw new SessionInactiveError('user or account is deactivated')
+  }
+
+  // requireActive for the routes that run on each request. An active answer counts for
+  // ACTIVE_CACHE_TTL, and requests that arrive together share one lookup.
+  async requireActiveCached(user: AdminUser): Promise<void> {
+    const { userId, accountId } = user
+    const active = await Promise.all([
+      userId == null || this.isActiveCached('user', userId),
+      user.role !== ROLE.user || accountId == null || this.isActiveCached('account', accountId),
+    ])
+    if (!active.every(Boolean)) await this.requireActive(user)
+  }
+
+  private isActiveCached(kind: 'user' | 'account', id: number): Promise<boolean> {
+    const key = activeKey(kind, id)
+    let running = this.activeLookups.get(key)
+    if (!running) {
+      running = this.readActive(kind, id).finally(() => this.activeLookups.delete(key))
+      this.activeLookups.set(key, running)
+    }
+    return running
+  }
+
+  private async readActive(kind: 'user' | 'account', id: number): Promise<boolean> {
+    const key = activeKey(kind, id)
+    const cached = await this.redis.exists(key).catch((err: unknown) => {
+      throw new UserLookupError(`${kind} state read failed`, { cause: err })
+    })
+    if (cached) return true
+    const signal = AbortSignal.timeout(ACTIVE_LOOKUP_TIMEOUT_MS)
+    const row = kind === 'user'
+      ? await this.lookup(kind, () => this.sdk.users.get(id, signal))
+      : await this.lookup(kind, () => this.sdk.accounts.get(id, signal))
+    if (!row) return false
+    await this.redis.set(key, '1', 'EX', ACTIVE_CACHE_TTL)
+      .catch((err: unknown) => console.warn(`auth: cannot cache the state of ${kind} ${id}:`, err))
+    return true
+  }
+
+  // Drops the cached state after a deactivation, so the next request asks appserv.
+  async forgetActive(kind: 'user' | 'account', id: number): Promise<void> {
+    await this.redis.del(activeKey(kind, id))
+      .catch((err: unknown) => console.warn(`auth: cannot drop the cached state of ${kind} ${id}:`, err))
   }
 
   // Returns null for a deactivated or unknown user or account. Appserv hides a deactivated user
@@ -282,15 +339,22 @@ class DashboardAuth {
     const pipeline = this.redis.pipeline()
     for (const jti of jtis) pipeline.del(`mountos:refresh:${jti}`)
     pipeline.del(setKey)
-    pipeline.set(`mountos:revoked:${username}`, '1', 'EX', this.config.sessionTTL)
+    pipeline.set(`mountos:revoked:${username}`, String(nowSeconds()), 'EX', this.config.sessionTTL)
     await pipeline.exec()
 
     return jtis.length
   }
 
-  async isUserRevoked(username: string | undefined): Promise<boolean> {
-    if (!username) return false
-    return await this.redis.exists(`mountos:revoked:${username}`) === 1
+  // Refuses a token whose sign-in is not later than the last revoke. A later sign-in passes, so a
+  // password reset or a 2FA rotation does not lock the user out.
+  private async refuseRevoked(payload: jose.JWTPayload): Promise<void> {
+    if (!payload.username) return
+    const revokedAt = await this.redis.get(`mountos:revoked:${payload.username}`).catch((err: unknown) => {
+      throw new UserLookupError('revocation lookup failed', { cause: err })
+    })
+    if (revokedAt === null) return
+    const authTime = (payload.at as number | undefined) ?? payload.iat ?? 0
+    if (authTime <= Number(revokedAt)) throw new SessionRevokedError('session revoked')
   }
 }
 

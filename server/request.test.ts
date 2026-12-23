@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vitest'
+import { describe, it, expect, beforeAll, beforeEach, afterAll, vi, type MockInstance } from 'vitest'
 import { Hono } from 'hono'
 import { Cap, ROLE } from './types'
 
@@ -35,6 +35,8 @@ const REFUSED = [
   '/api/v1/volumes/5?accountId=1&ACCOUNTID=2',
 ]
 
+let forgetActive: MockInstance
+
 describe('the access checks and the request to appserv use one path and one query', () => {
   beforeAll(async () => {
     process.env.MOUNTOS_SDK_SIGNING_KEY = 'mldsa44:' + Buffer.from(new Uint8Array(32).fill(7)).toString('base64')
@@ -47,7 +49,8 @@ describe('the access checks and the request to appserv use one path and one quer
     const [{ dashboardAuth }, { authz }, { proxy }, { requireCanonicalRequest }] = await Promise.all([
       import('./auth'), import('./authz'), import('./proxy'), import('./request'),
     ])
-    vi.spyOn(dashboardAuth, 'resolveCapabilities').mockImplementation(r => ({ volumes: r === ROLE.superadmin ? Cap.R | Cap.C | Cap.U : Cap.R | Cap.C }) as never)
+    forgetActive = vi.spyOn(dashboardAuth, 'forgetActive').mockResolvedValue()
+    vi.spyOn(dashboardAuth, 'resolveCapabilities').mockImplementation(r => ({ volumes: r === ROLE.superadmin ? Cap.R | Cap.C | Cap.U : Cap.R | Cap.C, users: r === ROLE.superadmin ? 15 : 0 }) as never)
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     app = new Hono()
     app.use('/api/v1/*', requireCanonicalRequest)
@@ -95,6 +98,14 @@ describe('the access checks and the request to appserv use one path and one quer
     expect([...url.searchParams]).toEqual([['path', '/a b+c;'], ['asOf', '7']])
     expect(init.method).toBe('GET')
     expect(Object.keys(init.headers as object).sort()).toEqual(['Authorization', 'X-MountOS-Dashboard-User'])
+  })
+
+  it('drops the cached state of a user after a deactivation and after nothing else', async () => {
+    role = ROLE.superadmin
+    await app.request('http://dashboard.test/api/v1/users/9')
+    expect(forgetActive).not.toHaveBeenCalled()
+    expect((await app.request('http://dashboard.test/api/v1/users/9/deactivate', { method: 'POST' })).status).toBe(200)
+    expect(forgetActive.mock.calls).toEqual([['user', 9]])
   })
 
   it('accepts each id format of the API', async () => {

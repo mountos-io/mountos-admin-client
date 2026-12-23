@@ -1,9 +1,9 @@
-import { Hono, type Context, type MiddlewareHandler } from 'hono'
-import { getCookie } from 'hono/cookie'
+import { Hono, type Context } from 'hono'
 import type { WebAuthnManager } from '../webauthn'
 import { dashboardAuth } from '../auth'
 import { ROLE, isAdmin, type AdminUser } from '../types'
 import { issueSession } from '../session'
+import { sessionAuth } from '../middleware'
 import { authFailuresTotal } from '../metrics'
 import { loadLocalAuthConfig } from './config'
 import { initPortalDb } from './db'
@@ -98,22 +98,9 @@ export async function createLocalAuthRoutes({ webauthnManager }: { webauthnManag
     return store.consumeBackupCode(user.id, hashBackupCode(code, cfg.passwordPepper))
   }
 
-  const requireSession: MiddlewareHandler = async (c, next) => {
-    const authHeader = c.req.header('authorization')
-    const bearer = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : undefined
-    const token = bearer ?? getCookie(c, 'mountos_session')
-    if (!token) return c.json({ status: 'failure', message: 'unauthorized' }, 401)
-    try {
-      const user = await dashboardAuth.verifySessionToken(token)
-      if (await dashboardAuth.isUserRevoked(user.username)) {
-        return c.json({ status: 'failure', message: 'session revoked' }, 401)
-      }
-      c.set('mountosUser', user)
-      await next()
-    } catch {
-      return c.json({ status: 'failure', message: 'unauthorized' }, 401)
-    }
-  }
+  const requireSession = sessionAuth({ cookie: true })
+  // For the routes that give or change access.
+  const requireSessionNow = sessionAuth({ cookie: true, fresh: true })
 
   const app = new Hono()
 
@@ -157,6 +144,8 @@ export async function createLocalAuthRoutes({ webauthnManager }: { webauthnManag
     const user = await store.findById(userId)
     if (!user || !user.totpSecretEnc) return c.json({ status: 'failure', message: 'invalid challenge' }, 401)
 
+    // Before the factor check, which uses up a backup code.
+    await dashboardAuth.requireActive(portalUserToAdmin(user))
     if (!await verifyCurrentFactor(user, code)) {
       authFailuresTotal.inc({ type: 'local_mfa' })
       return c.json({ status: 'failure', message: 'invalid code' }, 401)
@@ -371,8 +360,8 @@ export async function createLocalAuthRoutes({ webauthnManager }: { webauthnManag
     return c.json(await issueSession(c, webauthnManager, portalUserToAdmin(user)))
   })
 
-  app.use('/api/auth/local/invite/*', requireSession)
-  app.use('/api/auth/local/admin/*', requireSession)
+  app.use('/api/auth/local/invite/*', requireSessionNow)
+  app.use('/api/auth/local/admin/*', requireSessionNow)
 
   // Lets a per-user page render "Send invite" vs "Resend invite" vs
   // "Invite active" without a dedicated portal-users listing UI.

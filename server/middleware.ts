@@ -1,19 +1,31 @@
 import type { MiddlewareHandler } from 'hono'
-import { dashboardAuth } from './auth'
+import { getCookie } from 'hono/cookie'
+import { dashboardAuth, SessionRevokedError, UserLookupError } from './auth'
+import { COOKIE_SESSION } from './session'
+import type { AdminUser } from './types'
 
-export const auth: MiddlewareHandler = async (c, next) => {
-  const authHeader = c.req.header('authorization')
-  const bearer = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : undefined
-  if (!bearer) return c.json({ status: 'failure', message: 'unauthorized' }, 401)
+// Lets a request pass with the session of an active user. The state of the user can be up to
+// 60 seconds old, and fresh asks appserv each time. handleError answers for an inactive user and
+// for a failed lookup. cookie also accepts the session cookie.
+export function sessionAuth({ cookie = false, fresh = false } = {}): MiddlewareHandler {
+  return async (c, next) => {
+    const authHeader = c.req.header('authorization')
+    const bearer = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : undefined
+    const token = bearer ?? (cookie ? getCookie(c, COOKIE_SESSION) : undefined)
+    if (!token) return c.json({ status: 'failure', message: 'unauthorized' }, 401)
 
-  try {
-    const user = await dashboardAuth.verifySessionToken(bearer)
-    if (await dashboardAuth.isUserRevoked(user.username)) {
-      return c.json({ status: 'failure', message: 'session revoked' }, 401)
+    let user: AdminUser
+    try {
+      user = await dashboardAuth.verifySessionToken(token)
+    } catch (err) {
+      if (err instanceof UserLookupError) throw err
+      return c.json({ status: 'failure', message: err instanceof SessionRevokedError ? 'session revoked' : 'unauthorized' }, 401)
     }
+    if (fresh) await dashboardAuth.requireActive(user)
+    else await dashboardAuth.requireActiveCached(user)
     c.set('mountosUser', user)
     await next()
-  } catch {
-    return c.json({ status: 'failure', message: 'unauthorized' }, 401)
   }
 }
+
+export const auth = sessionAuth()
