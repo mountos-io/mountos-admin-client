@@ -25,21 +25,26 @@ export const nowSeconds = () => Math.floor(Date.now() / 1000)
 // The sessions of the user were revoked after the sign-in that made this token.
 export class SessionRevokedError extends Error {}
 
-// Stores a value with an expiry and returns the value that it replaced. SET with the GET option
-// needs Redis 6.2, and the server supports 6.0.
-const LUA_REPLACE = `
-local previous = redis.call('GET', KEYS[1])
-redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2])
+// Stores the time and the tag of a revoke with one expiry, and returns the two that they replaced.
+// SET with the GET option needs Redis 6.2, and the server supports 6.0.
+const LUA_REVOKE = `
+local previous = redis.call('MGET', KEYS[1], KEYS[2])
+redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[3])
+redis.call('SET', KEYS[2], ARGV[2], 'EX', ARGV[3])
 return previous`
 
 const keyRevoked = (username: string) => `mountos:revoked:${username}`
+const keyRevokeTag = (username: string) => `mountos:revoke-tag:${username}`
 
-// True when the sign-in at authTime is not later than the revoke mark. A mark that has no time
-// refuses every sign-in.
-export const isRevoked = (mark: string | null, authTime: number) =>
-  mark !== null && !(authTime > Number.parseInt(mark, 10))
+// The last revoke of a user: its time in seconds, and the tag of the caller that made it.
+export type RevokeMark = { time: string | null; tag: string | null }
 
-export const revokeTag = (mark: string | null) => mark?.split(':')[1]
+export const sameRevoke = (a: RevokeMark, b: RevokeMark) => a.time === b.time && a.tag === b.tag
+
+// True when the sign-in at authTime is not later than the time of the last revoke. A time that is
+// not a number refuses every sign-in.
+export const isRevoked = (time: string | null, authTime: number) =>
+  time !== null && !(/^\d+$/.test(time) && authTime > Number(time))
 
 // Redis did not store that the sessions of a user have ended, so they can still be valid. The
 // server answers 503.
@@ -366,14 +371,14 @@ class DashboardAuth {
   }
 
   // Ends all sessions of a user, or throws SessionRevokeError. The mark comes first, because it
-  // alone refuses every session and refresh token. It holds the time and the tag of the caller.
-  // previousMark is the mark that this one replaced.
-  async revokeUserSessions(username: string, tag = ''): Promise<{ refreshTokens: number; previousMark: string | null }> {
+  // alone refuses every session and refresh token. previous is the mark that this one replaced.
+  async revokeUserSessions(username: string, tag = ''): Promise<{ refreshTokens: number; mark: RevokeMark; previous: RevokeMark }> {
     try {
-      const previousMark = await this.redis.eval(
-        LUA_REPLACE, 1, keyRevoked(username), `${nowSeconds()}:${tag}`,
+      const mark = { time: String(nowSeconds()), tag }
+      const [time, previousTag] = await this.redis.eval(
+        LUA_REVOKE, 2, keyRevoked(username), keyRevokeTag(username), mark.time, tag,
         Math.max(this.config.sessionTTL, this.config.refreshTTL) + REVOKE_MARGIN,
-      ) as string | null
+      ) as (string | null)[]
 
       const setKey = `mountos:user-refresh:${username}`
       const jtis = await this.redis.smembers(setKey)
@@ -383,23 +388,36 @@ class DashboardAuth {
       // exec resolves also when a command failed.
       const failed = (await pipeline.exec())?.find(([err]) => err)
       if (failed) throw failed[0]
-      return { refreshTokens: jtis.length, previousMark }
+      return { refreshTokens: jtis.length, mark, previous: { time, tag: previousTag } }
     } catch (err) {
       throw new SessionRevokeError('session revoke failed', { cause: err })
     }
+  }
+
+  // Makes a change that must end all sessions with these session names. The first revoke stops the
+  // change when Redis cannot store it. The second one ends a sign-in that used the old data during
+  // the change.
+  async changeAndRevoke<T>(usernames: string[], change: () => Promise<T>): Promise<T> {
+    const revoke = () => Promise.all(usernames.map((name) => this.revokeUserSessions(name)))
+    await revoke()
+    const result = await change()
+    await revoke()
+    return result
   }
 
   // Refuses a sign-in that is not later than the last revoke. A later sign-in passes, so a
   // password reset or a 2FA rotation does not lock the user out.
   async refuseRevoked(username: string | undefined, authTime: number): Promise<void> {
     if (!username) return
-    if (isRevoked(await this.revokeMark(username), authTime)) throw new SessionRevokedError('session revoked')
-  }
-
-  async revokeMark(username: string): Promise<string | null> {
-    return this.redis.get(keyRevoked(username)).catch((err: unknown) => {
+    const time = await this.redis.get(keyRevoked(username)).catch((err: unknown) => {
       throw new UserLookupError('revocation lookup failed', { cause: err })
     })
+    if (isRevoked(time, authTime)) throw new SessionRevokedError('session revoked')
+  }
+
+  async revokeMark(username: string): Promise<RevokeMark> {
+    const [time, tag] = await this.redis.mget(keyRevoked(username), keyRevokeTag(username))
+    return { time, tag }
   }
 }
 

@@ -2,10 +2,10 @@ import { randomUUID } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { Hono, type Context, type MiddlewareHandler } from 'hono'
 import type { WebAuthnManager } from '../webauthn'
-import { dashboardAuth, isRevoked, nowSeconds, revokeTag, SessionRevokedError } from '../auth'
+import { dashboardAuth, isRevoked, nowSeconds, sameRevoke, SessionRevokedError, type RevokeMark } from '../auth'
 import { ROLE, isAdmin, type AdminUser } from '../types'
 import { issueSession } from '../session'
-import { sessionAuth } from '../middleware'
+import { refuseRevokedSession, sessionAuth } from '../middleware'
 import { authFailuresTotal } from '../metrics'
 import { loadLocalAuthConfig } from './config'
 import { initPortalDb } from './db'
@@ -32,20 +32,12 @@ const keyMfa = (challengeId: string) => `mountos:localauth:mfa:${challengeId}`
 const keySetup = (setupToken: string) => `mountos:localauth:setup:${setupToken}`
 const keyEnroll = (userId: string) => `mountos:localauth:enroll:${userId}`
 
-// Returns the mark that this revoke replaced for the present session name of the user.
-async function revokePortalSessions(user: PortalUser, tag?: string): Promise<string | null> {
+// Returns the mark of this revoke for the present session name of the user, and the one that it
+// replaced.
+async function revokePortalSessions(user: PortalUser, tag: string): Promise<{ mark: RevokeMark; previous: RevokeMark }> {
   const names = portalSessionKeys(user)
   const revokes = await Promise.all(names.map((name) => dashboardAuth.revokeUserSessions(name, tag)))
-  return revokes[names.indexOf(portalUsername(user))].previousMark
-}
-
-// Makes a change that must end all sessions of the user. The first revoke stops the change when
-// Redis cannot store it. The second one ends a sign-in that used the old data during the change.
-async function changeAndRevoke<T>(user: PortalUser, change: () => Promise<T>): Promise<T> {
-  await revokePortalSessions(user)
-  const result = await change()
-  await revokePortalSessions(user)
-  return result
+  return revokes[names.indexOf(portalUsername(user))]
 }
 
 // Fails when the work takes longer than ms, so a slow Redis cannot hold back an answer.
@@ -54,19 +46,19 @@ const within = <T>(ms: number, work: Promise<T>): Promise<T> =>
 
 // Ends the sessions of a sign-in that used the old authenticator during a rotation. It does not
 // throw, because the caller must still answer with the new backup codes. ended is false when Redis
-// cannot store it. alone is true when the first attempt passed and no other revoke came after the
-// one with the same tag. The result of a failed attempt is not known, and it can still run later.
-async function revokeAfterRotation(user: PortalUser, tag: string): Promise<{ ended: boolean; alone: boolean }> {
+// cannot store it. mark is there when the first attempt passed and no other revoke came after the
+// one with the mark first. The result of a failed attempt is not known, and it can still run later.
+async function revokeAfterRotation(user: PortalUser, first: RevokeMark, tag: string): Promise<{ ended: boolean; mark?: RevokeMark }> {
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
-      const previousMark = await within(2000, revokePortalSessions(user, tag))
-      return { ended: true, alone: attempt === 1 && revokeTag(previousMark) === tag }
+      const { mark, previous } = await within(2000, revokePortalSessions(user, tag))
+      return { ended: true, mark: attempt === 1 && sameRevoke(previous, first) ? mark : undefined }
     } catch (err) {
       console.error(`localauth: cannot end the sessions of user ${user.id} after a 2FA rotation, attempt ${attempt}:`, err)
       await sleep(200)
     }
   }
-  return { ended: false, alone: false }
+  return { ended: false }
 }
 
 const CODE_REFUSED = 'The code is not correct or was already used.'
@@ -151,15 +143,15 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
 
   const verifyFactor = (use: CodeUse, user: PortalUser, code: unknown) => verifyCurrentFactor(use, store, cfg, user, code)
 
-  // Gives the caller a new session after its own revoke with this tag. user is the row from before
+  // Gives the caller a new session after its own revoke with this mark. user is the row from before
   // the revoke. Another revoke or a change of the account since then gives no session. The time of
   // the session is taken before the checks, so a revoke that comes after them refuses it.
-  async function issueAfterRevoke(c: Context, user: PortalUser, tag: string): Promise<object> {
+  async function issueAfterRevoke(c: Context, user: PortalUser, mark: RevokeMark): Promise<object> {
     // A revoke refuses each sign-in of its own second, so the session starts in the next one. In
     // the extra 100 ms, a revoke that took its time in the last second gets to Redis.
     await sleep(1100 - Date.now() % 1000)
     const authTime = nowSeconds()
-    if (revokeTag(await dashboardAuth.revokeMark(portalUsername(user))) !== tag) return {}
+    if (!sameRevoke(await dashboardAuth.revokeMark(portalUsername(user)), mark)) return {}
     const now = await store.findById(user.id)
     if (now?.status !== PORTAL_STATUS.active || now.role !== user.role || now.passwordHash !== user.passwordHash) return {}
     return issueSession(c, webauthnManager, portalUserToAdmin(now), authTime)
@@ -311,6 +303,7 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
       return c.json({ status: 'failure', message: currentCode ? CODE_REFUSED : 'current authenticator or backup code required' }, 403)
     }
     const backupCodes = generateBackupCodes()
+    await refuseRevokedSession(c)
     await store.replaceBackupCodes(user.id, backupCodes.map((code) => hashBackupCode(code, cfg.passwordPepper)))
     return c.json({ status: 'ok', backupCodes })
   })
@@ -333,6 +326,7 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
     if (!await verifyFactor('session', user, code)) {
       return c.json({ status: 'failure', message: code ? CODE_REFUSED : 'current authenticator or backup code required' }, 403)
     }
+    await refuseRevokedSession(c)
     const deleted = await webauthnManager.deleteCredential(user.id, credentialId)
     if (!deleted) return c.json({ status: 'failure', message: 'credential not found' }, 404)
     return c.json({ status: 'ok' })
@@ -389,19 +383,19 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
     // show only once.
     const rotation = !!user.totpEnabledAt
     const tag = randomUUID()
-    // A revoke by another person after the session check of this request ends the rotation too.
-    if (rotation && isRevoked(await revokePortalSessions(user, tag), c.get('mountosAuthTime'))) {
-      throw new SessionRevokedError('session revoked')
-    }
+    const own = rotation ? await revokePortalSessions(user, tag) : undefined
+    // A revoke by another person after the session check of this request ends the enrollment too.
+    if (own && isRevoked(own.previous.time, c.get('mountosAuthTime'))) throw new SessionRevokedError('session revoked')
     await redis.del(keyEnroll(caller.id))
+    if (!own) await refuseRevokedSession(c)
     const backupCodes = await finishTotpEnrollment(user, pending.secretBase32)
-    if (!rotation) return c.json({ status: 'ok', backupCodes })
+    if (!own) return c.json({ status: 'ok', backupCodes })
 
-    const { ended, alone } = await revokeAfterRotation(user, tag)
+    const { ended, mark } = await revokeAfterRotation(user, own.mark, tag)
     const warning = ended ? undefined : 'Other sessions of your account may still be open. Reset your password to end them.'
-    if (!alone) return c.json({ status: 'ok', backupCodes, warning })
+    if (!mark) return c.json({ status: 'ok', backupCodes, warning })
 
-    const session = await within(5000, issueAfterRevoke(c, user, tag)).catch((err: unknown) => {
+    const session = await within(5000, issueAfterRevoke(c, user, mark)).catch((err: unknown) => {
       console.error(`localauth: no new session for user ${user.id} after a 2FA rotation:`, err)
       return {}
     })
@@ -435,7 +429,7 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
     const user = await store.consumeToken(hashOpaqueToken(token), TOKEN_KIND.resetPassword)
     if (!user) return c.json({ status: 'failure', message: 'invalid or expired token' }, 400)
     const passwordHash = await hashPassword(newPassword, cfg.passwordPepper)
-    await changeAndRevoke(user, () => store.setPassword(user.id, passwordHash, PASSWORD_ALGO))
+    await dashboardAuth.changeAndRevoke(portalSessionKeys(user), () => store.setPassword(user.id, passwordHash, PASSWORD_ALGO))
     return c.json({ status: 'ok' })
   })
 
@@ -507,7 +501,7 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
     if (!user) return c.json({ status: 'failure', message: 'no portal account exists for this email yet. Invite them first.' }, 404)
 
     // The role is a claim that a refresh copies, so a session keeps the old role until it ends.
-    await changeAndRevoke(user, () => store.switchToAdminRole(user.id, role))
+    await dashboardAuth.changeAndRevoke(portalSessionKeys(user), () => store.switchToAdminRole(user.id, role))
     return c.json({ status: 'ok' })
   })
 

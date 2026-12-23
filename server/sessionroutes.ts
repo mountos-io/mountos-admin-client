@@ -3,6 +3,7 @@ import { getCookie } from 'hono/cookie'
 import { dashboardAuth, nowSeconds, SessionInactiveError, SessionRevokedError, UserLookupError } from './auth'
 import { authFailuresTotal } from './metrics'
 import { setTokenCookies, clearTokenCookies, enrichUserResponse, issueSession, COOKIE_SESSION, COOKIE_REFRESH } from './session'
+import { refuseRevokedSession } from './middleware'
 import type { WebAuthnManager } from './webauthn'
 import { ROLE, isAdmin } from './types'
 import { portalDb } from './localauth/db'
@@ -138,10 +139,14 @@ export function createRevokeRoute(webauthnManager: WebAuthnManager, localLogin =
     }
     if (id === caller.id) return c.json({ status: 'failure', message: 'remove your own passkeys in Settings, Security' }, 400)
     if (!id || !await webauthnManager.hasCredentials(id)) return c.json({ status: 'failure', message: 'no admin with a passkey was found' }, 404)
+    const target = id
+    await refuseRevokedSession(c)
     // The sessions end first, so that none of them can add a passkey after the removal.
-    await Promise.all(names.map((name) => dashboardAuth.revokeUserSessions(name)))
-    const removed = await webauthnManager.deleteAllCredentials(id)
-    console.log(`audit: admin ${caller.id} removed ${removed} passkeys of admin ${id} and ended its sessions`)
+    const removed = await dashboardAuth.changeAndRevoke(names, async () => {
+      const count = await webauthnManager.deleteAllCredentials(target)
+      console.log(`audit: admin ${caller.id} removed ${count} passkeys of admin ${target} and ended its sessions`)
+      return count
+    })
     return c.json({ status: 'success', removed })
   })
 

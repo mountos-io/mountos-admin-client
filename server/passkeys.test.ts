@@ -364,6 +364,7 @@ describe.skipIf(!hasRedis)('passkeys', () => {
       ['a revoke by another person before its first revoke', 0, 401, revokeCaller],
       ['a revoke by another person before the change', 2, 200, revokeCaller],
       ['a revoke by another person after its last revoke', 4, 200, revokeCaller],
+      ['a mark that has no tag after its last revoke', 4, 200, () => redis.set(`mountos:revoked:${portal.username}`, '5')],
       ['a deactivation', 4, 200, () => { portalRow!.status = 'disabled' }],
       ['a role change', 4, 200, () => { portalRow!.role = ROLE.l2admin }],
       ['a password change', 4, 200, () => { portalRow!.password_hash = 'other' }],
@@ -457,18 +458,91 @@ describe.skipIf(!hasRedis)('passkeys', () => {
     })
   })
 
+  it('a passkey sign-in during the removal of the passkeys does not keep its session', async () => {
+    portalRow!.password_hash = await hashPassword('pw', 'x')
+    const key = await enroll(portal)
+    const rootKey = await enroll(root)
+    const token = await stepUp(root, rootKey)
+    const local = (path: string, body: object) => send(portal, `/api/auth/local/${path}`, body)
+    const status = async (session: string) =>
+      (await app.request('/api/auth/local/totp/status', { headers: { authorization: `Bearer ${session}` } })).status
+    const remove = manager.deleteAllCredentials.bind(manager)
+    let session = ''
+    const spy = vi.spyOn(manager, 'deleteAllCredentials').mockImplementation(async (id) => {
+      await new Promise(r => setTimeout(r, 1100)) // later than the second of the first revoke
+      const { challengeId } = (await local('login', { email: 'e@example.com', password: 'pw' })).body
+      const { challenge } = (await local('mfa/passkey/options', { challengeId })).body
+      session = (await local('mfa/passkey/verify', { challengeId, response: key.get(challenge) })).body.token
+      expect(await status(session)).toBe(200)
+      return remove(id)
+    })
+    const res = await send(root, '/api/auth/remove-passkeys', { email: 'e@example.com' }, { token })
+    spy.mockRestore()
+    expect([res.status, await count(portal), await status(session)]).toEqual([200, 0, 401])
+  })
+
+  it('a revoke while the body of a request is open stops each change of a factor', async () => {
+    const held = async (user: AdminUser, path: string, body: object, { method = 'POST', token = '' } = {}) => {
+      const session = await dashboardAuth.signSessionToken(user, nowSeconds() - OLD)
+      let revokes = 0
+      // The first read of the body comes after the session check.
+      const stream = new ReadableStream({
+        async pull(controller) {
+          revokes++
+          await dashboardAuth.revokeUserSessions(user.username!)
+          controller.enqueue(new TextEncoder().encode(JSON.stringify(body)))
+          controller.close()
+        },
+      }, { highWaterMark: 0 })
+      const res = await app.request(path, {
+        method, body: stream, duplex: 'half',
+        headers: { authorization: `Bearer ${session}`, ...(token && { 'X-StepUp-Token': token }) },
+      } as RequestInit)
+      await redis.del(`mountos:revoked:${user.username}`)
+      return [res.status, revokes, (await res.json() as { message: string }).message]
+    }
+    const refused = [401, 1, 'session revoked, sign in again']
+    const enrolled = { ...portalRow }
+    Object.assign(portalRow!, { totp_secret_enc: null, totp_enabled_at: null })
+    const { secretBase32 } = (await send(portal, '/api/auth/local/totp/enroll/start')).body
+    expect(await held(portal, '/api/auth/local/totp/enroll/verify', { code: totp(secretBase32) })).toEqual(refused)
+    portalRow = enrolled
+
+    const { challenge } = (await options(portal)).body
+    expect(await held(portal, '/api/webauthn/register/verify', { response: new Authenticator().create(challenge) })).toEqual(refused)
+    expect(await count(portal)).toBe(0)
+
+    const key = await enroll(portal)
+    const [before] = await manager.listCredentials(portal.id)
+    const token = await stepUp(root, await enroll(root))
+    transaction = []
+    expect(await held(portal, '/api/auth/local/totp/backup-codes/regenerate', { currentCode: totp() })).toEqual(refused)
+    expect(await held(portal, '/api/auth/local/passkey/delete', { credentialId: key.id, code: 'BACKUP' })).toEqual(refused)
+    expect(await held(portal, `/api/webauthn/credentials/${key.id}`, { label: 'other' }, { method: 'PATCH' })).toEqual(refused)
+    expect(await held(root, '/api/auth/remove-passkeys', { email: 'e@example.com' }, { token })).toEqual(refused)
+    expect([await manager.listCredentials(portal.id), writes, transaction]).toEqual([[before], [], []])
+  })
+
   it('an admin at the limit is found by its session name', async () => {
     await fill(provider, 4)
     expect((await options(provider)).status).toBe(409)
     expect(await manager.adminOwner('prov')).toBe(provider.id)
   })
 
-  it('a revoke gives the mark that it replaced and keeps an expiry, with commands of Redis 6.0', async () => {
+  it('a revoke keeps a plain time next to its tag, gives the mark that it replaced, and uses commands of Redis 6.0', async () => {
     const set = vi.spyOn(redis, 'set')
     const first = await dashboardAuth.revokeUserSessions('prov', 'a')
     const second = await dashboardAuth.revokeUserSessions('prov', 'b')
-    expect([first.previousMark, second.previousMark?.split(':')[1]]).toEqual([null, 'a'])
-    expect(await redis.ttl('mountos:revoked:prov')).toBeGreaterThan(dashboardAuth.refreshTTL)
+    expect([first.previous, second.previous]).toEqual([{ time: null, tag: null }, first.mark])
+    expect(await redis.get('mountos:revoked:prov')).toMatch(/^\d+$/)
+    expect(await dashboardAuth.revokeMark('prov')).toEqual({ time: second.mark.time, tag: 'b' })
+    for (const key of ['revoked', 'revoke-tag']) expect(await redis.ttl(`mountos:${key}:prov`)).toBeGreaterThan(dashboardAuth.refreshTTL)
+    for (const mark of ['', 'x', '1:a']) {
+      await redis.set('mountos:revoked:prov', mark)
+      await expect(dashboardAuth.refuseRevoked('prov', nowSeconds())).rejects.toThrow('session revoked')
+    }
+    set.mockClear()
+    await dashboardAuth.revokeUserSessions('prov')
     expect(set).not.toHaveBeenCalled()
     set.mockRestore()
   })

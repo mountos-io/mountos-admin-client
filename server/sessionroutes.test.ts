@@ -49,10 +49,11 @@ const redis = {
   get: async (k: string) => live(k) ? store.get(k)! : null,
   set: async (k: string, v: string, _: string, ttl: number) => { setKey(k, v, ttl); return 'OK' },
   // The replaced mark of a revoke, or a count of wrong codes under the limit.
-  eval: async (_: string, __: number, k: string, v: string, ttl: number) => {
+  eval: async (_: string, __: number, k: string, tagKey: string, time: string, tag: string, ttl: number) => {
     if (!k.startsWith('mountos:revoked:')) return [1, 1, 5]
-    const previous = live(k) ? store.get(k)! : null
-    setKey(k, v, ttl)
+    const previous = [k, tagKey].map(key => live(key) ? store.get(key)! : null)
+    setKey(k, time, ttl)
+    setKey(tagKey, tag, ttl)
     return previous
   },
   zrem: async () => 1,

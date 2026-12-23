@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono'
-import { nowSeconds } from './auth'
+import { nowSeconds, SessionRevokedError, UserLookupError } from './auth'
 import { webauthnOpsTotal } from './metrics'
+import { refuseRevokedSession } from './middleware'
 import { isAdmin } from './types'
 import { PasskeyLimitError, PasskeyProofError, STEPUP_REGISTER, summarizeUserAgent, type WebAuthnManager } from './webauthn'
 import { MAX_PASSKEYS } from '../src/lib/core/auth/passkeys'
@@ -70,15 +71,29 @@ export function createPasskeyRoutes({ webauthnManager, portal }: {
     try {
       const { response } = await c.req.json()
       const user = c.get('mountosUser')
+      await refuseRevokedSession(c)
       const { publicKey: _, ...cred } = await webauthnManager.verifyRegistration(user.id, response, summarizeUserAgent(c.req.header('user-agent')))
       webauthnOpsTotal.inc({ op: 'register', result: 'success' })
       return c.json(cred)
     } catch (e) {
       webauthnOpsTotal.inc({ op: 'register', result: 'failure' })
+      if (e instanceof SessionRevokedError || e instanceof UserLookupError) throw e
       if (e instanceof PasskeyLimitError) return limitReached(c)
       if (e instanceof PasskeyProofError) return c.json({ status: 'failure', message: 'Another passkey was added at the same time. Try again.' }, 409)
       console.error('WebAuthn register/verify failed:', e)
       return c.json({ status: 'failure', message: 'registration failed' }, 400)
+    }
+  })
+
+  app.patch('/api/webauthn/credentials/:id', async (c) => {
+    const user = c.get('mountosUser')
+    const body = await c.req.json<{ label?: unknown } | null>().catch(() => null)
+    await refuseRevokedSession(c)
+    try {
+      await webauthnManager.renameCredential(user.id, c.req.param('id'), body?.label)
+      return c.json({ status: 'ok' })
+    } catch {
+      return c.json({ status: 'failure', message: 'rename failed' }, 400)
     }
   })
 

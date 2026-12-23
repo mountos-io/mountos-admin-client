@@ -1,4 +1,4 @@
-import type { MiddlewareHandler } from 'hono'
+import type { Context, MiddlewareHandler } from 'hono'
 import { getCookie } from 'hono/cookie'
 import { dashboardAuth, SessionRevokedError, UserLookupError } from './auth'
 import { COOKIE_SESSION } from './session'
@@ -31,3 +31,8 @@ export function sessionAuth({ cookie = false, fresh = false } = {}): MiddlewareH
 }
 
 export const auth = sessionAuth()
+
+// Refuses a request whose session was revoked after its session check. A route calls it after it
+// read the body and just before the change, because a slow body can hold the request open.
+export const refuseRevokedSession = (c: Context) =>
+  dashboardAuth.refuseRevoked(c.get('mountosUser').username, c.get('mountosAuthTime'))

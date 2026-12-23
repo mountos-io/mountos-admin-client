@@ -12,7 +12,7 @@ import { providerAuthzMiddleware } from '../src/provider/server/middleware'
 import { type AdminUser, type CsrfConfig, type ContentSecurityPolicy, type WebAuthnConfig } from './types'
 import { dashboardAuth } from './auth'
 import { handleError } from './errors'
-import { auth } from './middleware'
+import { auth, refuseRevokedSession } from './middleware'
 import { authz } from './authz'
 import { proxy } from './proxy'
 import { requireCanonicalRequest } from './request'
@@ -168,17 +168,6 @@ app.get('/api/webauthn/credentials', async (c) => {
   return c.json(creds.map(({ publicKey: _, ...c }) => c))
 })
 
-app.patch('/api/webauthn/credentials/:id', async (c) => {
-  try {
-    const { label } = await c.req.json()
-    const user = c.get('mountosUser')
-    await webauthnManager.renameCredential(user.id, c.req.param('id'), label)
-    return c.json({ status: 'ok' })
-  } catch {
-    return c.json({ status: 'failure', message: 'rename failed' }, 400)
-  }
-})
-
 // Published release metadata, for the "update available" indicators. Authenticated like
 // every other /api route (it is fetched by the dashboard, not by a service), served from
 // this server's cache so the browser never talks to the distribution bucket directly.
@@ -192,6 +181,7 @@ app.route('/', createRevokeRoute(webauthnManager))
 
 app.delete('/api/webauthn/credentials/:id', async (c) => {
   const user = c.get('mountosUser')
+  await refuseRevokedSession(c)
   const ok = await webauthnManager.deleteCredential(user.id, c.req.param('id'))
   return ok ? c.json({ status: 'ok' }) : c.json({ status: 'not_found' }, 404)
 })
