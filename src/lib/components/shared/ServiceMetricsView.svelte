@@ -462,7 +462,7 @@
       <!-- Process Card -->
       <Card cornerBrackets={false}>
         <CardHeader>
-          <div class="flex items-center justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-x-2">
             <CardTitle class="text-base">Process</CardTitle>
             <div class="flex items-center gap-2">
               {#if hasArena}
@@ -503,9 +503,9 @@
               { label: 'Heap', value: memHeap, ratio: memHeap / memSys, color: 'var(--primary)' },
               { label: 'Sys', value: memSys, ratio: 1, color: 'var(--chart-3)' },
             ] as row}
-              <div class="flex items-center gap-2 text-sm font-mono">
+              <div class="flex flex-wrap items-center gap-x-2 text-sm font-mono">
                 <span class="text-muted-foreground w-12 shrink-0">{row.label}</span>
-                <div class="flex-1 h-1 rounded-sm bg-muted overflow-hidden">
+                <div class="min-w-8 flex-1 h-1 rounded-sm bg-muted overflow-hidden">
                   <div class="h-full rounded-sm transition-transform origin-left duration-700"
                     style="background: {row.color}; transform: scaleX({row.ratio})"></div>
                 </div>
@@ -516,7 +516,7 @@
           <!-- Arena breakdown -->
           {#if hasArena}
             <div class="space-y-1.5">
-              <div class="flex items-center justify-between">
+              <div class="flex flex-wrap items-center justify-between gap-x-2">
                 <div class="text-sm font-mono text-muted-foreground tracking-wider uppercase">
                   Arena <span class="normal-case tracking-normal">({arenaShards} shards, {fmtNum(slotCapacity)} slots)</span>
                 </div>
@@ -524,18 +524,18 @@
                   <span class="text-sm font-mono text-warning">{fmtNum(evictCount)} evictions</span>
                 {/if}
               </div>
-              <div class="flex items-center gap-2 text-sm font-mono">
+              <div class="flex flex-wrap items-center gap-x-2 text-sm font-mono">
                 <span class="text-muted-foreground w-12 shrink-0">Slots</span>
-                <div class="flex-1 h-1 rounded-sm bg-muted overflow-hidden">
+                <div class="min-w-8 flex-1 h-1 rounded-sm bg-muted overflow-hidden">
                   <div class="h-full rounded-sm transition-transform origin-left duration-700"
                     style="background: var(--pastel-volume); transform: scaleX({slotOccupied / slotCapacity})"></div>
                 </div>
                 <span class="tabular-nums w-24 text-right shrink-0">{fmtNum(slotOccupied)}</span>
               </div>
               {#if namepoolCap > 0}
-                <div class="flex items-center gap-2 text-sm font-mono">
+                <div class="flex flex-wrap items-center gap-x-2 text-sm font-mono">
                   <span class="text-muted-foreground w-12 shrink-0">Pool</span>
-                  <div class="flex-1 h-1 rounded-sm bg-muted overflow-hidden">
+                  <div class="min-w-8 flex-1 h-1 rounded-sm bg-muted overflow-hidden">
                     <div class="h-full rounded-sm transition-transform origin-left duration-700"
                       style="background: var(--pastel-volume); opacity: 0.6; transform: scaleX({namepoolUsed / namepoolCap})"></div>
                   </div>
@@ -732,7 +732,7 @@
 {#snippet toggleBar(groups: HistogramGroup[], sectionKey: string)}
   {@const allOpen = isAllExpanded(groups, sectionKey)}
   <div class="flex flex-wrap items-center gap-2">
-    <div class="toggle-group flex items-center overflow-hidden" role="group" aria-label="Layout">
+    <div class="toggle-group flex flex-wrap items-center overflow-hidden" role="group" aria-label="Layout">
       <button
         class="toggle-btn px-2.5 py-1 min-h-[44px] sm:min-h-0 transition-colors {layout === 'histogram'
           ? 'toggle-active'
@@ -749,7 +749,7 @@
         onclick={() => (layout = "table")}>Table</button
       >
     </div>
-    <div class="toggle-group flex items-center overflow-hidden" role="group" aria-label="Metric mode">
+    <div class="toggle-group flex flex-wrap items-center overflow-hidden" role="group" aria-label="Metric mode">
       <button
         class="toggle-btn px-2.5 py-1 min-h-[44px] sm:min-h-0 transition-colors {metricMode ===
         'minMax'
@@ -980,7 +980,7 @@
   {@const arch = strVal(sec, 'arch')}
   <Card cornerBrackets={false}>
     <CardHeader>
-      <div class="flex items-center justify-between">
+      <div class="flex flex-wrap items-center justify-between gap-x-2">
         <CardTitle class="text-base">System</CardTitle>
         <span class="font-mono text-xs text-muted-foreground">{osName}/{arch} &middot; {kernel} &middot; {cores} cores</span>
       </div>
@@ -1010,7 +1010,7 @@
                 <span class="text-sm font-mono text-muted-foreground">Not available for this operating system</span>
               </div>
             {:else}
-              <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
+              <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,4.5rem),1fr))] gap-1.5 sm:gap-2">
                 {#each [{ label: '1m', val: load1 }, { label: '5m', val: load5 }, { label: '15m', val: load15 }] as l}
                   {@const ratio = l.val / cores}
                   {@const pct = Math.round(ratio * 100)}
@@ -1032,7 +1032,7 @@
       <!-- Cache Stats -->
       {#if cacheSection}
         <div class="space-y-2">
-          <div class="flex items-center justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-x-2">
             <span class="text-sm font-mono text-muted-foreground tracking-wider uppercase">MetaEngine Cache</span>
             <span class="text-sm font-mono tabular-nums font-medium" style="color: {hitColor}">{fmtRatio(cacheHitRatio)} hit</span>
           </div>

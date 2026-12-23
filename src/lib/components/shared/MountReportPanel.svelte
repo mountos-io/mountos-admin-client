@@ -12,6 +12,7 @@
   import Copy from '@lucide/svelte/icons/copy'
   import Download from '@lucide/svelte/icons/download'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
+  import LoadError from '#lib/components/shared/LoadError.svelte'
 
   let { sessionId }: { sessionId: number } = $props()
 
@@ -99,10 +100,7 @@
     {:else if failure === 'not-found'}
       <p class="text-sm text-muted-foreground">The server has no record of this session.</p>
     {:else if failure}
-      <div role="alert" class="flex flex-wrap items-center gap-3 text-sm text-destructive">
-        <span>The mount report could not be loaded.</span>
-        <Button variant="outline" size="sm" class="min-h-[44px] sm:min-h-8" onclick={() => load(sessionId)}>Retry</Button>
-      </div>
+      <LoadError compact message="The mount report could not be loaded." onRetry={() => load(sessionId)} />
     {:else if !hasContent}
       <p class="text-sm text-muted-foreground">
         The client did not send a mount report. It may be an older client, or it was started with <code class="font-mono">--no-mount-report</code>.

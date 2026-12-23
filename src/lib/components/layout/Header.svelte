@@ -83,7 +83,7 @@
 </script>
 
 <header class="@container sticky top-0 z-40 h-14 border-b bg-background px-[min(1rem,4.5vw)]">
-  <div class="flex h-full items-center gap-1 @xs:gap-3">
+  <div class="flex h-full items-center gap-1 @md:gap-3">
     <button
       class="flex h-9 w-9 min-h-[44px] min-w-[44px] sm:min-h-9 sm:min-w-9 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
       onclick={onToggleSidebar}
@@ -94,7 +94,7 @@
       <PanelLeft class="h-4 w-4" />
     </button>
 
-    <div class="hidden h-4 w-px bg-border @xs:block"></div>
+    <div class="hidden h-4 w-px bg-border @md:block"></div>
 
     <Breadcrumb.Breadcrumb class="@container min-w-0 flex-1">
       <!-- The rtl scroller rests at its end, so a trail that is too wide shows the current page. -->
@@ -109,7 +109,7 @@
               {#if crumb.href}
                 <Breadcrumb.BreadcrumbLink href={crumb.href} class="whitespace-nowrap">{crumb.label}</Breadcrumb.BreadcrumbLink>
               {:else}
-                <Breadcrumb.BreadcrumbPage class="truncate">{crumb.label}</Breadcrumb.BreadcrumbPage>
+                <Breadcrumb.BreadcrumbPage class="truncate" title={crumb.label}>{crumb.label}</Breadcrumb.BreadcrumbPage>
               {/if}
             </Breadcrumb.BreadcrumbItem>
           {/each}
@@ -118,7 +118,7 @@
     </Breadcrumb.Breadcrumb>
 
     <!-- In a narrow header the license buttons show only their icon. The label has the full text. -->
-    <div class="ml-auto flex items-center gap-1 @xs:gap-3">
+    <div class="ml-auto flex items-center gap-1 @md:gap-3">
       <button
         type="button"
         onclick={onOpenCommandPalette}
@@ -144,7 +144,7 @@
           aria-label="License storage quota exceeded. Total used: {licenseStore.formatBytes(q.totalVolume)}{cap > 0 ? `, cap: ${licenseStore.formatBytes(cap)}` : ''}"
         >
           <AlertOctagon class="size-3.5 text-destructive" aria-hidden="true" />
-          <span class="hidden @xs:inline" aria-hidden="true">
+          <span class="hidden @md:inline" aria-hidden="true">
             <Badge variant="destructive">Quota{cap > 0 ? ` ${Math.round(q.totalVolume / cap * 100)}%` : ''}</Badge>
           </span>
         </button>
@@ -159,7 +159,7 @@
           aria-label="License: {licenseStore.statusLabel(lic.status)}{lic.status === 'expiring' && lic.daysRemaining > 0 ? `, ${lic.daysRemaining} days remaining` : lic.status === 'grace' && lic.graceDaysLeft > 0 ? `, ${lic.graceDaysLeft} days left in grace period` : ''}"
         >
           <ShieldAlert class="size-3.5 {lic.status === 'expired' || lic.status === 'expired_access' ? 'text-destructive' : 'text-warning'}" aria-hidden="true" />
-          <span class="hidden @xs:inline" aria-hidden="true">
+          <span class="hidden @md:inline" aria-hidden="true">
             <Badge variant={licenseStore.badgeVariant}>
               {#if lic.status === 'expired'}Expired{:else if lic.status === 'expired_access'}Read-only{:else if lic.status === 'grace'}Grace{:else if lic.daysRemaining > 0}{lic.daysRemaining}d left{:else}Today{/if}
             </Badge>
@@ -179,8 +179,8 @@
         </button>
       {/if}
       {#if auth.user}
-        <span class="hidden @3xl:inline rounded-sm bg-muted px-1.5 py-0.5 text-sm font-medium text-muted-foreground" aria-label="Role: {auth.user.role}">{auth.user.role}</span>
-        <span class="hidden @3xl:inline text-sm text-muted-foreground truncate max-w-[clamp(80px,15vw,200px)]" aria-label="User: {auth.user.name}">{auth.user.name}</span>
+        <span class="hidden @3xl:inline rounded-sm bg-muted px-1.5 py-0.5 text-sm font-medium text-muted-foreground"><span class="sr-only">Role: </span>{auth.user.role}</span>
+        <span class="hidden @3xl:inline text-sm text-muted-foreground truncate max-w-[clamp(80px,15vw,200px)]" title={auth.user.name}><span class="sr-only">User: </span>{auth.user.name}</span>
       {/if}
       <button
         type="button"

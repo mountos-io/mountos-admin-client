@@ -102,7 +102,7 @@
           <Label for="iconUrl">Icon URL</Label>
           <Input id="iconUrl" bind:value={iconUrl} placeholder="https://example.com/icon.png" autocomplete="url" />
         </div>
-        <div class="flex gap-3 pt-2">
+        <div class="flex flex-wrap gap-3 pt-2">
           <Button variant="primary" type="submit" class="cyberpunk-skewed-sm" disabled={submitting || !name.trim()}>
             {submitting ? 'Creating...' : 'Create Account'}
           </Button>

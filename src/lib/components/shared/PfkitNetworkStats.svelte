@@ -113,7 +113,7 @@
     {#each roleGroups as group, i (group.role)}
       {#if i > 0}<div class="h-px bg-border/60"></div>{/if}
       <div class="space-y-2">
-        <div class="flex items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-x-2">
           <span class="text-sm font-mono text-muted-foreground tracking-wider uppercase">{group.label}</span>
           <span class="text-sm font-mono tabular-nums text-muted-foreground">
             {group.peers.length} peer{group.peers.length === 1 ? '' : 's'} · {group.flowCount} flow{group.flowCount === 1 ? '' : 's'}
@@ -130,9 +130,9 @@
         </div>
         <div class="rounded-sm border border-border/60 divide-y divide-border/60 overflow-hidden">
           {#each group.peers as p (p.label)}
-            <div class="flex items-center justify-between gap-3 px-3 py-1.5 text-sm font-mono">
-              <span class="truncate" title={p.label}>{p.label}</span>
-              <span class="flex items-center gap-3 text-muted-foreground shrink-0">
+            <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-3 py-1.5 text-sm font-mono">
+              <span class="min-w-0 truncate" title={p.label}>{p.label}</span>
+              <span class="flex flex-wrap items-center gap-x-3 text-muted-foreground">
                 <span><span class="tabular-nums text-foreground">{formatBytes(p.txBytes)}</span> tx</span>
                 <span><span class="tabular-nums text-foreground">{formatBytes(p.rxBytes)}</span> rx</span>
                 {#if p.retransPackets > 0}

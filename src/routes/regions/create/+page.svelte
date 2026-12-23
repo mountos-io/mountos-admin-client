@@ -63,7 +63,7 @@
   {:else}
     <Card cornerBrackets>
       <CardHeader>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <CardTitle>Create Region</CardTitle>
           <HowItWorks topic="region" class="ml-auto" />
         </div>
@@ -78,7 +78,7 @@
               <p id="name-error" class="text-destructive text-sm" role="alert">{nameError}</p>
             {/if}
           </div>
-          <div class="flex gap-3 pt-2">
+          <div class="flex flex-wrap gap-3 pt-2">
             <Button variant="primary" type="submit" class="cyberpunk-skewed-sm" disabled={submitting || !nameValid}>
               {submitting ? 'Creating...' : 'Create Region'}
             </Button>

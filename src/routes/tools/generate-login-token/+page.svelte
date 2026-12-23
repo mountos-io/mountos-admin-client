@@ -131,8 +131,8 @@
     <div class="rounded-sm border-2 border-warning/60 bg-warning/10">
       <div class="flex items-start gap-3 px-5 py-4">
         <TriangleAlert class="size-7 shrink-0 text-warning" aria-hidden="true" />
-        <div>
-          <h1 class="text-lg font-bold uppercase tracking-wide text-warning">Internal · Test Login-Token Generator</h1>
+        <div class="min-w-0">
+          <h1 class="wrap-anywhere text-lg font-bold uppercase tracking-wide text-warning">Internal · Test Login-Token Generator</h1>
           <p class="mt-1 text-sm text-muted-foreground">
             Signs a short-lived provider JWT in your browser and builds a login URL for this origin.
             Not linked from the app. For internal test only.
@@ -197,7 +197,7 @@
           {/if}
         </div>
 
-        <div class="pt-1">
+        <div class="flex flex-wrap pt-1">
           <Button variant="primary" class="cyberpunk-skewed-sm" onclick={generate} disabled={generating || !canGenerate}>
             {generating ? 'Generating…' : generatedUrl ? 'Regenerate' : 'Generate login URL'}
           </Button>

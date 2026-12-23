@@ -2,6 +2,7 @@
   import * as Dialog from '#lib/components/ui/dialog/index.js'
   import { Button } from '#lib/components/ui/button/index.js'
   import LoadingSpinner from '#lib/components/shared/LoadingSpinner.svelte'
+  import LoadError from '#lib/components/shared/LoadError.svelte'
   import BookOpen from '@lucide/svelte/icons/book-open'
   import { EXPLAINERS, explainerHref, type ExplainerTopic } from '#lib/components/explainers/index.js'
   import { useAuth } from '#lib/core/stores/auth.svelte.js'
@@ -49,7 +50,7 @@
       {:then { default: Explainer }}
         <Explainer />
       {:catch}
-        <p role="alert" class="text-sm text-destructive">The explainer did not load. Close this dialog and try again.</p>
+        <LoadError message="The explainer did not load. Reload the page to try again." onRetry={() => location.reload()} retryLabel="Reload page" />
       {/await}
     </Dialog.Content>
   </Dialog.Root>

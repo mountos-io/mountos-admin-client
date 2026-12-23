@@ -60,7 +60,7 @@
             <p id="name-error" class="text-destructive text-sm" role="alert">{nameError}</p>
           {/if}
         </div>
-        <div class="flex gap-3 pt-2">
+        <div class="flex flex-wrap gap-3 pt-2">
           <Button variant="primary" type="submit" disabled={submitting || !nameValid}>
             {submitting ? 'Creating…' : 'Create cluster'}
           </Button>

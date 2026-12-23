@@ -404,7 +404,7 @@
     {#each raftGroups as group}
       <button
         type="button"
-        class="raft-pill flex items-center gap-2 rounded-sm border px-3 py-1.5 text-sm transition-[background-color,border-color,outline-color,opacity] cursor-pointer"
+        class="raft-pill flex flex-wrap items-center gap-x-2 rounded-sm border px-3 py-1.5 text-sm transition-[background-color,border-color,outline-color,opacity] cursor-pointer"
         style:border-color={selectedRaft === group.name ? group.color : undefined}
         style:background={selectedRaft === group.name ? group.bgColor : undefined}
         style:outline={selectedRaft === group.name ? `2px solid ${group.color}` : 'none'}
@@ -432,15 +432,16 @@
 
   <!-- ==================== RACK VIEW ==================== -->
   {#if viewMode === 'rack'}
-    <div class="grid gap-6 md:grid-cols-2">
+    <div class="@container">
+    <div class="grid gap-6 @3xl:grid-cols-2">
       {#each racks as rack}
         <Card cornerBrackets class="overflow-hidden">
           <CardHeader>
-            <div class="flex items-center justify-between">
-              <CardTitle class="text-base">{rack.name}</CardTitle>
+            <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <CardTitle class="text-base whitespace-nowrap">{rack.name}</CardTitle>
               <Badge variant="outline" class="font-mono text-sm">{rack.address}</Badge>
             </div>
-            <div class="flex items-center gap-3 text-sm text-muted-foreground">
+            <div class="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
               <span>{rack.total} nodes</span>
               <span style:color={STATUS_COLORS.active}>{rack.active} active</span>
               {#if rack.draining > 0}
@@ -476,7 +477,7 @@
           <CardContent class="pt-0">
             {#each rack.nodes as node, ni}
               <div role="group" aria-label={node.nodeId}
-                class="node-slot flex items-center gap-2.5 px-3 py-2.5 transition-opacity duration-200"
+                class="node-slot flex flex-wrap items-center gap-x-2.5 gap-y-1 px-3 py-2.5 transition-opacity duration-200"
                 class:node-slot-last={ni === rack.nodes.length - 1}
                 style:opacity={nodeOpacity(node)}
                 style:box-shadow={nodeGlow(node)}
@@ -494,7 +495,7 @@
                     <span class="absolute inset-0 rounded-full ping-led" style:background={STATUS_COLORS[node.status]}></span>
                   {/if}
                 </span>
-                <span class="font-mono text-sm flex-1 truncate tracking-tight" title={node.nodeId}>{node.nodeId}</span>
+                <span class="font-mono text-sm min-w-24 flex-1 truncate tracking-tight" title={node.nodeId}>{node.nodeId}</span>
                 <Badge variant="outline" class="text-xs px-1.5 py-0 shrink-0">{node.serviceType}</Badge>
                 {#if node.isRaftLeader}
                   <Badge variant="primary" class="text-xs px-1.5 py-0 shrink-0 leader-badge">LEADER</Badge>
@@ -510,6 +511,7 @@
           </CardContent>
         </Card>
       {/each}
+    </div>
     </div>
 
   <!-- ==================== MATRIX VIEW ==================== -->
@@ -831,7 +833,7 @@
           </div>
         </CardHeader>
         <CardContent>
-          <div class="grid gap-3 grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+          <div class="grid gap-3 @sm:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4">
             {#each statelessNodes as node}
               <div role="group" aria-label={node.nodeId}
                 class="node-slot-card rounded-sm border p-3 transition-[opacity] duration-200"

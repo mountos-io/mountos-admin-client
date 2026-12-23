@@ -195,21 +195,21 @@
         <span class="text-muted-foreground mr-2 uppercase tracking-wider">Jump</span>
         <button
           type="button"
-          disabled={!canJumpH}
-          class="flex-1 px-2 py-1.5 pointer-coarse:py-3 rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors font-mono tabular-nums"
-          onclick={() => setRelative(-3600_000)}
+          aria-disabled={!canJumpH}
+          class="flex-1 px-2 py-1.5 pointer-coarse:py-3 rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground aria-disabled:opacity-40 aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors font-mono tabular-nums"
+          onclick={() => canJumpH && setRelative(-3600_000)}
         >−1h</button>
         <button
           type="button"
-          disabled={!canJumpD}
-          class="flex-1 px-2 py-1.5 pointer-coarse:py-3 rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors font-mono tabular-nums"
-          onclick={() => setRelative(-86_400_000)}
+          aria-disabled={!canJumpD}
+          class="flex-1 px-2 py-1.5 pointer-coarse:py-3 rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground aria-disabled:opacity-40 aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors font-mono tabular-nums"
+          onclick={() => canJumpD && setRelative(-86_400_000)}
         >−1d</button>
         <button
           type="button"
-          disabled={!canJumpW}
-          class="flex-1 px-2 py-1.5 pointer-coarse:py-3 rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors font-mono tabular-nums"
-          onclick={() => setRelative(-7 * 86_400_000)}
+          aria-disabled={!canJumpW}
+          class="flex-1 px-2 py-1.5 pointer-coarse:py-3 rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground aria-disabled:opacity-40 aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-colors font-mono tabular-nums"
+          onclick={() => canJumpW && setRelative(-7 * 86_400_000)}
         >−1w</button>
         <button
           type="button"

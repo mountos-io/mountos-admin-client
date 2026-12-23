@@ -45,7 +45,7 @@
 </script>
 
 {#if totalPages > 1}
-  <nav aria-label="Pagination" class="flex items-center justify-center gap-1 sm:gap-2 py-4">
+  <nav aria-label="Pagination" class="flex flex-wrap items-center justify-center gap-1 sm:gap-2 py-4">
     <Button bind:ref={prevRef} variant="outline" size="sm" class="min-h-[44px] sm:min-h-0" aria-disabled={currentPage <= 1} onclick={() => go(currentPage - 1)} onkeydown={handlePrevKey} aria-label="Go to previous page">
       Previous
     </Button>

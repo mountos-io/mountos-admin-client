@@ -397,6 +397,18 @@ input:-webkit-autofill:active {
   position: absolute;
 }
 
+/* A button that is wider than its row breaks its text. This occurs on a phone
+   with a large font setting. The row wraps first. */
+.flex-wrap > [data-slot='button'] {
+  max-width: 100%;
+  white-space: normal;
+}
+@layer base {
+  .flex-wrap > [data-slot='button'] {
+    min-height: fit-content;
+  }
+}
+
 /* Inline links in tables, lists and breadcrumbs: padding grows the target and the
    equal negative margin keeps the layout. */
 td a:not([data-slot='button'], .hit-area),

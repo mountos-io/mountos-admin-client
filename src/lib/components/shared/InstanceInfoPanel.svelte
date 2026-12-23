@@ -5,6 +5,7 @@
   import { Button } from '#lib/components/ui/button/index.js'
   import { copyText } from '#lib/core/utils/clipboard.js'
   import { formatDate } from '#lib/core/utils/format.js'
+  import { valueText } from '#lib/core/utils/node-meta.js'
   import Copy from '@lucide/svelte/icons/copy'
   import Check from '@lucide/svelte/icons/check'
 
@@ -60,15 +61,9 @@
       .replace(/\b\w/g, (c) => c.toUpperCase())
   }
 
-  function asText(v: unknown): string {
-    if (Array.isArray(v)) return v.map(String).join(', ')
-    if (v && typeof v === 'object') return JSON.stringify(v)
-    return String(v ?? '')
-  }
-
   // Long opaque identifiers get mono + copy; short scalars stay plain text.
   function entry(key: string, v: unknown): Entry {
-    const text = asText(v)
+    const text = valueText(v)
     const mono = /id$|ip|mac|subnet|image|host/i.test(key) || text.length > 24
     return { key, label: humanize(key), text, mono, copy: mono && text.length > 8, wide: text.length > 40 }
   }
@@ -76,13 +71,13 @@
   function entriesOf(obj: unknown, prefix: string): Entry[] {
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return []
     return Object.entries(obj as Record<string, unknown>)
-      .filter(([, v]) => v !== null && v !== undefined && asText(v) !== '')
+      .filter(([, v]) => v !== null && v !== undefined && valueText(v) !== '')
       .map(([k, v]) => ({ ...entry(k, v), key: `${prefix}.${k}` }))
   }
 
   function pick(keys: string[]): Entry[] {
     return keys
-      .filter((k) => info[k] !== undefined && info[k] !== null && asText(info[k]) !== '')
+      .filter((k) => info[k] !== undefined && info[k] !== null && valueText(info[k]) !== '')
       .map((k) => entry(k, info[k]))
   }
 
@@ -156,11 +151,11 @@
       {/if}
     </div>
   </CardHeader>
-  <CardContent class="pt-0 space-y-5">
+  <CardContent class="@container pt-0 space-y-5">
     {#each groups as g (g.title)}
       <section aria-label={g.title}>
         <h3 class="font-mono text-xs uppercase tracking-wider text-muted-foreground mb-2">{g.title}</h3>
-        <dl class="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
+        <dl class="grid gap-x-6 gap-y-2 text-sm @2xs:grid-cols-2 @xl:grid-cols-3">
           {#each g.entries as e (e.key)}
             <div class={['min-w-0 wrap-anywhere', e.wide && 'col-span-full']}>
               <dt class="text-muted-foreground text-sm">{e.label}</dt>
