@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'vitest'
+import { describe, it, expect, beforeAll, vi } from 'vitest'
 
 let mod: typeof import('./proxy')
 
@@ -57,4 +57,14 @@ describe('user-role checks of a request body', () => {
     expect(out).not.toMatch(/USERID/)
     expect(JSON.parse(mod.setBodyField(undefined, 'userId', 9))).toEqual({ userId: 9 })
   })
+})
+
+it('gives a clear text when appserv does not answer', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.stubGlobal('fetch', async () => { throw new TypeError('fetch failed') })
+  const res = await mod.proxy.request('/api/v1/regions/list')
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+  expect(res.status).toBe(502)
+  expect((await res.json() as { message: string }).message).toBe('The mountOS service does not answer. Try again in a moment.')
 })

@@ -2,12 +2,16 @@ import { createClient, type RequestFn, type AdminClient } from '@mountos-io/admi
 import { createBrowserRequest } from '#lib/core/api/request.js'
 import { ApiError } from '#lib/core/api/errors.js'
 import { authAdapter } from '#lib/config/auth.js'
+import { markSessionEnded } from '#lib/core/auth/sessionended.js'
 import { createStepUpHandler } from '#lib/core/stores/stepup.svelte.js'
 import { showErrorToast } from '#lib/core/utils/toast.js'
 
 const baseRequest = createBrowserRequest({
   getHeaders: async () => await authAdapter.getRequestHeaders(),
-  onUnauthorized: () => authAdapter.signIn(),
+  onUnauthorized: () => {
+    markSessionEnded()
+    void authAdapter.signIn()
+  },
   onRefreshToken: () => authAdapter.tryRefreshToken(),
   onStepUpRequired: createStepUpHandler(),
 })

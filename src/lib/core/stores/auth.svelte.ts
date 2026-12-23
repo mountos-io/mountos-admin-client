@@ -1,6 +1,7 @@
 import { ROLE, type Capabilities, type UserInfo } from '#lib/core/auth/adapter.js'
 import { authorize, type Action } from '#lib/core/auth/authorize.js'
 import { authAdapter } from '#lib/config/auth.js'
+import { setSigningOut } from '#lib/core/auth/sessionended.js'
 import { dismissToast, showErrorToast } from '#lib/core/utils/toast.js'
 import { useWebAuthn } from '#lib/core/stores/webauthn.svelte.js'
 
@@ -58,9 +59,11 @@ let signOutError: string | number | undefined
 async function signOut() {
   if (signOutError !== undefined) dismissToast(signOutError)
   signOutError = undefined
+  setSigningOut(true)
   try {
     await authAdapter.signOut()
   } catch (e) {
+    setSigningOut(false)
     console.warn('Sign-out failed:', e)
     signOutError = showErrorToast('You are not signed out', {
       description: 'The server did not confirm the sign-out, so your session can still be open.',

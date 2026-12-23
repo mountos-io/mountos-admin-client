@@ -14,6 +14,7 @@ const PRIVATE_KEY = process.env.MOUNTOS_SDK_SIGNING_KEY!
 checkSigningKeyText('MOUNTOS_SDK_SIGNING_KEY', PRIVATE_KEY)
 
 const signer = new TokenSigner(PRIVATE_KEY)
+const NO_ANSWER = 'The mountOS service does not answer. Try again in a moment.'
 
 // Dedicated HMAC secret for the X-MountOS-Dashboard-User header. Must match the
 // appserv DASHBOARD_USER_HMAC_KEY; it is a separate secret from the admin
@@ -257,8 +258,11 @@ proxy.all('/api/v1/*', async (c) => {
   } catch (err: unknown) {
     const e = err as { message?: string; status?: number; errorCode?: number }
     const upstream = e.status ?? 502
+    // The error of fetch when it gets no answer. Its text does not help the user.
+    const noAnswer = err instanceof TypeError && err.message === 'fetch failed'
+    if (noAnswer) console.error(`[proxy] ${method} ${upstreamPath}: no answer from appserv:`, err.cause ?? err)
     return c.json(
-      { status: 'failure', message: e.message ?? 'proxy error', errorCode: e.errorCode },
+      { status: 'failure', message: noAnswer ? NO_ANSWER : e.message ?? 'proxy error', errorCode: e.errorCode },
       (upstream === 401 ? 502 : upstream) as ContentfulStatusCode,
     )
   } finally {

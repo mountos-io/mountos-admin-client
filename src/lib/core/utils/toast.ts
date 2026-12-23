@@ -15,7 +15,9 @@ const DURATIONS: Record<ToastType, number> = {
 }
 
 function show(type: ToastType, message: string, options: ToastOptions = {}): string | number {
-  const opts = { ...options, duration: options.duration ?? DURATIONS[type] }
+  // Equal errors use one toast, so requests that fail together give one message.
+  const id = type === 'error' ? `error:${message}` : undefined
+  const opts = { ...options, id, duration: options.duration ?? DURATIONS[type] }
   switch (type) {
     case 'success': return toast.success(message, opts)
     case 'error': return toast.error(message, opts)
