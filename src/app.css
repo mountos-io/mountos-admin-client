@@ -20,7 +20,7 @@
   --popover: oklch(0.96 0.025 94.63);
   --popover-foreground: oklch(0.12 0 0);
 
-  --primary: oklch(0.54 0.14 39);
+  --primary: oklch(0.485 0.14 39);
   --primary-foreground: oklch(0.96 0.025 94.63);
 
   --secondary: oklch(0.94 0 0);
@@ -33,17 +33,17 @@
   --accent: oklch(0.92 0.06 80);
   --accent-foreground: oklch(0.12 0 0);
 
-  --destructive: oklch(0.54 0.24 24.42);
+  --destructive: oklch(0.450 0.24 24.42);
   --destructive-foreground: oklch(0.96 0.025 94.63);
 
   --warning: oklch(0.45 0.16 55);
-  --warning-foreground: oklch(0.25 0.05 50);
+  --warning-foreground: oklch(0.96 0.025 94.63);
 
-  --success: oklch(0.49 0.17 155);
+  --success: oklch(0.420 0.17 155);
   --success-foreground: oklch(0.96 0.025 94.63);
 
   --border: oklch(0.88 0 0);
-  --input: oklch(0.96 0 0);
+  --input: oklch(0.62 0 0);
   --ring: oklch(0.61 0.14 39);
 
   --chart-1: oklch(0.3 0.04 50);
@@ -88,20 +88,20 @@
   --fork-6: oklch(0.62 0.12 110);
   --fork-7: oklch(0.58 0.14 290);
 
-  --pastel-user-text: oklch(0.50 0.15 265);
-  --pastel-volume-text: oklch(0.50 0.15 155);
-  --pastel-account-text: oklch(0.52 0.14 55);
-  --pastel-storage-text: oklch(0.50 0.15 200);
-  --pastel-role-text: oklch(0.50 0.16 15);
-  --pastel-region-text: oklch(0.50 0.15 310);
-  --pastel-mount-text: oklch(0.52 0.14 90);
-  --pastel-volume-key-text: oklch(0.50 0.16 350);
-  --pastel-session-text: oklch(0.50 0.15 175);
-  --pastel-node-text: oklch(0.50 0.15 125);
-  --pastel-license-text: oklch(0.52 0.14 40);
-  --pastel-volume-stats-text: oklch(0.50 0.15 230);
-  --pastel-volume-fork-text: oklch(0.50 0.15 285);
-  --pastel-quota-text: oklch(0.50 0.15 108);
+  --pastel-user-text: oklch(0.460 0.15 265);
+  --pastel-volume-text: oklch(0.425 0.15 155);
+  --pastel-account-text: oklch(0.465 0.14 55);
+  --pastel-storage-text: oklch(0.410 0.15 200);
+  --pastel-role-text: oklch(0.470 0.16 15);
+  --pastel-region-text: oklch(0.470 0.15 310);
+  --pastel-mount-text: oklch(0.455 0.14 90);
+  --pastel-volume-key-text: oklch(0.470 0.16 350);
+  --pastel-session-text: oklch(0.415 0.15 175);
+  --pastel-node-text: oklch(0.445 0.15 125);
+  --pastel-license-text: oklch(0.470 0.14 40);
+  --pastel-volume-stats-text: oklch(0.430 0.15 230);
+  --pastel-volume-fork-text: oklch(0.470 0.15 285);
+  --pastel-quota-text: oklch(0.450 0.15 108);
 
   /* Fixed white regardless of theme: a QR code needs strong, stable contrast
      to scan reliably, which dark mode's inverted palette would break. Not
@@ -127,14 +127,14 @@
   --secondary-foreground: oklch(0.85 0.005 200);
 
   --muted: oklch(0.09 0.005 200);
-  --muted-foreground: oklch(0.55 0.01 200);
-  --label-foreground: oklch(0.55 0.01 200);
+  --muted-foreground: oklch(0.59 0.01 200);
+  --label-foreground: oklch(0.59 0.01 200);
 
   --accent: oklch(0.16 0.008 200);
   --accent-foreground: oklch(0.93 0.005 200);
 
-  --destructive: oklch(0.59 0.2 21);
-  --destructive-foreground: oklch(0.95 0.005 200);
+  --destructive: oklch(0.61 0.2 21);
+  --destructive-foreground: oklch(0.12 0.005 200);
 
   --warning: oklch(0.78 0.15 75);
   --warning-foreground: oklch(0.2 0.05 50);
@@ -143,7 +143,7 @@
   --success-foreground: oklch(0.12 0.005 200);
 
   --border: oklch(0.21 0.008 200);
-  --input: oklch(0.09 0.005 200);
+  --input: oklch(0.48 0.005 200);
   --ring: oklch(0.78 0.13 92);
 
   --chart-1: oklch(0.7 0.04 92);
@@ -263,7 +263,7 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
 
   body {
@@ -316,8 +316,8 @@
   }
 
   [data-highlighted] {
-    background-color: var(--card) !important;
-    color: var(--card-foreground) !important;
+    background-color: var(--accent) !important;
+    color: var(--accent-foreground) !important;
   }
 
   body::-webkit-scrollbar, [data-slot="table-container"]::-webkit-scrollbar, .overflow-y-auto::-webkit-scrollbar, .overflow-x-auto::-webkit-scrollbar { width: 8px; height: 8px; }
@@ -348,12 +348,13 @@
   }
 
   .led-ping {
+    box-shadow: 0 0 6px var(--led);
     animation: led-pulse 2.5s ease-in-out infinite;
   }
 
   @keyframes led-pulse {
-    0%, 100% { opacity: 1; box-shadow: 0 0 6px var(--led); }
-    50% { opacity: 0.6; box-shadow: 0 0 3px var(--led); }
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -378,9 +379,54 @@ input:-webkit-autofill:active {
   caret-color: var(--foreground) !important;
   transition: background-color 5000s ease-in-out 0s;
 }
-.dark input:-webkit-autofill,
-.dark input:-webkit-autofill:hover,
-.dark input:-webkit-autofill:focus,
-.dark input:-webkit-autofill:active {
-  -webkit-box-shadow: 0 0 0px 1000px color-mix(in srgb, var(--input) 20%, transparent) inset !important;
+
+/* A control with a small face keeps its face and gets a larger hit area. */
+.hit-area {
+  position: relative;
+}
+.hit-area::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 1.5rem);
+  height: max(100%, 1.5rem);
+  transform: translate(-50%, -50%);
+}
+.hit-area.absolute {
+  position: absolute;
+}
+
+/* Inline links in tables, lists and breadcrumbs: padding grows the target and the
+   equal negative margin keeps the layout. */
+td a:not([data-slot='button'], .hit-area),
+dd a:not([data-slot='button'], .hit-area),
+.tap-link {
+  padding-block: 0.25rem;
+  margin-block: -0.25rem;
+}
+
+/* Target size follows the pointer, not the viewport width: a tablet and a
+   phone in landscape are wide and use a finger. */
+@media (pointer: coarse) {
+  button:not(.hit-area, .tap-link, [data-dense]),
+  [data-slot='button'],
+  [data-slot='input'],
+  [data-slot='sidebar-link'],
+  [role='tab'],
+  [role='option'],
+  [data-slot='command-item'] {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+  .hit-area::after {
+    width: max(100%, 2.75rem);
+    height: max(100%, 2.75rem);
+  }
+  td a:not([data-slot='button'], .hit-area),
+  dd a:not([data-slot='button'], .hit-area),
+  .tap-link {
+    padding: 0.75rem 0.625rem;
+    margin: -0.75rem -0.625rem;
+  }
 }

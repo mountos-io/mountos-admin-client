@@ -10,28 +10,28 @@ colors:
   card-dark: "oklch(0.03 0 0)"
   popover-light: "oklch(0.96 0.025 94.63)"
   popover-dark: "oklch(0.09 0.006 200)"
-  primary-rust: "oklch(0.54 0.14 39)"
+  primary-rust: "oklch(0.485 0.14 39)"
   primary-gold: "oklch(0.78 0.13 92)"
   secondary-light: "oklch(0.94 0 0)"
   secondary-dark: "oklch(0.15 0.005 200)"
   muted-light: "oklch(0.92 0.04 94.64)"
   muted-dark: "oklch(0.09 0.005 200)"
   muted-foreground-light: "oklch(0.42 0.05 70)"
-  muted-foreground-dark: "oklch(0.55 0.01 200)"
+  muted-foreground-dark: "oklch(0.59 0.01 200)"
   label-foreground-light: "oklch(0.42 0.05 70)"
-  label-foreground-dark: "oklch(0.55 0.01 200)"
+  label-foreground-dark: "oklch(0.59 0.01 200)"
   accent-amber-tint: "oklch(0.92 0.06 80)"
   accent-dark: "oklch(0.16 0.008 200)"
-  destructive-light: "oklch(0.54 0.24 24.42)"
-  destructive-dark: "oklch(0.59 0.20 21)"
+  destructive-light: "oklch(0.450 0.24 24.42)"
+  destructive-dark: "oklch(0.61 0.20 21)"
   warning-light: "oklch(0.45 0.16 55)"
   warning-dark: "oklch(0.78 0.15 75)"
-  success-light: "oklch(0.49 0.17 155)"
+  success-light: "oklch(0.420 0.17 155)"
   success-dark: "oklch(0.65 0.19 155)"
   border-light: "oklch(0.88 0 0)"
   border-dark: "oklch(0.21 0.008 200)"
-  input-light: "oklch(0.96 0 0)"
-  input-dark: "oklch(0.09 0.005 200)"
+  input-light: "oklch(0.62 0 0)"
+  input-dark: "oklch(0.48 0.005 200)"
   ring-light: "oklch(0.61 0.14 39)"
   ring-dark: "oklch(0.78 0.13 92)"
   scrollbar-thumb-light: "oklch(0.61 0.14 39)"
@@ -145,7 +145,7 @@ components:
     rounded: "{rounded.md}"
     padding: "16px"
   input:
-    backgroundColor: "{colors.input-light}"
+    backgroundColor: "{colors.background-light}"
     textColor: "{colors.foreground-light}"
     rounded: "{rounded.sm}"
     padding: "8px 12px"
@@ -179,7 +179,7 @@ The aesthetic is technical-cyberpunk on a foundation of editorial typography. He
 A narrow OKLCH palette. Warm primary against cool neutrals in light mode; gold primary against deep blue-black neutrals in dark mode. Status colors hold steady (red-orange destructive, amber warning, green success) so muscle memory transfers between themes.
 
 ### Primary
-- **Rust Amber** (`oklch(0.54 0.14 39)`, light): main interactive accent, focus rings (`--ring` `oklch(0.61 0.14 39)`), scrollbar thumb, primary buttons. Reads as warm metal, not orange juice.
+- **Rust Amber** (`oklch(0.485 0.14 39)`, light): main interactive accent, focus rings (`--ring` `oklch(0.61 0.14 39)`), scrollbar thumb, primary buttons. Reads as warm metal, not orange juice.
 - **Console Gold** (`oklch(0.78 0.13 92)`, dark): the dark-mode primary and ring. Higher lightness because dark backgrounds amplify perceived saturation; chroma stays moderate to avoid neon glare at 2am.
 
 ### Secondary
@@ -193,12 +193,12 @@ A 14-key pastel scale used exclusively to tag domain objects (`--pastel-user`, `
 - **Deep Teal-Black** (`oklch(0.07 0.005 200)`, dark bg): cool to balance the warm primary. Tinted, never `#000`.
 - **Card Surface** (`oklch(0.96 0.025 94.63)` / `oklch(0.03 0 0)`): one step from background to lift content without shadow.
 - **Border** (`oklch(0.88 0 0)` / `oklch(0.21 0.008 200)`): hairline divider; rarely thicker than 1px.
-- **Muted / Label text** (`oklch(0.42 0.05 70)` / `oklch(0.55 0.01 200)`): body copy and field labels live here, not on `foreground`. The light value is tinted warm and dark enough to clear 4.5:1 on the cream surface.
+- **Muted / Label text** (`oklch(0.42 0.05 70)` / `oklch(0.59 0.01 200)`): body copy and field labels live here, not on `foreground`. The light value is tinted warm and dark enough to clear 4.5:1 on the cream surface.
 
 ### Status
-- **Destructive** (`oklch(0.54 0.24 24.42)` / `oklch(0.59 0.20 21)`): red-orange that reads as alarm, not Bootstrap-danger pink.
+- **Destructive** (`oklch(0.450 0.24 24.42)` / `oklch(0.61 0.20 21)`): red-orange that reads as alarm, not Bootstrap-danger pink.
 - **Warning** (`oklch(0.45 0.16 55)` / `oklch(0.78 0.15 75)`): amber. Reserved for "needs attention" not "FYI".
-- **Success** (`oklch(0.49 0.17 155)` / `oklch(0.65 0.19 155)`): green. Used for healthy node status and resolved alerts.
+- **Success** (`oklch(0.420 0.17 155)` / `oklch(0.65 0.19 155)`): green. Used for healthy node status and resolved alerts.
 
 ### Charts
 Five-step ramp per theme (light `oklch(0.30 0.04 50)` → `oklch(0.70 0.02 50)`; dark gold-tinted `92`) for time-series and bars. Color in charts is reserved for categorical entity tags (the pastels). When exact values matter, a table beats a chart.
@@ -208,6 +208,8 @@ Five-step ramp per theme (light `oklch(0.30 0.04 50)` → `oklch(0.70 0.02 50)`;
 **The Rationed Color Rule.** Saturated color carries meaning. Primary, destructive, warning, success, and the pastel entity tags are the only saturated families on the page. Everything else, including charts by default, lives in the warm/cool grayscale ramp. If a screen shows three rust-amber elements at once, two of them are wrong.
 
 **The Entity Pastel Lock.** Pastel tokens are bound to entity types one-to-one. A `region` is always `--pastel-region` (magenta). Reusing `--pastel-session` (cyan-teal) for a status badge breaks the operator's mental model.
+
+**The Readable Token Rule.** Text tokens meet 4.5:1 on every surface that shows them, also on their own badge tint, and `--input` and `--ring` meet 3:1. `readable-tokens.ts` moves the lightness of a skin or accent color that does not. Text is never dimmed with opacity.
 
 **The OKLCH-Only Rule.** All color tokens are authored in OKLCH. New colors are added in OKLCH or not at all. `#fff`, `#000`, `rgb()`, and `hsl()` are forbidden in product code, including the SVG diagram tokens.
 
@@ -259,7 +261,7 @@ Flat by default. The system avoids drop shadows; depth is signaled with a one-st
 - **Ghost:** transparent with transparent border; hover `--accent` background + `--accent-foreground`. Used in toolbars and table-row actions.
 - **Link:** `--primary` text, underline on hover, no border/background, active opacity 0.7.
 - **Sizes:** `sm` h-8 (32px), `default` h-9 (36px), `lg` h-10 (40px), `icon` size-9 (36px). Base focus is a 2px `--ring` ring at 2px offset.
-- **Tap targets:** intrinsic sizes fall below 44px, so interactive elements in dense tables and card footers add `min-h-[44px] min-w-[44px] sm:min-h-8 sm:min-w-8` to honor mobile touch density while staying compact on `sm+`.
+- **Tap targets:** `app.css` gives each control 44px when the pointer is coarse, at every viewport width. With a mouse the floor is 24px. A control with a small face uses `hit-area`, and an inline link uses `tap-link`: both grow the target and keep the layout. Dense tables and card footers also add `min-h-[44px] min-w-[44px] sm:min-h-8 sm:min-w-8`.
 
 ### Cards
 - **Corner Style:** `rounded-md` (2px). Sharp.
@@ -269,7 +271,7 @@ Flat by default. The system avoids drop shadows; depth is signaled with a one-st
 - **Internal Padding:** 16px (`spacing.md`) by default, 24px (`spacing.lg`) for primary content cards.
 
 ### Inputs
-- **Style:** `--input` background, 1px `--border`, `rounded-sm` (0px). Height matches button `default` (36px) so toolbars line up.
+- **Style:** page background, 1px `--input` border at 3:1 or more, `rounded-sm` (0px). Height matches button `default` (36px) so toolbars line up.
 - **Focus:** global `:focus-visible` rule: 2px `--ring` outline at 2px offset. The ring color is the active accent (rust in light, gold in dark).
 - **Error:** `aria-invalid` styling shifts ring to `--destructive/20` and border to `--destructive`. Inline error text uses `--destructive` on `--destructive/10`.
 - **Autofill:** explicitly themed via `-webkit-text-fill-color` and an inset box-shadow so Chrome's blue autofill never appears.
@@ -306,7 +308,7 @@ The "no gradients" rule (§6) targets *gratuitous* gradients: hero-text fades, m
 **Audit rule:** any new `linear-gradient`, `repeating-linear-gradient`, animated SVG stroke, or low-alpha glow must either fit one of the sanctioned patterns above or earn an explicit entry here. Default-deny; add when justified.
 
 ### Diagrams
-"How it works" schematics live in `src/lib/components/diagrams/*` with a self-contained `--d-*` OKLCH token set (light + dark) mirrored from `mountos-overview` for cross-repo parity. Each diagram is an SVG with `role="img"` and a full narrative `aria-label`; the shared `DiagramViewer` provides fit-to-width zoom (buttons + `+`/`-`/`0` keyboard on a focusable region). Diagram `--d-*` tokens follow the OKLCH-Only Rule; changing a shared token means mirroring the change back to `mountos-overview`.
+"How it works" schematics live in `src/lib/components/diagrams/*` with a self-contained `--d-*` OKLCH token set (light + dark) mirrored from `mountos-overview` for cross-repo parity. Each diagram is an SVG with `role="img"` and a full narrative `aria-label`; the shared `DiagramViewer` provides zoom and a fit-to-frame state (buttons + `+`/`-`/`0` keyboard on a focusable region). Diagram `--d-*` tokens follow the OKLCH-Only Rule; changing a shared token means mirroring the change back to `mountos-overview`. At 100% the smallest label is 16px: `DiagramViewer` sets the width of the drawing and scrolls, and its Fit button shows the whole schematic.
 
 ## 6. Do's and Don'ts
 

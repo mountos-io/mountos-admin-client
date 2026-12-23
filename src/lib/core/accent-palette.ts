@@ -16,10 +16,13 @@
 // per hue and chroma, that reproduces the SAME contrast ratio the theme's
 // own default primary already has against its own foreground - real OKLCH
 // -> sRGB -> WCAG math, calibrated off the theme's own numbers rather than
-// a generic guess. Light targets ~5:1 against white text; dark targets
+// a generic guess. Light targets ~6:1 against white text,
+// so the hue also reads as text on its own 10% tint; dark targets
 // ~10.4:1 against its near-black text/background (dark's own default gold
 // primary already sits at that ratio - a deliberately bright "pop" against
 // the dark page, not just bare legibility).
+
+import { contrastRatio, oklchToLinearSrgb, relativeLuminance } from '#lib/core/oklch.js'
 
 export type AccentMode = 'light' | 'dark'
 
@@ -110,36 +113,6 @@ export function accentHueLabel(hue: number): string {
   return closestDist < 1 ? closest.name : `Custom (${Math.round(h)}°)`
 }
 
-// --- OKLCH -> sRGB -> WCAG relative luminance (Björn Ottosson's OKLab
-// reference matrices; no external dependency). Used only to keep
-// safePrimaryLightness's contrast search accurate. ---
-
-function oklchToLinearSrgb(L: number, C: number, hueDeg: number): [number, number, number] {
-  const h = (hueDeg * Math.PI) / 180
-  const a = C * Math.cos(h)
-  const b = C * Math.sin(h)
-  const l_ = L + 0.3963377774 * a + 0.2158037573 * b
-  const m_ = L - 0.1055613458 * a - 0.0638541728 * b
-  const s_ = L - 0.0894841775 * a - 1.291485548 * b
-  const l = l_ ** 3, m = m_ ** 3, s = s_ ** 3
-  return [
-    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
-    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
-    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
-  ]
-}
-
-function relativeLuminance([r, g, b]: [number, number, number]): number {
-  const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
-  return 0.2126 * clamp01(r) + 0.7152 * clamp01(g) + 0.0722 * clamp01(b)
-}
-
-function contrastRatio(l1: number, l2: number): number {
-  const hi = Math.max(l1, l2) + 0.05
-  const lo = Math.min(l1, l2) + 0.05
-  return hi / lo
-}
-
 interface NeutralSpec { l: number; c: number }
 
 interface ModeConfig {
@@ -179,7 +152,7 @@ const NEAR_WHITE = 'oklch(0.95 0 0)'
 
 const LIGHT: ModeConfig = {
   textRef: 1,
-  contrastTarget: 5,
+  contrastTarget: 6,
   minimizeL: false,
   ringOffset: 0.07,
   primaryFg: WHITE,

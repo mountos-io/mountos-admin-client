@@ -1,5 +1,6 @@
 import { findPreset, applySkin, clearSkin, familyVariant, defaultSkin, type SkinMode } from '#lib/core/themes.js'
 import { applyAccent, DEFAULT_ACCENT_CHROMA } from '#lib/core/accent-palette.js'
+import { applyReadableTokens, clearReadableTokens } from '#lib/core/readable-tokens.js'
 
 export type Theme = 'light' | 'dark' | 'system'
 export type FontSize = 'standard' | 'medium' | 'large' | 'extra-large' | 'jumbo'
@@ -81,7 +82,11 @@ function applyTheme(t: Theme) {
   // Pin color-scheme inline so native form controls (datetime picker, scrollbars)
   // match the chosen theme even when an extension injects color-scheme: dark.
   el.style.colorScheme = mode
+  // Skin, then accent, then contrast: each step reads what the step above it set.
+  clearReadableTokens()
   applySkinPreset()
+  applyAccentOverride()
+  applyReadableTokens()
 }
 
 function applySkinPreset() {
@@ -138,14 +143,14 @@ function applyFilters() {
 }
 
 $effect.root(() => {
-  $effect(() => { save(KEYS.theme, theme); applyTheme(theme) })
-  $effect(() => { save(KEYS.skin, skin); applySkinPreset() })
+  $effect(() => { applyTheme(theme) })
+  $effect(() => { save(KEYS.theme, theme) })
+  $effect(() => { save(KEYS.skin, skin) })
   $effect(() => {
     save(KEYS.accentHueLight, accentHueLight)
     save(KEYS.accentHueDark, accentHueDark)
     save(KEYS.accentChromaLight, accentChromaLight)
     save(KEYS.accentChromaDark, accentChromaDark)
-    applyAccentOverride()
   })
   $effect(() => {
     save(KEYS.accentCustomHueLight, accentCustomHueLight)

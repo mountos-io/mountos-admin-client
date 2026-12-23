@@ -11,7 +11,7 @@
   import LoadError from '#lib/components/shared/LoadError.svelte'
   import TableSkeleton from '#lib/components/shared/TableSkeleton.svelte'
   import { formatRelative } from '#lib/core/utils/format.js'
-  import { getSubjectColor } from '#lib/core/utils/subjects.js'
+  import { getSubjectTextColor } from '#lib/core/utils/subjects.js'
   import { showErrorToast } from '#lib/core/utils/toast.js'
   import FilterPanel from '#lib/components/shared/FilterPanel.svelte'
   import ChevronDown from '@lucide/svelte/icons/chevron-down'
@@ -75,7 +75,7 @@
 <svelte:head><title>Audit Logs · mountOS Admin</title></svelte:head>
 
 <div class="space-y-4">
-  <h1 class="text-2xl font-bold tracking-tight">Audit Logs</h1>
+  <h1 class="min-w-0 text-2xl font-bold tracking-tight wrap-anywhere">Audit Logs</h1>
 
   <FilterPanel class="max-w-full">
     <div class="flex-1 max-w-sm">
@@ -86,7 +86,7 @@
 
   {#snippet headerRow()}
     <TableRow>
-      <TableHead class="w-8"></TableHead>
+      <TableHead class="w-8"><span class="sr-only">Details</span></TableHead>
       <TableHead class="th-cyber">Title</TableHead>
       <TableHead class="th-cyber">Subject</TableHead>
       <TableHead class="th-cyber">Result</TableHead>
@@ -113,7 +113,7 @@
   {:else if store.logs.length === 0}
     <EmptyState title="No audit logs" description={emptyDescription} />
   {:else}
-    <Table>
+    <Table containerLabel="Audit logs">
       <TableHeader>
         {@render headerRow()}
       </TableHeader>
@@ -121,12 +121,12 @@
         {#each store.logs as log (log.id)}
           <TableRow>
             <TableCell class="text-muted-foreground">
-              <button type="button" class="inline-flex items-center justify-center p-2 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-expanded={expanded.has(log.id)} aria-controls={expanded.has(log.id) ? `audit-detail-${log.id}` : undefined} aria-label="Toggle details for {log.title}" onclick={() => toggleRow(log.id)}>{#if expanded.has(log.id)}<ChevronDown class="h-4 w-4" aria-hidden="true" />{:else}<ChevronRight class="h-4 w-4" aria-hidden="true" />{/if}</button>
+              <button type="button" class="inline-flex items-center justify-center p-2 min-h-[44px] min-w-[44px] sm:min-h-6 sm:min-w-6 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-expanded={expanded.has(log.id)} aria-controls={expanded.has(log.id) ? `audit-detail-${log.id}` : undefined} aria-label="Toggle details for {log.title}" onclick={() => toggleRow(log.id)}>{#if expanded.has(log.id)}<ChevronDown class="h-4 w-4" aria-hidden="true" />{:else}<ChevronRight class="h-4 w-4" aria-hidden="true" />{/if}</button>
             </TableCell>
             <TableCell class="font-medium">{log.title}</TableCell>
             <TableCell>
               {#if log.subject}
-                <span class="audit-subject" style="--sc: {getSubjectColor(log.subject)}">{log.subject}</span>
+                <span class="audit-subject" style="--sc: {getSubjectTextColor(log.subject)}">{log.subject}</span>
               {:else}
                 <span class="text-sm text-muted-foreground">·</span>
               {/if}
@@ -180,7 +180,6 @@
   .audit-desc::before {
     content: "//";
     color: var(--muted-foreground);
-    opacity: 0.5;
     margin-right: 0.5rem;
   }
 

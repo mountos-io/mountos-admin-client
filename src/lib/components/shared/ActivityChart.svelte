@@ -402,7 +402,7 @@
     <!-- Zoom-out reset (visible only when zoomed) -->
     {#if zoom}
       <button type="button"
-        class="absolute top-2 right-2 z-10 inline-flex items-center gap-1.5 rounded-sm border border-border bg-card h-7 min-h-[44px] sm:min-h-0 px-2.5 text-[1rem] font-mono text-muted-foreground hover:text-foreground hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 transition-colors"
+        class="absolute top-2 right-2 z-10 inline-flex items-center gap-1.5 rounded-sm border border-border bg-card h-7 min-h-[44px] sm:min-h-6 px-2.5 text-[1rem] font-mono text-muted-foreground hover:text-foreground hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 transition-colors"
         onclick={resetZoom}
         title="Reset zoom (0)">
         <ZoomOutIcon class="w-3.5 h-3.5" />
@@ -427,7 +427,7 @@
       <div class="flex items-center flex-wrap gap-2">
         {#if hoveredLog.subject}
           <span class="rounded-sm border px-2 py-0.5 text-[1rem] font-mono uppercase tracking-wider whitespace-nowrap"
-            style="border-color: {m.color}; color: {m.color};">{hoveredLog.subject}</span>
+            style="border-color: {m.color}; color: {m.textColor};">{hoveredLog.subject}</span>
         {/if}
         {#if !hoveredLog.success}
           <span class="rounded-sm border border-destructive text-destructive px-2 py-0.5 text-[1rem] font-mono uppercase whitespace-nowrap">fail</span>
@@ -468,7 +468,8 @@
         {@const on = isActive(s)}
         {#if has}
           <button
-            class="legend-chip"
+            type="button"
+            class="legend-chip min-h-[44px] sm:min-h-8"
             class:legend-dimmed={!on}
             style="--chip-accent: {m.color};"
             onclick={() => toggleSubject(s)}
@@ -546,14 +547,15 @@
   }
 
   .legend-dimmed {
-    opacity: 0.35;
-    filter: saturate(0.2);
-    border-color: color-mix(in oklch, var(--muted-foreground) 15%, transparent);
+    color: var(--muted-foreground);
+    filter: grayscale(1);
+    border-style: dashed;
+    border-color: var(--input);
   }
 
   .legend-inert {
     cursor: default;
-    opacity: 0.25;
+    color: var(--muted-foreground);
     border-color: color-mix(in oklch, var(--muted-foreground) 10%, transparent);
   }
 

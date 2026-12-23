@@ -75,7 +75,7 @@
           >
             <!-- icon -->
             <div class="feed-icon shrink-0 mt-0.5 flex items-center justify-center w-6 h-6 rounded-full border-2"
-              style="border-color: {m.color}; color: {m.color}">
+              style="border-color: {m.color}; color: {m.textColor}">
               <Icon class="w-3 h-3" />
             </div>
             <!-- summary -->
@@ -83,13 +83,14 @@
               <div class="flex items-center gap-2 flex-wrap">
                 <span class="text-sm font-medium truncate">{log.title}</span>
                 {#if log.subject}
-                  <span class="feed-subject rounded-sm px-1.5 py-px text-[0.7rem] font-mono uppercase tracking-wider border"
-                    style="border-color: {m.color}; color: {m.color}">
+                  <span class="feed-subject rounded-sm px-1.5 py-px text-xs font-mono uppercase tracking-wider border"
+                    style="border-color: {m.color}; color: {m.textColor}">
                     {log.subject}
                   </span>
                 {/if}
                 {#if !log.success}
-                  <XCircle class="w-3.5 h-3.5 text-destructive shrink-0" />
+                  <XCircle class="w-3.5 h-3.5 text-destructive shrink-0" aria-hidden="true" />
+                  <span class="sr-only">failed</span>
                 {/if}
               </div>
               <div class="flex items-center gap-3 mt-0.5 text-xs text-muted-foreground">
@@ -103,14 +104,14 @@
                   <span class="inline-flex items-center gap-1">
                     <span aria-hidden="true">&middot;</span>
                     <span class="sr-only">cluster </span>
-                    <span class="font-mono text-[0.7rem] uppercase tracking-wider rounded-sm border border-border/50 px-1 py-px">{clusterNameById[log.metadataClusterId]}</span>
+                    <span class="font-mono text-xs uppercase tracking-wider rounded-sm border border-border/50 px-1 py-px">{clusterNameById[log.metadataClusterId]}</span>
                   </span>
                 {/if}
               </div>
             </div>
             <!-- expand indicator -->
             {#if hasData}
-              <ChevronDown class="w-3.5 h-3.5 text-muted-foreground shrink-0 mt-1 transition-transform duration-200 {isOpen ? 'rotate-180' : ''} opacity-0 group-hover:opacity-100" />
+              <ChevronDown class="w-3.5 h-3.5 text-muted-foreground shrink-0 mt-1 transition-transform duration-200 {isOpen ? 'rotate-180' : ''} " />
             {/if}
           </button>
           {#if isOpen && hasData}
