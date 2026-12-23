@@ -1093,7 +1093,7 @@
                   <dd class:text-destructive={lic.status === 'expired' || lic.status === 'expired_access'} class:text-warning={lic.status === 'expiring' || lic.status === 'grace'}>
                     {#if lic.expiresAt}
                       {formatDate(lic.expiresAt)}
-                      {#if lic.daysRemaining > 0}<span aria-label="{lic.daysRemaining} days remaining">({lic.daysRemaining}d remaining)</span>{:else if lic.daysRemaining === 0}<span aria-label="expires today">(today)</span>{:else}<span aria-label="{Math.abs(lic.daysRemaining)} days ago">({Math.abs(lic.daysRemaining)}d ago)</span>{/if}
+                      {#if lic.daysRemaining > 0}<span>({lic.daysRemaining}<span aria-hidden="true">d</span><span class="sr-only"> days</span> remaining)</span>{:else if lic.daysRemaining === 0}<span>(today)</span>{:else}<span>({Math.abs(lic.daysRemaining)}<span aria-hidden="true">d</span><span class="sr-only"> days</span> ago)</span>{/if}
                     {:else}Never{/if}
                   </dd>
                 </div>
@@ -1102,7 +1102,7 @@
                     <dt class="text-muted-foreground">{lic.status === 'grace' ? 'Grace ends' : 'Grace ended'}</dt>
                     <dd class:text-destructive={lic.graceDaysLeft <= 0}>
                       {formatDate(lic.graceEndsAt) || 'n/a'}
-                      {#if lic.graceDaysLeft > 0}<span aria-label="{lic.graceDaysLeft} days left">({lic.graceDaysLeft}d left)</span>{/if}
+                      {#if lic.graceDaysLeft > 0}<span>({lic.graceDaysLeft}<span aria-hidden="true">d</span><span class="sr-only"> days</span> left)</span>{/if}
                     </dd>
                   </div>
                 {/if}
@@ -1111,7 +1111,7 @@
                     <dt class="text-muted-foreground">{lic.status === 'expired_access' ? 'Expired access ends' : 'Expired access ended'}</dt>
                     <dd class:text-destructive={lic.expiredAccessDaysLeft <= 0}>
                       {formatDate(lic.expiredAccessEndsAt) || 'n/a'}
-                      {#if lic.expiredAccessDaysLeft > 0}<span aria-label="{lic.expiredAccessDaysLeft} days left">({lic.expiredAccessDaysLeft}d left)</span>{/if}
+                      {#if lic.expiredAccessDaysLeft > 0}<span>({lic.expiredAccessDaysLeft}<span aria-hidden="true">d</span><span class="sr-only"> days</span> left)</span>{/if}
                     </dd>
                   </div>
                 {/if}

@@ -95,7 +95,7 @@
             <TableRow class={`relative cursor-pointer hover:bg-muted/50 ${volume.isActive ? '' : 'bg-muted/40'}`}>
               <TableCell class="font-medium max-w-[12.5rem] truncate" title={volume.name}>
                 <a href="/volumes/{volume.id}" class="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring" aria-label="Volume {volume.name}{volume.isActive ? '' : ', deactivated'}">{volume.name}</a>
-                {#if volume.locked}<Lock class="ml-1 inline size-3.5 align-text-bottom text-warning" aria-label="Locked" />{/if}
+                {#if volume.locked}<Lock class="ml-1 inline size-3.5 align-text-bottom text-warning" role="img" aria-label="Locked" />{/if}
               </TableCell>
               <TableCell>
                 <VolumeTypeBadge type={volume.volumeType} />

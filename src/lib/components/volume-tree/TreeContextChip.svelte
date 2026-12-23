@@ -24,6 +24,7 @@
   class="inline-flex items-center gap-2 border rounded-sm
     {asOf == null ? 'border-border/40 bg-background/60' : 'border-warning/40 bg-warning/10'}
     {size === 'sm' ? 'px-1.5 py-0.5 text-xs' : 'px-2 py-1 text-xs'}"
+  role="group"
   aria-label={asOf == null ? 'Current state of fork' : 'Point-in-time view'}>
 
   {#if asOf != null}

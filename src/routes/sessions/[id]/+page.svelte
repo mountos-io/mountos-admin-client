@@ -1508,8 +1508,8 @@
               <div class="border border-border/30 rounded-sm p-4">
                 <div class="flex items-center justify-between mb-2">
                   <span class="font-mono text-sm uppercase tracking-wider">{proto}</span>
-                    <Badge variant={errBad ? 'destructive' : 'outline'} class="font-mono text-xs" aria-label={errBad ? `${proto} error rate ${errPct.toFixed(1)} percent` : `${proto} error rate normal`}>
-                      {snap.errors}/{snap.requests} err
+                    <Badge variant={errBad ? 'destructive' : 'outline'} class="font-mono text-xs">
+                      {snap.errors}/{snap.requests} err<span class="sr-only">, {errBad ? `error rate ${errPct.toFixed(1)} percent` : 'error rate normal'}</span>
                     </Badge>
                 </div>
                   <dl class="grid grid-cols-[1fr_auto] *:min-w-0 *:wrap-anywhere gap-x-4 gap-y-1 text-sm font-mono">

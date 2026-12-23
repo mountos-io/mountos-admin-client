@@ -290,10 +290,10 @@
               <TableCell class="text-sm text-muted-foreground hidden lg:table-cell">{volume.metadataCluster?.name || '(not set)'}</TableCell>
               <TableCell class="text-sm text-muted-foreground hidden lg:table-cell">{volume.storage.name}</TableCell>
               <TableCell>
-                {#if volume.locked}<Lock class="size-4 text-warning" aria-label="Locked" />{/if}
+                {#if volume.locked}<Lock class="size-4 text-warning" role="img" aria-label="Locked" />{/if}
               </TableCell>
               <TableCell>
-                {#if volume.encryption}<Shield class="size-4 text-primary" aria-label="Encrypted" />{/if}
+                {#if volume.encryption}<Shield class="size-4 text-primary" role="img" aria-label="Encrypted" />{/if}
               </TableCell>
               <TableCell class="text-sm text-muted-foreground hidden md:table-cell font-mono">{formatBytes(volume.liveVolume)}</TableCell>
               <TableCell class="text-sm text-muted-foreground hidden md:table-cell">{formatQuota(volume.totalVolume, volume.quotaLimit)}</TableCell>
