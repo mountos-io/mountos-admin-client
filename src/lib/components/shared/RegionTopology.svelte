@@ -37,6 +37,7 @@
   import { Skeleton } from '#lib/components/ui/skeleton/index.js';
   import ListSkeleton from '#lib/components/shared/ListSkeleton.svelte';
   import EmptyState from '#lib/components/shared/EmptyState.svelte';
+  import LoadError from '#lib/components/shared/LoadError.svelte';
   import ActivityChart from '#lib/components/shared/ActivityChart.svelte';
   import ActivityFeed from '#lib/components/shared/ActivityFeed.svelte';
   import FilterPanel from '#lib/components/shared/FilterPanel.svelte';
@@ -745,6 +746,8 @@
             </div>
           {/each}
         </div>
+      {:else if nodeStore.error && nodeStore.nodes.length === 0}
+      <LoadError message={nodeStore.error} onRetry={() => nodeStore.fetchNodes(regionId, { metadataClusterId: selectedCluster ?? undefined })} />
       {:else if nodeStore.nodes.length === 0}
       <EmptyState title="No nodes" description="No nodes registered in this region." />
       {:else if showPerClusterGrouping}
@@ -1077,7 +1080,7 @@
 
       <!-- Audit log card -->
       {#if canReadAudit}
-        {#if !nodeStore.loading}
+        {#if !nodeStore.loading && !(nodeStore.error && nodeStore.nodes.length === 0)}
           {#if hasRegionalDB}
             <Card cornerPlus>
               <CardHeader>
@@ -1134,6 +1137,7 @@
                     <ActivityFeed
                       logs={regionAudit.logs}
                       loading={regionAudit.loading}
+                      error={regionAudit.error}
                       hasMore={regionAudit.hasMore}
                       clusterNameById={clusterNameById}
                       onLoadMore={() => regionAudit.fetchLogs(regionId, { limit: 200, metadataClusterId: selectedCluster ?? undefined })}
@@ -1158,6 +1162,8 @@
     <div class="activity-tab-scroll" style="overflow-y: auto; max-height: calc(100vh - 180px);">
         {#if !canReadAudit}
         <EmptyState title="Access denied" description="You do not have permission to view audit logs." />
+        {:else if nodeStore.error && nodeStore.nodes.length === 0}
+        <LoadError message={nodeStore.error} onRetry={() => nodeStore.fetchNodes(regionId, { metadataClusterId: selectedCluster ?? undefined })} />
         {:else if !hasRegionalDB && !nodeStore.loading}
         <div class="flex items-center gap-2 rounded-sm border border-dashed border-border/50 px-4 py-6 text-sm text-muted-foreground">
             <ServerOff class="h-4 w-4 shrink-0" />
@@ -1167,6 +1173,7 @@
           <ActivityFeed
             logs={regionAudit.logs}
             loading={regionAudit.loading}
+            error={regionAudit.error}
             hasMore={regionAudit.hasMore}
             clusterNameById={clusterNameById}
             onLoadMore={() => regionAudit.fetchLogs(regionId, { limit: 200, metadataClusterId: selectedCluster ?? undefined })}

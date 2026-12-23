@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Button } from '#lib/components/ui/button/index.js'
+  import LoadError from './LoadError.svelte'
   import { formatRelative } from '#lib/core/utils/format.js'
   import { getSubjectMeta } from '#lib/core/utils/subjects.js'
   import type { AuditLog } from '#lib/core/api/types.js'
@@ -9,12 +10,14 @@
   let {
     logs = [],
     loading = false,
+    error = '',
     hasMore = false,
     onLoadMore,
     clusterNameById,
   }: {
     logs: AuditLog[]
     loading: boolean
+    error?: string
     hasMore: boolean
     onLoadMore?: () => void
     clusterNameById?: Record<number, string>
@@ -125,7 +128,9 @@
     </div>
   {/each}
 
-  {#if logs.length === 0 && !loading}
+  {#if error && logs.length === 0 && !loading}
+    <LoadError message={error} onRetry={onLoadMore} />
+  {:else if logs.length === 0 && !loading}
     <div class="text-center py-8 text-sm text-muted-foreground">No activity recorded</div>
   {/if}
 

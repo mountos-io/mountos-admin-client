@@ -4,6 +4,7 @@ import { api } from './client.svelte'
 let accounts = $state<Account[]>([])
 let selectedAccountId = $state<number | null>(null)
 let loading = $state(false)
+let error = $state('')
 let totalPages = $state(0)
 let currentPage = $state(1)
 let fetchCtrl: AbortController | null = null
@@ -14,6 +15,7 @@ async function fetchAccounts({ page = 1, limit = 20, isActive }: { page?: number
   fetchCtrl?.abort()
   const ctrl = fetchCtrl = new AbortController()
   loading = true
+  error = ''
   try {
     const res = await api.accounts.list({ page, limit, isActive }, ctrl.signal)
     accounts = res.items
@@ -21,6 +23,7 @@ async function fetchAccounts({ page = 1, limit = 20, isActive }: { page?: number
     currentPage = res.pagination?.page ?? 1
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
+    if (fetchCtrl === ctrl) error = (e as Error).message || 'Failed to load accounts'
     throw e
   } finally {
     if (fetchCtrl === ctrl) loading = false
@@ -84,6 +87,7 @@ export function useAccounts() {
     get selectedAccountId() { return selectedAccountId },
     get selectedAccount() { return selectedAccount },
     get loading() { return loading },
+    get error() { return error },
     get totalPages() { return totalPages },
     get currentPage() { return currentPage },
     fetchAccounts,

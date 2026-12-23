@@ -263,7 +263,7 @@
           </div>
           <div class="space-y-2">
             <Label id="region-label">Region</Label>
-            <Combobox options={regionOptions} bind:value={regionId} placeholder="Select region..." emptyText="No regions found." aria-labelledby="region-label" />
+            <Combobox options={regionOptions} bind:value={regionId} placeholder="Select region..." emptyText={regionStore.error ? 'The regions did not load.' : 'No regions found.'} aria-labelledby="region-label" />
           </div>
           <div class="space-y-2">
             <Label id="storage-label">Storage</Label>
@@ -272,7 +272,7 @@
             {:else if storagesLoading}
               <p class="text-sm text-muted-foreground">Loading storages…</p>
             {:else}
-              <Combobox options={storageOptions} bind:value={storageId} placeholder="Select storage..." emptyText="No storages found." aria-labelledby="storage-label" />
+              <Combobox options={storageOptions} bind:value={storageId} placeholder="Select storage..." emptyText={storageStore.error ? 'The storages did not load.' : 'No storages found.'} aria-labelledby="storage-label" />
               <p class="text-xs text-warning" role="status">{vmDiskBlockSizeHint}</p>
             {/if}
           </div>

@@ -17,6 +17,7 @@
   import StatusBadge from "#lib/components/shared/StatusBadge.svelte";
   import Pagination from "#lib/components/shared/Pagination.svelte";
   import EmptyState from "#lib/components/shared/EmptyState.svelte";
+  import LoadError from "#lib/components/shared/LoadError.svelte";
   import TableSkeleton from "#lib/components/shared/TableSkeleton.svelte";
   import ConfirmDialog from "#lib/components/shared/ConfirmDialog.svelte";
   import { formatDate, formatBytes } from "#lib/core/utils/format.js";
@@ -121,14 +122,17 @@
       goto("/", { replaceState: true });
       return;
     }
-    void statusFilter;
+    load();
+  });
+
+  function load() {
     if (accountId == null) return;
     store.fetchRegions(accountId, {
       page: 1,
       limit: prefs.pageSize,
       isActive: statusFilter === 'all' ? undefined : statusFilter === 'active',
-    });
-  });
+    }).catch(() => { /* the store has the error */ });
+  }
 
   function deactivate(region: { id: number; name: string; isActive: boolean }) {
     if (!region.isActive || !auth.guard("regions", "update")) return;
@@ -199,6 +203,8 @@
         { width: 'w-12' },
       ]}
     />
+  {:else if store.error}
+    <LoadError message={store.error} onRetry={load} />
   {:else if filteredRegions.length === 0}
     <EmptyState title="No regions" description={hasFilter ? 'No regions match the current filters.' : undefined} action={!hasFilter && auth.can('regions', 'create') ? { label: 'Create Region', href: '/regions/create' } : undefined} />
   {:else}

@@ -9,6 +9,7 @@
   import { Input } from '#lib/components/ui/input/index.js'
   import Pagination from '#lib/components/shared/Pagination.svelte'
   import EmptyState from '#lib/components/shared/EmptyState.svelte'
+  import LoadError from '#lib/components/shared/LoadError.svelte'
   import TableSkeleton from '#lib/components/shared/TableSkeleton.svelte'
   import { showErrorToast } from '#lib/core/utils/toast.js'
   import StatusBadge from '#lib/components/shared/StatusBadge.svelte'
@@ -39,7 +40,7 @@
       accountId, page, prefs.pageSize,
       activeSearch || undefined,
       statusFilter === 'all' ? undefined : statusFilter === 'active',
-    )
+    ).catch(() => { /* the store has the error */ })
   }
 
   const debouncedApplySearch = debounce(() => {
@@ -105,6 +106,8 @@
         { width: 'w-16', height: 'h-5' },
       ]}
     />
+  {:else if userStore.error}
+    <LoadError message={userStore.error} onRetry={() => fetchPage()} />
   {:else if userStore.users.length === 0}
     <EmptyState title="No users" description={hasFilter ? 'No users match the current filters.' : 'No users found for this account.'} action={!hasFilter && auth.can('users', 'create') ? { label: 'Add User', href: '/users/create' } : undefined} />
   {:else}

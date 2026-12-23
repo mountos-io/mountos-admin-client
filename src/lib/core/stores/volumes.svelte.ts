@@ -7,6 +7,7 @@ import { api } from './client.svelte'
 
 let volumes = $state<Volume[]>([])
 let loading = $state(false)
+let error = $state('')
 let totalPages = $state(0)
 let currentPage = $state(1)
 let fetchCtrl: AbortController | null = null
@@ -30,6 +31,7 @@ async function fetchVolumes({
   fetchCtrl?.abort()
   const ctrl = fetchCtrl = new AbortController()
   loading = true
+  error = ''
   try {
     const res = await api.volumes.list({ accountId, page, limit, regionId, metadataClusterId, storageId, volumeType, locked, isActive }, ctrl.signal)
     volumes = res.items
@@ -37,6 +39,7 @@ async function fetchVolumes({
     currentPage = res.pagination?.page ?? 1
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
+    if (fetchCtrl === ctrl) error = (e as Error).message || 'Failed to load volumes'
     throw e
   } finally {
     if (fetchCtrl === ctrl) loading = false
@@ -127,6 +130,7 @@ export function useVolumes() {
   return {
     get volumes() { return volumes },
     get loading() { return loading },
+    get error() { return error },
     get totalPages() { return totalPages },
     get currentPage() { return currentPage },
     fetchVolumes,

@@ -15,6 +15,7 @@
   import { Skeleton } from '#lib/components/ui/skeleton/index.js'
   import ListSkeleton from '#lib/components/shared/ListSkeleton.svelte'
   import EmptyState from '#lib/components/shared/EmptyState.svelte'
+  import LoadError from '#lib/components/shared/LoadError.svelte'
   import UsersIcon from '@lucide/svelte/icons/users'
   import DatabaseIcon from '@lucide/svelte/icons/database'
   import GlobeIcon from '@lucide/svelte/icons/globe'
@@ -292,6 +293,8 @@
             <div class="audit-content-scroll">
               {#if auditStore.loading && auditStore.logs.length === 0}
                 <ListSkeleton rows={5} class="py-2" />
+              {:else if auditStore.error && auditStore.logs.length === 0}
+                <LoadError message={auditStore.error} />
               {:else if auditStore.logs.length === 0}
                 <div class="flex items-center justify-center py-16 text-sm text-muted-foreground">No recent activity</div>
               {:else}

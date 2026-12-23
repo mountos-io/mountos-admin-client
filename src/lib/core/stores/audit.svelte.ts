@@ -3,6 +3,7 @@ import { api } from './client.svelte'
 
 let logs = $state<AuditLog[]>([])
 let loading = $state(false)
+let error = $state('')
 let nextCursor = $state<number | null>(null)
 let hasMore = $derived(nextCursor !== null)
 let fetchCtrl: AbortController | null = null
@@ -11,6 +12,7 @@ async function fetchLogs(opts: { accountId: number; subject?: string; limit?: nu
   fetchCtrl?.abort()
   const ctrl = fetchCtrl = new AbortController()
   loading = true
+  error = ''
   try {
     const cursor = opts.reset ? undefined : nextCursor ?? undefined
     const res = await api.auditLogs.list({
@@ -27,6 +29,7 @@ async function fetchLogs(opts: { accountId: number; subject?: string; limit?: nu
     nextCursor = res.nextCursor
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
+    if (fetchCtrl === ctrl) error = (e as Error).message || 'Failed to load audit logs'
     throw e
   } finally {
     if (fetchCtrl === ctrl) loading = false
@@ -45,6 +48,7 @@ export function useAuditLogs() {
   return {
     get logs() { return logs },
     get loading() { return loading },
+    get error() { return error },
     get hasMore() { return hasMore },
     fetchLogs,
     reset,

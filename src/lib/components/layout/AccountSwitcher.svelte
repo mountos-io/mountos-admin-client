@@ -106,7 +106,7 @@
           </button>
         {/each}
         {#if filtered.length === 0}
-          <p class="px-3 py-4 text-center text-sm text-muted-foreground">No accounts found</p>
+          <p class="px-3 py-4 text-center text-sm text-muted-foreground">{store.error ? 'The accounts did not load.' : 'No accounts found'}</p>
         {/if}
       </div>
       <div class="border-t p-2">

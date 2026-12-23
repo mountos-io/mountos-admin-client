@@ -6,6 +6,7 @@ import { api } from './client.svelte'
 
 let users = $state<User[]>([])
 let loading = $state(false)
+let error = $state('')
 let totalPages = $state(0)
 let currentPage = $state(1)
 let fetchCtrl: AbortController | null = null
@@ -14,6 +15,7 @@ async function fetchUsers(accountId: number, page = 1, limit = 20, search?: stri
   fetchCtrl?.abort()
   const ctrl = fetchCtrl = new AbortController()
   loading = true
+  error = ''
   try {
     const res = await api.users.list({ accountId, search, page, limit, isActive }, ctrl.signal)
     users = res.items
@@ -21,6 +23,7 @@ async function fetchUsers(accountId: number, page = 1, limit = 20, search?: stri
     currentPage = res.pagination?.page ?? 1
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
+    if (fetchCtrl === ctrl) error = (e as Error).message || 'Failed to load users'
     throw e
   } finally {
     if (fetchCtrl === ctrl) loading = false
@@ -107,6 +110,7 @@ export function useUsers() {
   return {
     get users() { return users },
     get loading() { return loading },
+    get error() { return error },
     get totalPages() { return totalPages },
     get currentPage() { return currentPage },
     fetchUsers,

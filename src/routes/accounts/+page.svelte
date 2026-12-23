@@ -8,6 +8,7 @@
   import StatusBadge from '#lib/components/shared/StatusBadge.svelte'
   import Pagination from '#lib/components/shared/Pagination.svelte'
   import EmptyState from '#lib/components/shared/EmptyState.svelte'
+  import LoadError from '#lib/components/shared/LoadError.svelte'
   import TableSkeleton from '#lib/components/shared/TableSkeleton.svelte'
   import { formatDate } from '#lib/core/utils/format.js'
   import { showErrorToast } from '#lib/core/utils/toast.js'
@@ -36,13 +37,16 @@
       goto('/', { replaceState: true })
       return
     }
-    void statusFilter
+    load()
+  })
+
+  function load() {
     store.fetchAccounts({
       page: 1,
       limit: prefs.pageSize,
       isActive: statusFilter === 'all' ? undefined : statusFilter === 'active',
-    })
-  })
+    }).catch(() => { /* the store has the error */ })
+  }
 </script>
 
 <svelte:head><title>Accounts · mountOS Admin</title></svelte:head>
@@ -80,6 +84,8 @@
         { width: 'w-16' },
       ]}
     />
+  {:else if store.error}
+    <LoadError message={store.error} onRetry={load} />
   {:else if store.accounts.length === 0}
     <EmptyState title="No accounts" description={hasFilter ? 'No accounts match the current filter.' : 'No accounts have been created yet.'} action={!hasFilter && auth.can('accounts', 'create') ? { label: 'Create Account', href: '/accounts/create' } : undefined} />
   {:else}

@@ -6,6 +6,7 @@ import { api } from './client.svelte'
 
 let nodes = $state<ServiceNode[]>([])
 let loading = $state(false)
+let error = $state('')
 let selectedRegionId = $state<number | null>(null)
 // Account context for the cross-region (all-nodes) view; retained so refetch()
 // and polling re-issue the account-scoped request.
@@ -52,6 +53,7 @@ async function fetchNodes(regionId: number, opts: { metadataClusterId?: number }
   // Sync state so refetch() and getters reflect the active filter.
   if (opts.metadataClusterId !== undefined) metadataClusterFilter = opts.metadataClusterId
   loading = true
+  error = ''
   try {
     nodes = await api.serviceNodes.list(
       regionId,
@@ -63,6 +65,7 @@ async function fetchNodes(regionId: number, opts: { metadataClusterId?: number }
     )
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
+    if (fetchCtrl === ctrl) error = (e as Error).message || 'Failed to load nodes'
     throw e
   } finally {
     if (fetchCtrl === ctrl) loading = false
@@ -75,6 +78,7 @@ async function fetchAllNodes(accountId: number) {
   selectedRegionId = null
   allNodesAccountId = accountId
   loading = true
+  error = ''
   try {
     nodes = await api.nodes.list(
       accountId,
@@ -86,6 +90,7 @@ async function fetchAllNodes(accountId: number) {
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
     console.error('[nodes] fetchAllNodes failed:', e)
+    if (fetchCtrl === ctrl) error = (e as Error).message || 'Failed to load nodes'
     throw e
   } finally {
     if (fetchCtrl === ctrl) loading = false
@@ -205,6 +210,7 @@ export function useNodes() {
   return {
     get nodes() { return nodes },
     get loading() { return loading },
+    get error() { return error },
     get selectedRegionId() { return selectedRegionId },
     get serviceType() { return serviceType },
     get status() { return statusFilter },

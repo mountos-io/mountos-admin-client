@@ -14,6 +14,7 @@
   import { Checkbox } from '#lib/components/ui/checkbox/index.js'
   import Pagination from '#lib/components/shared/Pagination.svelte'
   import EmptyState from '#lib/components/shared/EmptyState.svelte'
+  import LoadError from '#lib/components/shared/LoadError.svelte'
   import TableSkeleton from '#lib/components/shared/TableSkeleton.svelte'
   import { formatBytes, formatQuota } from '#lib/core/utils/format.js'
   import { showErrorToast } from '#lib/core/utils/toast.js'
@@ -103,7 +104,7 @@
       volumeType: selectedVolumeType || undefined,
       locked: lockedOnly || undefined,
       isActive: statusFilter === 'all' ? undefined : statusFilter === 'active',
-    })
+    }).catch(() => { /* the store has the error */ })
   }
 
   function onRegionChange(v: string) {
@@ -111,7 +112,7 @@
     // Reset the cluster filter when region changes; load the new region's
     // clusters so the dependent dropdown has options before the user opens it.
     selectedClusterId = ''
-    if (v) clusterStore.fetchClusters(Number(v))
+    if (v) clusterStore.fetchClusters(Number(v)).catch(() => { /* the store has the error */ })
     if (v && selectedStorageId) {
       const s = storageStore.storages.find(s => String(s.id) === selectedStorageId)
       if (s && s.regionInfo.id !== Number(v)) selectedStorageId = ''
@@ -143,8 +144,8 @@
     }
     if (accountId) {
       if (filtersLoadedFor !== accountId) {
-        regionStore.fetchRegions(accountId, { page: 1, limit: 100 })
-        storageStore.fetchStorages({ accountId, page: 1, limit: 100 })
+        regionStore.fetchRegions(accountId, { page: 1, limit: 100 }).catch(() => { /* the store has the error */ })
+        storageStore.fetchStorages({ accountId, page: 1, limit: 100 }).catch(() => { /* the store has the error */ })
         filtersLoadedFor = accountId
       }
       // Refetch on any filter change (tracked via reactive reads).
@@ -255,7 +256,9 @@
           { width: 'w-16', height: 'h-5' },
         ]}
       />
-    {:else if volumeStore.volumes.length === 0}
+    {:else if volumeStore.error}
+    <LoadError message={volumeStore.error} onRetry={() => refetch()} />
+  {:else if volumeStore.volumes.length === 0}
       <EmptyState title="No volumes" description={hasFilter ? 'No volumes match the current filters.' : undefined} action={!hasFilter && canCreate ? { label: 'Create Volume', href: '/volumes/create' } : undefined} />
     {:else}
       <p class="sr-only" role="status" aria-live="polite">

@@ -14,6 +14,7 @@
   import FilterSelect from '#lib/components/shared/FilterSelect.svelte'
   import Pagination from '#lib/components/shared/Pagination.svelte'
   import EmptyState from '#lib/components/shared/EmptyState.svelte'
+  import LoadError from '#lib/components/shared/LoadError.svelte'
   import TableSkeleton from '#lib/components/shared/TableSkeleton.svelte'
   import { showErrorToast } from '#lib/core/utils/toast.js'
   import PageHeader from '#lib/components/shared/PageHeader.svelte'
@@ -76,7 +77,7 @@
   }
 
   function fetchPage(page = 1) {
-    if (accountId) storageStore.fetchStorages({ accountId, page, limit: prefs.pageSize, filters: buildFilters() })
+    if (accountId) storageStore.fetchStorages({ accountId, page, limit: prefs.pageSize, filters: buildFilters() }).catch(() => { /* the store has the error */ })
   }
 
   const debouncedApplySearch = debounce(() => {
@@ -96,7 +97,7 @@
     }
     if (accountId) {
       if (filtersLoadedFor !== accountId) {
-        regionStore.fetchRegions(accountId, { page: 1, limit: 100 })
+        regionStore.fetchRegions(accountId, { page: 1, limit: 100 }).catch(() => { /* the store has the error */ })
         filtersLoadedFor = accountId
       }
       void statusFilter
@@ -163,6 +164,8 @@
         { width: 'w-6' },
       ]}
     />
+  {:else if storageStore.error}
+    <LoadError message={storageStore.error} onRetry={() => fetchPage()} />
   {:else if storageStore.storages.length === 0}
     <EmptyState title="No storages" description={hasFilter ? 'No storages match the current filters.' : undefined} action={!hasFilter && auth.can('storages', 'create') ? { label: 'Create Storage', href: '/storages/create' } : undefined} />
   {:else}

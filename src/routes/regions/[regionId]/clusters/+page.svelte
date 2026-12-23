@@ -22,6 +22,7 @@
   import Input from '#lib/components/ui/input/input.svelte';
   import Label from '#lib/components/ui/label/label.svelte';
   import EmptyState from '#lib/components/shared/EmptyState.svelte';
+  import LoadError from '#lib/components/shared/LoadError.svelte';
   import InfoTip from '#lib/components/shared/InfoTip.svelte';
   import TableSkeleton from '#lib/components/shared/TableSkeleton.svelte';
   import DeactivateClusterDialog from '#lib/components/shared/DeactivateClusterDialog.svelte';
@@ -44,11 +45,16 @@
       return
     }
 
-    if (regionId) store.fetchClusters(regionId);
+    load();
   });
+
+  function load() {
+    if (regionId) store.fetchClusters(regionId).catch(() => { /* the store has the error */ });
+  }
 
   const clusters = $derived(store.clustersFor(regionId));
   const loading = $derived(store.isLoading(regionId));
+  const loadError = $derived(store.errorFor(regionId));
   let openMenuId = $state<number | null>(null);
   let renameTarget = $state<MetadataCluster | null>(null);
   let renameDraft = $state('');
@@ -175,6 +181,8 @@
             ...!auth.isUserRole ? [{ width: 'w-8' }] : []
           ]}
         />
+      {:else if loadError && clusters.length === 0}
+        <LoadError message={loadError} onRetry={load} />
       {:else if clusters.length === 0}
         <EmptyState title="No clusters" description="Create one to start grouping instances and volumes." />
       {:else}

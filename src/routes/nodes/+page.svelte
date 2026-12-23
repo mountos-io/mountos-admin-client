@@ -16,6 +16,7 @@
   import FilterSelect from '#lib/components/shared/FilterSelect.svelte'
   import Pagination from '#lib/components/shared/Pagination.svelte'
   import EmptyState from '#lib/components/shared/EmptyState.svelte'
+  import LoadError from '#lib/components/shared/LoadError.svelte'
   import TableSkeleton from '#lib/components/shared/TableSkeleton.svelte'
   import { showErrorToast } from '#lib/core/utils/toast.js'
   import { formatRelative, nodeStatusVariant, formatBinaryVersion } from '#lib/core/utils/format.js'
@@ -143,7 +144,7 @@
       goto('/', { replaceState: true })
       return
     }
-    if (accountStore.selectedAccountId != null) regionStore.fetchRegions(accountStore.selectedAccountId)
+    if (accountStore.selectedAccountId != null) regionStore.fetchRegions(accountStore.selectedAccountId).catch(() => { /* the store has the error */ })
   })
 
   // Resolve cluster names for the Cluster column in a single account-scoped call
@@ -173,6 +174,17 @@
     if (!selectedRegionId) nodeStore.fetchAllNodes(accountId).catch(() => { /* non-fatal */ })
   })
 
+  // The nodes of all regions load after the regions, so a failure of the regions leaves no nodes.
+  const loadError = $derived((!selectedRegionId && regionStore.error) || nodeStore.error)
+
+  function retry() {
+    const accountId = accountStore.selectedAccountId
+    if (selectedRegionId) nodeStore.fetchNodes(Number(selectedRegionId)).catch(() => { /* the store has the error */ })
+    else if (accountId == null) return
+    else if (regionStore.error) regionStore.fetchRegions(accountId).catch(() => { /* the store has the error */ })
+    else nodeStore.fetchAllNodes(accountId).catch(() => { /* the store has the error */ })
+  }
+
   function onRegionChange(v: string) {
     if (poll) { poll.stop(); poll = null; pollValue = '' }
     selectedRegionId = v
@@ -180,7 +192,7 @@
     nodeStore.clearFilters()
     // Region selected → fetch that region; clearing it falls back to the
     // account-scoped all-nodes effect above.
-    if (v) nodeStore.fetchNodes(Number(v))
+    if (v) nodeStore.fetchNodes(Number(v)).catch(() => { /* the store has the error */ })
   }
 
   function onTypeChange(v: string) {
@@ -289,6 +301,8 @@
             { width: 'w-20', class: 'hidden lg:table-cell' },
           ]}
     />
+  {:else if loadError && nodeStore.nodes.length === 0}
+    <LoadError message={loadError} onRetry={retry} />
   {:else if nodeStore.nodes.length === 0}
     <EmptyState title="No nodes" description="No nodes found matching the current filters." />
   {:else}

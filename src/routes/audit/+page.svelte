@@ -8,6 +8,7 @@
   import { Badge } from '#lib/components/ui/badge/index.js'
   import { Input } from '#lib/components/ui/input/index.js'
   import EmptyState from '#lib/components/shared/EmptyState.svelte'
+  import LoadError from '#lib/components/shared/LoadError.svelte'
   import TableSkeleton from '#lib/components/shared/TableSkeleton.svelte'
   import { formatRelative } from '#lib/core/utils/format.js'
   import { getSubjectColor } from '#lib/core/utils/subjects.js'
@@ -42,9 +43,13 @@
       goto('/', { replaceState: true })
       return
     }
-    if (accountId == null) return
-    store.fetchLogs({ accountId, subject: appliedSubject || undefined, reset: true })
+    load()
   })
+
+  function load() {
+    if (accountId == null) return
+    store.fetchLogs({ accountId, subject: appliedSubject || undefined, reset: true }).catch(() => { /* the store has the error */ })
+  }
 
   function userInfo(log: { data?: unknown }): { user_name?: string; user_id?: string } {
     const info = (log.data as { user_info?: { user_name?: string; user_id?: string } } | undefined)?.user_info
@@ -63,7 +68,7 @@
 
   function loadMore() {
     if (accountId == null) return
-    store.fetchLogs({ accountId, subject: appliedSubject || undefined })
+    store.fetchLogs({ accountId, subject: appliedSubject || undefined }).catch(() => { /* the store has the error */ })
   }
 </script>
 
@@ -103,6 +108,8 @@
         { width: 'w-20' },
       ]}
     />
+  {:else if store.error && store.logs.length === 0}
+    <LoadError message={store.error} onRetry={load} />
   {:else if store.logs.length === 0}
     <EmptyState title="No audit logs" description={emptyDescription} />
   {:else}

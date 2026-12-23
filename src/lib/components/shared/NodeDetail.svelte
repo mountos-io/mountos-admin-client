@@ -598,6 +598,7 @@
           <ActivityFeed
             logs={auditStore.logs}
             loading={auditStore.loading}
+            error={auditStore.error}
             hasMore={auditStore.hasMore}
             onLoadMore={() => auditStore.fetchLogs(regionId, { node: nodeId })}
           />

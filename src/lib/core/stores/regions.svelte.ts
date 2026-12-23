@@ -3,6 +3,7 @@ import { api } from './client.svelte'
 
 let regions = $state<Region[]>([])
 let loading = $state(false)
+let error = $state('')
 let totalPages = $state(0)
 let currentPage = $state(1)
 let fetchCtrl: AbortController | null = null
@@ -15,6 +16,7 @@ async function fetchRegions(accountId: number, { page = 1, limit = 20, isActive 
   const ctrl = fetchCtrl = new AbortController()
   lastAccountId = accountId
   loading = true
+  error = ''
   try {
     const res = await api.regions.list({ accountId, page, limit, isActive }, ctrl.signal)
     regions = res.items
@@ -22,6 +24,7 @@ async function fetchRegions(accountId: number, { page = 1, limit = 20, isActive 
     currentPage = res.pagination?.page ?? 1
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
+    if (fetchCtrl === ctrl) error = (e as Error).message || 'Failed to load regions'
     throw e
   } finally {
     if (fetchCtrl === ctrl) loading = false
@@ -49,6 +52,7 @@ export function useRegions() {
   return {
     get regions() { return regions },
     get loading() { return loading },
+    get error() { return error },
     get totalPages() { return totalPages },
     get currentPage() { return currentPage },
     fetchRegions,

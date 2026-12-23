@@ -193,7 +193,7 @@
           </div>
           <div class="space-y-2">
             <Label id="region-label">Region</Label>
-            <Combobox options={regionOptions} bind:value={regionId} placeholder="Select region..." emptyText="No regions found." aria-labelledby="region-label" />
+            <Combobox options={regionOptions} bind:value={regionId} placeholder="Select region..." emptyText={regionStore.error ? 'The regions did not load.' : 'No regions found.'} aria-labelledby="region-label" />
           </div>
           <div class="space-y-2">
             <div class="flex items-center gap-2">

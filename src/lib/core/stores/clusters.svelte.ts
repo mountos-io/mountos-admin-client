@@ -12,6 +12,7 @@ import { api } from './client.svelte'
 // aborted by a fetch for region B.
 let clustersByRegion = $state<Record<number, MetadataCluster[]>>({})
 let loadingByRegion = $state<Record<number, boolean>>({})
+let errorByRegion = $state<Record<number, string>>({})
 let allLoading = $state(false)
 const fetchCtrls: Record<number, AbortController | null> = {}
 let allCtrl: AbortController | null = null
@@ -49,6 +50,7 @@ async function fetchClusters(regionId: number, opts: { page?: number; limit?: nu
   const ctrl = new AbortController()
   fetchCtrls[regionId] = ctrl
   loadingByRegion[regionId] = true
+  errorByRegion[regionId] = ''
   try {
     const res = await api.metadataClusters.list(regionId, {
       page: opts.page ?? 1,
@@ -58,6 +60,7 @@ async function fetchClusters(regionId: number, opts: { page?: number; limit?: nu
     clustersByRegion[regionId] = res.items
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
+    if (fetchCtrls[regionId] === ctrl) errorByRegion[regionId] = (e as Error).message || 'Failed to load clusters'
     throw e
   } finally {
     if (fetchCtrls[regionId] === ctrl) loadingByRegion[regionId] = false
@@ -105,6 +108,9 @@ export function useClusters() {
     },
     isLoading(regionId: number) {
       return loadingByRegion[regionId] ?? false
+    },
+    errorFor(regionId: number) {
+      return errorByRegion[regionId] ?? ''
     },
     isLoadingAll() {
       return allLoading
