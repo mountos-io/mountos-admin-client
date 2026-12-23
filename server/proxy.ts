@@ -4,7 +4,7 @@ import { TokenSigner, requestTarget, signDashboardUser } from '@mountos-io/admin
 import type { DashboardUser } from '@mountos-io/admin-sdk'
 import type { AdminUser } from './types'
 import { ROLE } from './types'
-import { bodyObject, upstreamTarget } from './request'
+import { bodyObject, foldName, upstreamTarget } from './request'
 import { checkSigningKeyText } from '../src/lib/core/auth/jwt-keys'
 
 const APPSERV_URL = process.env.MOUNTOS_APPSERV_URL ?? 'http://localhost:8080'
@@ -53,17 +53,9 @@ const AUDIT_LOG_LIST_PATH = /^\/api\/v1\/audit-logs\/list$/
 // method actually reads, or it is silently dropped.
 const METHOD_QUERY = 'QUERY'
 
-// Appserv matches the field names of a JSON body without case, and the last
-// match wins. Each check of a body here must do the same. Upper case comes
-// first: it folds the long s (U+017F) to S, as appserv does.
-function sameField(a: string, b: string): boolean {
-  const fold = (s: string) => s.toUpperCase().toLowerCase()
-  return fold(a) === fold(b)
-}
-
 // Sets one field of a body and removes each other spelling of its name.
 export function setBodyField(body: string | undefined, key: string, value: unknown): string {
-  const fields = Object.entries(bodyObject(body) ?? {}).filter(([name]) => !sameField(name, key))
+  const fields = Object.entries(bodyObject(body) ?? {}).filter(([name]) => foldName(name) !== foldName(key))
   return JSON.stringify({ ...Object.fromEntries(fields), [key]: value })
 }
 
@@ -91,7 +83,7 @@ function hasField(obj: unknown, path: string): boolean {
   const [name, ...rest] = path.split('.')
   if (!obj || typeof obj !== 'object') return false
   return Object.entries(obj).some(([key, value]) =>
-    sameField(key, name) && (rest.length ? hasField(value, rest.join('.')) : true))
+    foldName(key) === foldName(name) && (rest.length ? hasField(value, rest.join('.')) : true))
 }
 
 type CheckedBody = { body: string | undefined; error?: undefined; status?: undefined } | { body?: undefined; error: string; status: 400 | 403 }
@@ -118,7 +110,12 @@ proxy.all('/api/v1/*', async (c) => {
   const { path: upstreamPath, query } = target
 
   const method = c.req.method
-  let body = ['GET', 'HEAD'].includes(method) ? undefined : await c.req.text()
+  const sentBody = ['GET', 'HEAD'].includes(method) ? undefined : await c.req.text()
+  const fields = bodyObject(sentBody)
+  if (!fields) return c.json({ status: 'failure', message: 'invalid request body' }, 400)
+  // Written from the checked object: in a body with the same name two times, the
+  // checks see only the last value.
+  let body = sentBody?.trim() ? JSON.stringify(fields) : undefined
 
   const adminUser = c.get('mountosUser') as AdminUser | undefined
   if (adminUser?.role === ROLE.user) {

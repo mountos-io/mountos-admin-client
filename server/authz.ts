@@ -28,7 +28,7 @@
 // =============================================================================
 import type { MiddlewareHandler } from 'hono'
 import { dashboardAuth } from './auth'
-import { bodyObject } from './request'
+import { bodyObject, foldName, requestedAccount } from './request'
 import { Cap, ROLE } from './types'
 
 const SLUG_TO_RESOURCE: Record<string, string> = {
@@ -159,15 +159,16 @@ export const authz: MiddlewareHandler = async (c, next) => {
       let qAccountId: unknown = c.req.query('accountId')
       if (c.req.method === 'QUERY') {
         const params = bodyObject(await c.req.text())
-        if (!params) return c.json({ status: 'failure', message: 'the request body is not a JSON object' }, 400)
-        qAccountId = params.accountId
+        if (!params) return c.json({ status: 'failure', message: 'invalid request body' }, 400)
+        qAccountId = Object.entries(params).find(([name]) => foldName(name) === 'accountid')?.[1]
       }
-      if (qAccountId && Number(qAccountId) !== user.accountId) {
+      const account = requestedAccount(qAccountId)
+      if (account !== undefined && account !== user.accountId) {
         return c.json({ status: 'failure', message: 'forbidden' }, 403)
       }
       // Top-level account lists require accountId unless globally scoped;
       // region-scoped sub-resource lists are exempt (scoped by the region path).
-      if (!qAccountId && isTopLevelList(c.req.path) && !GLOBAL_RESOURCES.has(resource)) {
+      if (account === undefined && isTopLevelList(c.req.path) && !GLOBAL_RESOURCES.has(resource)) {
         return c.json({ status: 'failure', message: 'forbidden' }, 403)
       }
     }

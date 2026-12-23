@@ -47,7 +47,7 @@ describe('the access checks and the request to appserv use one path and one quer
     const [{ dashboardAuth }, { authz }, { proxy }, { requireCanonicalRequest }] = await Promise.all([
       import('./auth'), import('./authz'), import('./proxy'), import('./request'),
     ])
-    vi.spyOn(dashboardAuth, 'resolveCapabilities').mockReturnValue({ volumes: Cap.R | Cap.C } as never)
+    vi.spyOn(dashboardAuth, 'resolveCapabilities').mockImplementation(r => ({ volumes: r === ROLE.superadmin ? Cap.R | Cap.C | Cap.U : Cap.R | Cap.C }) as never)
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     app = new Hono()
     app.use('/api/v1/*', requireCanonicalRequest)
@@ -99,10 +99,10 @@ describe('the access checks and the request to appserv use one path and one quer
 
   it('accepts each id format of the API', async () => {
     role = ROLE.superadmin
-    for (const id of ['5', 'BLK_4x7f000001-9100', '0190b2c8-7a4e-7c1d-8f00-0123456789ab', 'dev-1.2']) {
+    for (const id of ['5', 'BLK_4x7f000001-9100', 'META_6x20010db8000000000000000000000001-9200', '0190b2c8-7a4e-7c1d-8f00-0123456789ab', 'dev-1.2', '1.a-b', 'tmp_00000000000000ff']) {
       expect((await app.request(`http://dashboard.test/api/v1/volumes/${id}`)).status).toBe(200)
     }
-    expect(sent).toHaveLength(4)
+    expect(sent).toHaveLength(7)
   })
 
   it('reads the account of a QUERY request from its body, as appserv does', async () => {
@@ -110,10 +110,48 @@ describe('the access checks and the request to appserv use one path and one quer
     const query = (body: string) => app.request('http://dashboard.test/api/v1/volumes/list?accountId=1', { method: 'QUERY', body })
     expect((await query('{"accountId":9}')).status).toBe(403)
     expect((await query('{"accountId":9} x')).status).toBe(400)
+    // A list with no account in the body is refused, as a GET without the parameter.
     expect((await query('{}')).status).toBe(403)
+    expect((await query('')).status).toBe(403)
+    expect((await query('{"accountId":null}')).status).toBe(403)
+    expect((await query('{"ACCOUNTID":9}')).status).toBe(403)
+    expect((await query('{"account\u0049d":9}')).status).toBe(403)
+    for (const value of ['[1]', '"1 "', '"0x1"', '"1e0"', 'true', '{"a":1}']) {
+      expect((await query(`{"accountId":${value}}`)).status).toBe(403)
+    }
     expect(sent).toHaveLength(0)
     expect((await query('{"accountId":1}')).status).toBe(200)
     expect(sent[0].init.body).toBe('{"accountId":1}')
+  })
+
+  it.each([
+    '{"accountId":1,"ACCOUNTID":9}',
+    '{"name":"v","NAME":"w"}',
+    '{"name":"v","expiry\u017feconds":1,"expirySeconds":2}',
+    '{"retention":{"dataDays":1,"datadays":2}}',
+    '{"list":[{"a":1,"A":2}]}',
+    '{"name":"v"} {"name":"w"}',
+    '{"id":9007199254740993}',
+    '{"id":1e999}',
+    '[]', 'null', '"x"', '{',
+  ])('refuses the body %s for each role and method', async body => {
+    for (const r of [ROLE.user, ROLE.superadmin]) {
+      role = r
+      for (const [method, path] of [['QUERY', 'volumes/list?accountId=1'], ['POST', 'volumes/create'], ['PUT', 'volumes/5/edit']]) {
+        const res = await app.request('http://dashboard.test/api/v1/' + path, { method, body })
+        expect(res.status).toBe(400)
+      }
+    }
+    expect(sent).toHaveLength(0)
+  })
+
+  it('sends the checked object, and no body for an empty one', async () => {
+    role = ROLE.superadmin
+    const post = (body?: string) => app.request('http://dashboard.test/api/v1/volumes/5/lock', { method: 'POST', body })
+    await post('{"a":1,"a":2, "quota":1152921504606847000,"f":0.25}')
+    await post()
+    await post(' ')
+    expect(sent.map(s => s.init.body)).toEqual(['{"a":2,"quota":1152921504606847000,"f":0.25}', undefined, undefined])
   })
 
   it('refuses a method in another letter case or with no rule', async () => {

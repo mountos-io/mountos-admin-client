@@ -21,7 +21,7 @@ export function upstreamTarget(c: Context): { path: string; query: URLSearchPara
   if (url.pathname !== path) return null
   const names = new Set<string>()
   for (const name of url.searchParams.keys()) {
-    const folded = name.toLowerCase()
+    const folded = foldName(name)
     if (names.has(folded)) return null
     names.add(folded)
   }
@@ -37,16 +37,51 @@ export const requireCanonicalRequest: MiddlewareHandler = async (c, next) => {
   return c.json({ status: 'failure', message: 'invalid request path or query' }, 400)
 }
 
-// Returns the JSON object of a body, or null for a body that is not one JSON
-// object. Appserv reads only the first value of a body, so text after it must
-// not hide the object from the checks here.
+// Folds a name as appserv does when it matches a field without case. Upper case
+// comes first: it folds the long s (U+017F) to S.
+export function foldName(name: string): string {
+  return name.toUpperCase().toLowerCase()
+}
+
+// Reports whether one object, at any depth, has two spellings of one name.
+function hasRepeatedName(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false
+  if (!Array.isArray(value)) {
+    const names = Object.keys(value)
+    if (new Set(names.map(foldName)).size !== names.length) return true
+  }
+  return Object.values(value).some(hasRepeatedName)
+}
+
+// A number that changes when it is written again would send another value than
+// the client wrote, for example an integer above 2^53.
+function exactNumber(_name: string, value: unknown, context?: { source?: string }): unknown {
+  if (typeof value === 'number' && (!Number.isFinite(value) || Number.isInteger(value) && !Number.isSafeInteger(value))
+    && JSON.stringify(value) !== context?.source) {
+    throw new RangeError('number out of range')
+  }
+  return value
+}
+
+// Returns the JSON object of a request body, or null for a body that must be
+// refused. An empty body is an empty object. Appserv reads the first value of a
+// body only, matches the names without case, and uses the last match. So text
+// after the object and two spellings of one name are refused.
 export function bodyObject(body: string | undefined): Record<string, unknown> | null {
   if (!body?.trim()) return {}
   try {
-    const parsed: unknown = JSON.parse(body)
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
+    const parsed: unknown = JSON.parse(body, exactNumber)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || hasRepeatedName(parsed)) return null
     return parsed as Record<string, unknown>
   } catch {
     return null
   }
+}
+
+// Returns the account that a request asks for: undefined for none, and NaN for
+// a value that is not a plain decimal number.
+export function requestedAccount(value: unknown): number | undefined {
+  if (value === undefined || value === null || value === '') return undefined
+  if (typeof value === 'number' || typeof value === 'string' && /^\d+$/.test(value)) return Number(value)
+  return NaN
 }
