@@ -115,7 +115,7 @@ describe('session routes and the state of the user', () => {
     app.route('/', await createLocalAuthRoutes({ webauthnManager: webauthn, stepUp: createStepUpMiddleware(webauthn) }))
     app.use('/api/*', auth)
     app.use('/api/*', createStepUpMiddleware(webauthn))
-    app.route('/', createRevokeRoute(true))
+    app.route('/', createRevokeRoute(webauthn, true))
     app.get('/api/v1/x', c => c.json({}))
     app.get('/api/v1/broken', () => { throw new Error('route') })
   })

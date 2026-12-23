@@ -19,9 +19,11 @@ export interface AdminUser {
 
 // Typed Hono context variables: middleware stashes the authenticated user
 // under 'mountosUser', and every handler/middleware reads it back typed.
+// 'mountosAuthTime' is the time of its sign-in, in seconds. A refresh keeps it.
 declare module 'hono' {
   interface ContextVariableMap {
     mountosUser: AdminUser
+    mountosAuthTime: number
   }
 }
 

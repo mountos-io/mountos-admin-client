@@ -309,6 +309,18 @@
                   )}
                 >Revoke Sessions</Button>
               {/if}
+              {#if auth.user?.role === ROLE.superadmin && user.username && user.accountId === 0 && user.username !== auth.user.username}
+                <Button variant="outline" size="sm" onclick={() => dialog.confirm(
+                    'Remove Passkeys',
+                    `Remove all admin dashboard passkeys of "${(user!).username}" and end the sessions? They sign in without a passkey next time.`,
+                    async () => {
+                      await store.removeAdminPasskeys({ username: (user!).username! });
+                      showSuccessToast('Passkeys removed');
+                    },
+                    'destructive'
+                  )}
+                >Remove Passkeys</Button>
+              {/if}
               {#if localLoginEnabled}
                 {#if inviteStatus === 'none'}
                   <Button variant="outline" size="sm" onclick={sendInvite} disabled={inviteSubmitting}>

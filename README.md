@@ -94,6 +94,43 @@ The seeded admin can log in with password alone and enable TOTP afterward
 from settings — every other admin account, created via invite, must finish
 TOTP setup before it gets a session.
 
+### Lost Passkeys
+
+An admin can have up to 4 passkeys. A further passkey needs a proof: an
+existing passkey, an authenticator or backup code (native login), or a sign-in
+not older than 5 minutes.
+
+A superadmin can remove the passkeys of another admin: for a native login in
+Settings, Invite Admin, Remove Passkeys, and for a Provider admin on the user
+page. This also ends the sessions of that admin, and the server writes a log
+line that starts with `audit:`.
+
+When the only superadmin has lost all passkeys, an operator removes them in
+Redis. `REDIS_URL` is the value that the admin server uses.
+
+1. Find the passkey id and the session name.
+   - Native login: run the query below in the `mountos-portal` database. The
+     passkey id is `<id>` and the session name is `local:<id>`.
+     ```sh
+     psql "$MOUNTOS_PORTAL_DATABASE_URL" -c "SELECT id FROM portal_users WHERE email = 'you@example.com'"
+     ```
+   - Provider sign-in: the session name is the `username` claim. The passkey id
+     is the `sub` claim, which this command also gives:
+     ```sh
+     redis-cli -u "$REDIS_URL" GET "mountos:webauthn:owner:<username>"
+     ```
+2. End the sessions. 604860 is the refresh token life of 7 days plus 60
+   seconds. Use a larger value when the Provider sets a longer life.
+   ```sh
+   redis-cli -u "$REDIS_URL" SET "mountos:revoked:<session name>" "$(date +%s)" EX 604860
+   ```
+3. Remove the passkeys. The answer is 1 or 2. An answer of 0 means that the
+   passkey id is not correct.
+   ```sh
+   redis-cli -u "$REDIS_URL" DEL "mountos:webauthn:creds:<passkey id>" "mountos:webauthn:register:<passkey id>"
+   ```
+4. Sign in again and add a new passkey. The first passkey needs no other proof.
+
 ### Test Token Generation
 
 ```sh

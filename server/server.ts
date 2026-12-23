@@ -16,14 +16,17 @@ import { auth } from './middleware'
 import { authz } from './authz'
 import { proxy } from './proxy'
 import { requireCanonicalRequest } from './request'
-import { WebAuthnManager, summarizeUserAgent } from './webauthn'
+import { WebAuthnManager } from './webauthn'
+import { createPasskeyRoutes } from './passkeyroutes'
 import { createStepUpMiddleware } from './stepup'
 import { getReleases } from './releases'
 import { createRateLimiter } from './ratelimit'
 import { createThrottle } from './throttle'
-import { registry, metricsMiddleware, webauthnOpsTotal } from './metrics'
+import { registry, metricsMiddleware } from './metrics'
 import { createRevokeRoute, createSessionRoutes } from './sessionroutes'
-import { LOCAL_LOGIN_ENABLED } from './localauth/config'
+import { LOCAL_LOGIN_ENABLED, loadLocalAuthConfig } from './localauth/config'
+import { portalDb } from './localauth/db'
+import { PortalStore } from './localauth/store'
 import { createLocalAuthRoutes } from './localauth/routes'
 
 await bootstrap()
@@ -157,46 +160,7 @@ app.use('/api/*', auth)
 app.use('/api/v1/*', createThrottle(providerThrottleConfig))
 app.use('/api/v1/*', authz)
 
-// WebAuthn ceremony endpoints (before step-up; chicken-and-egg)
-app.post('/api/webauthn/register/options', async (c) => {
-  const user = c.get('mountosUser')
-  const existing = await webauthnManager.listCredentials(user.id)
-  const options = await webauthnManager.generateRegistrationOptions(user.id, user.name, existing)
-  return c.json(options)
-})
-
-app.post('/api/webauthn/register/verify', async (c) => {
-  try {
-    const { response } = await c.req.json()
-    const user = c.get('mountosUser')
-    const { publicKey: _, ...cred } = await webauthnManager.verifyRegistration(user.id, response, summarizeUserAgent(c.req.header('user-agent')))
-    webauthnOpsTotal.inc({ op: 'register', result: 'success' })
-    return c.json(cred)
-  } catch (e) {
-    console.error('WebAuthn register/verify failed:', e)
-    webauthnOpsTotal.inc({ op: 'register', result: 'failure' })
-    return c.json({ status: 'failure', message: 'registration failed' }, 400)
-  }
-})
-
-app.post('/api/webauthn/authenticate/options', async (c) => {
-  const user = c.get('mountosUser')
-  const options = await webauthnManager.generateAuthenticationOptions(user.id)
-  return c.json(options)
-})
-
-app.post('/api/webauthn/authenticate/verify', async (c) => {
-  try {
-    const { response } = await c.req.json()
-    const user = c.get('mountosUser')
-    const stepUpToken = await webauthnManager.verifyAuthentication(user.id, response)
-    webauthnOpsTotal.inc({ op: 'authenticate', result: 'success' })
-    return c.json({ stepUpToken })
-  } catch {
-    webauthnOpsTotal.inc({ op: 'authenticate', result: 'failure' })
-    return c.json({ status: 'failure', message: 'authentication failed' }, 400)
-  }
-})
+app.route('/', createPasskeyRoutes({ webauthnManager, portal: LOCAL_LOGIN_ENABLED ? { store: new PortalStore(portalDb()), cfg: loadLocalAuthConfig() } : undefined }))
 
 app.get('/api/webauthn/credentials', async (c) => {
   const user = c.get('mountosUser')
@@ -224,7 +188,7 @@ app.get('/api/releases', async (c) => {
 
 app.use('/api/*', stepUpMiddleware)
 
-app.route('/', createRevokeRoute())
+app.route('/', createRevokeRoute(webauthnManager))
 
 app.delete('/api/webauthn/credentials/:id', async (c) => {
   const user = c.get('mountosUser')

@@ -58,8 +58,15 @@ async function searchUsers(accountId: number, search: string, signal?: AbortSign
 }
 
 // Raw fetch; targets auth-layer endpoint, not the /api/v1/* proxy
-async function revokeAdminSessions(target: { username: string; userId: number } | { email: string }) {
-  const res = await fetchWithStepUp('/api/auth/revoke-user', {
+const revokeAdminSessions = (target: { username: string; userId: number } | { email: string }) =>
+  postAuth('/api/auth/revoke-user', target, 'Failed to revoke sessions')
+
+// Also ends the sessions of the admin.
+const removeAdminPasskeys = (target: { username: string } | { email: string }) =>
+  postAuth('/api/auth/remove-passkeys', target, 'Failed to remove passkeys')
+
+async function postAuth(path: string, target: object, failure: string) {
+  const res = await fetchWithStepUp(path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...await authAdapter.getRequestHeaders() },
     body: JSON.stringify(target),
@@ -67,7 +74,7 @@ async function revokeAdminSessions(target: { username: string; userId: number } 
   })
   if (!res.ok) {
     const data = await res.json().catch(() => ({})) as Record<string, string>
-    throw new Error(data.message ?? 'Failed to revoke sessions')
+    throw new Error(data.message ?? failure)
   }
   return res.json()
 }
@@ -85,5 +92,6 @@ export function useUsers() {
     getUser,
     deactivateUser,
     revokeAdminSessions,
+    removeAdminPasskeys,
   }
 }

@@ -7,15 +7,30 @@ import {
 } from '@simplewebauthn/server'
 import type { AuthenticatorTransportFuture } from '@simplewebauthn/server'
 import type { WebAuthnConfig, StoredCredential } from './types'
+import { MAX_PASSKEYS } from '../src/lib/core/auth/passkeys'
 
 const KEY_CREDS = (uid: string) => `mountos:webauthn:creds:${uid}`
 const KEY_CHALLENGE = (uid: string) => `mountos:webauthn:challenge:${uid}`
+// Registration has its own challenge, because the authenticate route gives one without a proof.
+const KEY_REGISTER = (uid: string) => `mountos:webauthn:register:${uid}`
+// The user id of an admin, by session username. It finds the passkeys of a provider admin, who has
+// no portal record.
+const KEY_OWNER = (username: string) => `mountos:webauthn:owner:${username}`
 const KEY_STEPUP = (token: string) => `mountos:webauthn:stepup:${token}`
 
-const MAX_CREDENTIALS = 4
 const MAX_LABEL_LENGTH = 64
 const CHALLENGE_TTL = 120
 const STEPUP_TTL = 300
+
+// The one purpose of a step-up token that the general step-up does not accept.
+export const STEPUP_REGISTER = 'register'
+const stepUpValue = (userId: string, purpose = '') => JSON.stringify([userId, purpose])
+
+// The user has the maximum number of passkeys.
+export class PasskeyLimitError extends Error {}
+
+// The user has a passkey, and the registration started when there was none, so it has no proof.
+export class PasskeyProofError extends Error {}
 
 function validateLabel(label: unknown): string {
   if (typeof label !== 'string' || label.length === 0) return 'Security Key'
@@ -75,11 +90,8 @@ return 0`
 const LUA_ADD = `
 local raw = redis.call('GET', KEYS[1])
 local creds = raw and cjson.decode(raw) or {}
-local max = tonumber(ARGV[1])
-if #creds >= max then
-  table.sort(creds, function(a, b) return a.lastUsedAt < b.lastUsedAt end)
-  table.remove(creds, 1)
-end
+if #creds >= tonumber(ARGV[1]) then return -1 end
+if #creds > 0 and ARGV[3] ~= '1' then return -2 end
 creds[#creds+1] = cjson.decode(ARGV[2])
 redis.call('SET', KEYS[1], cjson.encode(creds))
 return 1`
@@ -103,7 +115,9 @@ export class WebAuthnManager {
 
   async listCredentials(userId: string): Promise<StoredCredential[]> {
     const raw = await this.redis.get(KEY_CREDS(userId))
-    return raw ? JSON.parse(raw) : []
+    if (!raw) return []
+    // cjson writes an empty list as an object.
+    return (JSON.parse(raw) as StoredCredential[]).map((c) => ({ ...c, transports: Array.isArray(c.transports) ? c.transports : [] }))
   }
 
   async hasCredentials(userId: string): Promise<boolean> {
@@ -111,6 +125,28 @@ export class WebAuthnManager {
     if (!raw) return false
     const creds = JSON.parse(raw)
     return Array.isArray(creds) && creds.length > 0
+  }
+
+  async setAdminOwner(username: string, userId: string): Promise<void> {
+    await this.redis.set(KEY_OWNER(username), userId)
+  }
+
+  async adminOwner(username: string): Promise<string | null> {
+    return this.redis.get(KEY_OWNER(username))
+  }
+
+  // Removes all passkeys of a user and its open registration. Returns the number of passkeys.
+  async deleteAllCredentials(userId: string): Promise<number> {
+    const count = (await this.listCredentials(userId)).length
+    await this.redis.del(KEY_CREDS(userId), KEY_REGISTER(userId))
+    return count
+  }
+
+  // Takes the challenge, so that it works once.
+  private async takeChallenge<T>(key: string): Promise<T> {
+    const raw = await this.redis.get(key)
+    if (!raw || await this.redis.del(key) !== 1) throw new Error('challenge expired')
+    return JSON.parse(raw) as T
   }
 
   async deleteCredential(userId: string, credentialId: string): Promise<boolean> {
@@ -124,6 +160,7 @@ export class WebAuthnManager {
     if (result === 0) throw new Error('credential not found')
   }
 
+  // The caller checks the proof when the user has a passkey.
   async generateRegistrationOptions(userId: string, userName: string, existing: StoredCredential[]) {
     const options = await generateRegistrationOptions({
       rpName: this.config.rpName,
@@ -140,8 +177,8 @@ export class WebAuthnManager {
       },
     })
     await this.redis.set(
-      KEY_CHALLENGE(userId),
-      JSON.stringify({ challenge: options.challenge }),
+      KEY_REGISTER(userId),
+      JSON.stringify({ challenge: options.challenge, proven: existing.length > 0 }),
       'EX', CHALLENGE_TTL,
     )
     return options
@@ -149,10 +186,7 @@ export class WebAuthnManager {
 
   async verifyRegistration(userId: string, response: unknown, label: unknown): Promise<StoredCredential> {
     const validatedLabel = validateLabel(label)
-    const raw = await this.redis.get(KEY_CHALLENGE(userId))
-    if (!raw) throw new Error('challenge expired')
-    await this.redis.del(KEY_CHALLENGE(userId))
-    const { challenge } = JSON.parse(raw)
+    const { challenge, proven } = await this.takeChallenge<{ challenge: string; proven: boolean }>(KEY_REGISTER(userId))
 
     const verification = await verifyRegistrationResponse({
       response: response as Parameters<typeof verifyRegistrationResponse>[0]['response'],
@@ -168,7 +202,7 @@ export class WebAuthnManager {
     const { credential } = verification.registrationInfo
     const now = new Date().toISOString()
     const stored: StoredCredential = {
-      id: Buffer.from(credential.id).toString('base64url'),
+      id: credential.id,
       publicKey: Buffer.from(credential.publicKey).toString('base64url'),
       counter: credential.counter,
       transports: (credential.transports ?? []) as string[],
@@ -177,8 +211,14 @@ export class WebAuthnManager {
       lastUsedAt: now,
     }
 
-    await this.redis.eval(LUA_ADD, 1, KEY_CREDS(userId), MAX_CREDENTIALS, JSON.stringify(stored))
+    await this.addCredential(userId, stored, proven)
     return stored
+  }
+
+  async addCredential(userId: string, cred: StoredCredential, proven: boolean): Promise<void> {
+    const result = await this.redis.eval(LUA_ADD, 1, KEY_CREDS(userId), MAX_PASSKEYS, JSON.stringify(cred), proven ? '1' : '0')
+    if (result === -1) throw new PasskeyLimitError('passkey limit reached')
+    if (result === -2) throw new PasskeyProofError('a further passkey needs a proof')
   }
 
   async generateAuthenticationOptions(userId: string) {
@@ -200,11 +240,9 @@ export class WebAuthnManager {
     return options
   }
 
-  async verifyAuthentication(userId: string, response: unknown): Promise<string> {
-    const raw = await this.redis.get(KEY_CHALLENGE(userId))
-    if (!raw) throw new Error('challenge expired')
-    await this.redis.del(KEY_CHALLENGE(userId))
-    const { challenge } = JSON.parse(raw)
+  // Returns a step-up token for the general step-up, or for the given purpose only.
+  async verifyAuthentication(userId: string, response: unknown, purpose?: string): Promise<string> {
+    const { challenge } = await this.takeChallenge<{ challenge: string }>(KEY_CHALLENGE(userId))
 
     const creds = await this.listCredentials(userId)
     const resp = response as Parameters<typeof verifyAuthenticationResponse>[0]['response']
@@ -234,13 +272,13 @@ export class WebAuthnManager {
     )
 
     const token = crypto.randomUUID()
-    await this.redis.set(KEY_STEPUP(token), userId, 'EX', STEPUP_TTL)
+    await this.redis.set(KEY_STEPUP(token), stepUpValue(userId, purpose), 'EX', STEPUP_TTL)
     return token
   }
 
-  async consumeStepUpToken(token: string, userId: string): Promise<boolean> {
+  async consumeStepUpToken(token: string, userId: string, purpose?: string): Promise<boolean> {
     const stored = await this.redis.get(KEY_STEPUP(token))
-    if (stored !== userId) return false
+    if (stored !== stepUpValue(userId, purpose)) return false
     const deleted = await this.redis.del(KEY_STEPUP(token))
     return deleted === 1
   }

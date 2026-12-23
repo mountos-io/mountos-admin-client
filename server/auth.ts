@@ -58,6 +58,9 @@ function requireEnv(name: string): string {
   return v
 }
 
+// The time of the sign-in. A token without the claim gives the time of its issue.
+const authTimeOf = (payload: jose.JWTPayload) => (payload.at as number | undefined) ?? payload.iat ?? 0
+
 function adminUserFromPayload(payload: jose.JWTPayload): AdminUser {
   const role = (payload.role as string) ?? ROLE.l2admin
   const user: AdminUser = {
@@ -194,16 +197,22 @@ class DashboardAuth {
   }
 
   async verifySessionToken(token: string): Promise<AdminUser> {
+    return (await this.readSessionToken(token)).user
+  }
+
+  async readSessionToken(token: string): Promise<{ user: AdminUser; authTime: number }> {
     const payload = await verifyJwt(token, this.sessionPub, { audience: AUD_SESSION })
-    await this.refuseRevoked(payload.username as string | undefined, (payload.at as number | undefined) ?? payload.iat ?? 0)
-    return adminUserFromPayload(payload)
+    const authTime = authTimeOf(payload)
+    await this.refuseRevoked(payload.username as string | undefined, authTime)
+    return { user: adminUserFromPayload(payload), authTime }
   }
 
   // A refresh token works once. It is used up only after the checks pass, so the caller can send
   // it again after a UserLookupError.
-  async consumeRefreshToken(token: string): Promise<{ user: AdminUser; account?: Account; authTime?: number }> {
+  async consumeRefreshToken(token: string): Promise<{ user: AdminUser; account?: Account; authTime: number }> {
     const payload = await verifyJwt(token, this.sessionPub, { audience: AUD_REFRESH })
-    await this.refuseRevoked(payload.username as string | undefined, (payload.at as number | undefined) ?? payload.iat ?? 0)
+    const authTime = authTimeOf(payload)
+    await this.refuseRevoked(payload.username as string | undefined, authTime)
     const key = `mountos:refresh:${payload.jti}`
     if (!payload.jti || !await this.redis.exists(key)) throw new Error('refresh token already consumed')
     const user = adminUserFromPayload(payload)
@@ -211,7 +220,7 @@ class DashboardAuth {
     // Of two requests with the same token, one deletes the key and the other one fails here.
     if (!await this.redis.del(key)) throw new Error('refresh token already consumed')
     if (user.username) await this.redis.srem(`mountos:user-refresh:${user.username}`, payload.jti)
-    return { user, account, authTime: payload.at as number | undefined }
+    return { user, account, authTime }
   }
 
   // Checks that the appserv user of a session is active, and for an account user also the

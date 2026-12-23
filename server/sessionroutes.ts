@@ -4,7 +4,7 @@ import { dashboardAuth, nowSeconds, SessionInactiveError, SessionRevokedError, U
 import { authFailuresTotal } from './metrics'
 import { setTokenCookies, clearTokenCookies, enrichUserResponse, issueSession, COOKIE_SESSION, COOKIE_REFRESH } from './session'
 import type { WebAuthnManager } from './webauthn'
-import { ROLE } from './types'
+import { ROLE, isAdmin } from './types'
 import { portalDb } from './localauth/db'
 import { LOCAL_LOGIN_ENABLED } from './localauth/config'
 import { PortalStore } from './localauth/store'
@@ -110,11 +110,44 @@ export function createSessionRoutes({ webauthnManager }: { webauthnManager: WebA
   return app
 }
 
-// Ends all sessions of one appserv user, or of the portal user with the given email. It runs after
-// the auth and step-up middleware. A portal user has its own session names, so userId finds the
-// portal records of the appserv user. A portal admin has no appserv user, so only its email finds it.
-export function createRevokeRoute(localLogin = LOCAL_LOGIN_ENABLED) {
+// The routes with which a superadmin takes access from another user. They run after the auth and
+// step-up middleware.
+export function createRevokeRoute(webauthnManager: WebAuthnManager, localLogin = LOCAL_LOGIN_ENABLED) {
   const app = new Hono()
+
+  // Removes all passkeys of another admin and ends its sessions. email names a portal admin and
+  // username names a provider admin.
+  app.post('/api/auth/remove-passkeys', async (c) => {
+    const caller = c.get('mountosUser')
+    if (caller.role !== ROLE.superadmin) return c.json({ status: 'failure', message: 'forbidden' }, 403)
+    const { username, email } = await c.req.json<{ username?: string; email?: string }>()
+    await dashboardAuth.requireActive(caller)
+    let id: string | null = null
+    let names: string[] = []
+    if (localLogin && typeof email === 'string' && email.trim() !== '') {
+      const portalUser = await new PortalStore(portalDb()).findByEmail(email.trim().toLowerCase())
+      if (portalUser && isAdmin(portalUser.role)) {
+        id = portalUser.id
+        names = portalSessionKeys(portalUser)
+      }
+    } else if (typeof username === 'string' && username) {
+      id = await webauthnManager.adminOwner(username)
+      names = [username]
+    } else {
+      return c.json({ status: 'failure', message: 'email or username required' }, 400)
+    }
+    if (id === caller.id) return c.json({ status: 'failure', message: 'remove your own passkeys in Settings, Security' }, 400)
+    if (!id || !await webauthnManager.hasCredentials(id)) return c.json({ status: 'failure', message: 'no admin with a passkey was found' }, 404)
+    // The sessions end first, so that none of them can add a passkey after the removal.
+    await Promise.all(names.map((name) => dashboardAuth.revokeUserSessions(name)))
+    const removed = await webauthnManager.deleteAllCredentials(id)
+    console.log(`audit: admin ${caller.id} removed ${removed} passkeys of admin ${id} and ended its sessions`)
+    return c.json({ status: 'success', removed })
+  })
+
+  // Ends all sessions of one appserv user, or of the portal user with the given email. A portal user
+  // has its own session names, so userId finds the portal records of the appserv user. A portal admin
+  // has no appserv user, so only its email finds it.
   app.post('/api/auth/revoke-user', async (c) => {
     const caller = c.get('mountosUser')
     if (caller.role !== ROLE.superadmin) return c.json({ status: 'failure', message: 'forbidden' }, 403)

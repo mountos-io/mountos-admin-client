@@ -1,6 +1,7 @@
 import { startRegistration, startAuthentication } from '@simplewebauthn/browser'
 import { authAdapter } from '#lib/config/auth.js'
 import type { WebAuthnState } from '#lib/core/auth/adapter.js'
+import { askPasskeyProof, type PasskeyProof } from '#lib/core/stores/stepup.svelte.js'
 
 interface ClientCredential {
   id: string
@@ -32,11 +33,27 @@ async function api(path: string, method = 'GET', body?: unknown, extraHeaders?: 
     // Callers that need to distinguish a step-up challenge (e.g. deleting the
     // credential that would itself satisfy it) read this off the error rather
     // than string-matching the message.
-    Object.assign(err, { status: data.status as string | undefined, httpStatus: res.status })
+    Object.assign(err, { status: data.status as string | undefined, httpStatus: res.status, codeAllowed: data.codeAllowed === true })
     throw err
   }
   const text = await res.text()
   return text ? JSON.parse(text) : null
+}
+
+// Asks for a proof until the server accepts one or the user cancels.
+async function registrationOptions() {
+  let proof: PasskeyProof | undefined
+  for (;;) {
+    try {
+      return await api('/register/options', 'POST',
+        proof && 'code' in proof ? proof : undefined,
+        proof && 'token' in proof ? { 'X-StepUp-Token': proof.token } : undefined)
+    } catch (e) {
+      const err = e as Error & { status?: string; codeAllowed?: boolean }
+      if (err.status !== 'passkey-proof-required') throw e
+      proof = await askPasskeyProof(err.codeAllowed === true, err.message)
+    }
+  }
 }
 
 export function useWebAuthn() {
@@ -63,7 +80,7 @@ export function useWebAuthn() {
     },
 
     async registerCredential() {
-      const options = await api('/register/options', 'POST')
+      const options = await registrationOptions()
       const attestation = await startRegistration({ optionsJSON: options })
       const cred = await api('/register/verify', 'POST', { response: attestation })
       credentials = [...credentials, cred]
@@ -71,10 +88,11 @@ export function useWebAuthn() {
       enrolled = true
     },
 
-    async authenticate(): Promise<string> {
+    /** Returns a step-up token. With the purpose register, only the next registration accepts it. */
+    async authenticate(purpose?: 'register'): Promise<string> {
       const options = await api('/authenticate/options', 'POST')
       const assertion = await startAuthentication({ optionsJSON: options })
-      const { stepUpToken } = await api('/authenticate/verify', 'POST', { response: assertion })
+      const { stepUpToken } = await api('/authenticate/verify', 'POST', { response: assertion, purpose })
       return stepUpToken
     },
 

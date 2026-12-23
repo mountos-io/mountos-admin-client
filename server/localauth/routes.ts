@@ -9,12 +9,13 @@ import { loadLocalAuthConfig } from './config'
 import { initPortalDb } from './db'
 import { PortalStore } from './store'
 import { PORTAL_STATUS, TOKEN_KIND, type PortalUser } from './types'
+import { verifyCurrentFactor } from './factor'
 import { portalSessionKeys, portalUsername, portalUserToAdmin } from './identity'
 import { initEmailSender, sendInviteEmail, sendPasswordResetEmail } from './email'
 import {
   hashPassword, verifyPassword, PASSWORD_ALGO, MIN_PASSWORD_LENGTH,
   generateTotpSecret, totpEnrollUri, verifyTotpCode,
-  encryptTotpSecret, decryptTotpSecret,
+  encryptTotpSecret,
   generateBackupCodes, hashBackupCode,
   generateOpaqueToken, hashOpaqueToken,
 } from './crypto'
@@ -104,17 +105,7 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
     return backupCodes
   }
 
-  // Shared "prove you still control the current factor" check, used by every
-  // action that changes or removes a factor (2FA rotation, backup-code
-  // regeneration, passkey removal). A TOTP code takes priority; a backup code
-  // is only consumed when the TOTP check itself didn't match.
-  async function verifyCurrentFactor(user: PortalUser, code: string | undefined): Promise<boolean> {
-    if (!code) return false
-    if (user.totpSecretEnc && verifyTotpCode(decryptTotpSecret(user.totpSecretEnc, cfg.totpEncKey), code)) {
-      return true
-    }
-    return store.consumeBackupCode(user.id, hashBackupCode(code, cfg.passwordPepper))
-  }
+  const verifyFactor = (user: PortalUser, code: string | undefined) => verifyCurrentFactor(store, cfg, user, code)
 
   const requireSession = sessionAuth({ cookie: true })
   // For the routes that give or change access.
@@ -166,7 +157,7 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
 
     // Before the factor check, which uses up a backup code.
     await dashboardAuth.requireActive(portalUserToAdmin(user))
-    if (!await verifyCurrentFactor(user, code)) {
+    if (!await verifyFactor(user, code)) {
       authFailuresTotal.inc({ type: 'local_mfa' })
       return c.json({ status: 'failure', message: 'invalid code' }, 401)
     }
@@ -254,7 +245,7 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
       return c.json({ status: 'failure', message: 'enable two-factor authentication first' }, 400)
     }
     const { currentCode } = await readJson<{ currentCode: string }>(c)
-    if (!await verifyCurrentFactor(user, currentCode)) {
+    if (!await verifyFactor(user, currentCode)) {
       return c.json({ status: 'failure', message: 'current authenticator or backup code required' }, 403)
     }
     const backupCodes = generateBackupCodes()
@@ -277,7 +268,7 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
     if (!user) return c.json({ status: 'failure', message: 'not found' }, 404)
     const { credentialId, code } = await readJson<{ credentialId: string; code: string }>(c)
     if (!credentialId) return c.json({ status: 'failure', message: 'invalid request' }, 400)
-    if (!await verifyCurrentFactor(user, code)) {
+    if (!await verifyFactor(user, code)) {
       return c.json({ status: 'failure', message: 'current authenticator or backup code required' }, 403)
     }
     const deleted = await webauthnManager.deleteCredential(user.id, credentialId)
@@ -296,9 +287,14 @@ export async function createLocalAuthRoutes({ webauthnManager, stepUp }: { webau
 
     if (user.totpEnabledAt) {
       const { currentCode } = await readJson<{ currentCode: string }>(c)
-      if (!await verifyCurrentFactor(user, currentCode)) {
+      if (!await verifyFactor(user, currentCode)) {
         return c.json({ status: 'failure', message: 'current authenticator or backup code required to rotate 2FA' }, 403)
       }
+    } else {
+      // A code of the new authenticator is a proof for a further passkey, so a user who has a
+      // passkey must show it here.
+      const refusal = await stepUp(c, async () => {})
+      if (refusal) return refusal
     }
 
     const secretBase32 = generateTotpSecret()

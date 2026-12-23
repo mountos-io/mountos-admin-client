@@ -1,0 +1,279 @@
+// @vitest-environment node
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
+import { createHash, generateKeyPairSync, randomBytes, sign, type KeyObject } from 'node:crypto'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Hono } from 'hono'
+import Redis from 'ioredis'
+import * as OTPAuth from 'otpauth'
+import { ml_dsa44 } from '@noble/post-quantum/ml-dsa.js'
+import { isoCBOR } from '@simplewebauthn/server/helpers'
+import { dashboardAuth, nowSeconds } from './auth'
+import { handleError } from './errors'
+import { auth } from './middleware'
+import { createPasskeyRoutes } from './passkeyroutes'
+import { createRevokeRoute, createSessionRoutes } from './sessionroutes'
+import { createStepUpMiddleware } from './stepup'
+import { WebAuthnManager } from './webauthn'
+import { createLocalAuthRoutes } from './localauth/routes'
+import { encryptTotpSecret, generateTotpSecret, hashBackupCode } from './localauth/crypto'
+import { PortalStore } from './localauth/store'
+import { ROLE, type AdminUser, type StoredCredential } from './types'
+import { parseSigningKey, parseVerifyKey } from '../src/lib/core/auth/jwt-keys'
+
+let portalRow: Record<string, unknown> | undefined // the one row of portal_users
+let backupHash = ''
+const portalQuery = async (sql: string, args: unknown[] = []) => {
+  if (sql.includes('UPDATE portal_backup_codes')) {
+    const ok = args[1] === backupHash
+    if (ok) backupHash = ''
+    return { rows: ok ? [{ id: 'c' }] : [] }
+  }
+  return { rows: sql.includes('FROM portal_users') && portalRow && (args[0] === portalRow.id || args[0] === portalRow.email) ? [portalRow] : [] }
+}
+const pool = { query: portalQuery } as never
+vi.mock('./localauth/db', () => ({ initPortalDb: () => pool, portalDb: () => pool }))
+vi.mock('./localauth/email', () => ({ initEmailSender: async () => {} }))
+
+const ORIGIN = 'http://localhost:5173'
+const sha256 = (b: string | Buffer) => createHash('sha256').update(b).digest()
+
+// An authenticator in software: it makes one key and answers the two ceremonies.
+class Authenticator {
+  readonly id = randomBytes(16).toString('base64url')
+  private key: KeyObject
+  private x: Buffer
+  private y: Buffer
+  private counter = 0
+  constructor() {
+    const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+    const jwk = publicKey.export({ format: 'jwk' })
+    this.key = privateKey
+    this.x = Buffer.from(jwk.x!, 'base64url')
+    this.y = Buffer.from(jwk.y!, 'base64url')
+  }
+  private data(flags: number, rest = Buffer.alloc(0)) {
+    const counter = Buffer.alloc(4)
+    counter.writeUInt32BE(++this.counter)
+    return Buffer.concat([sha256('localhost'), Buffer.from([flags]), counter, rest])
+  }
+  private client = (type: string, challenge: string) => Buffer.from(JSON.stringify({ type, challenge, origin: ORIGIN, crossOrigin: false }))
+  create(challenge: string) {
+    const id = Buffer.from(this.id, 'base64url')
+    const cose = Buffer.from(isoCBOR.encode(new Map<number, number | Uint8Array>([[1, 2], [3, -7], [-1, 1], [-2, new Uint8Array(this.x)], [-3, new Uint8Array(this.y)]])))
+    const authData = this.data(0x41, Buffer.concat([Buffer.alloc(16), Buffer.from([0, id.length]), id, cose]))
+    const attestation = isoCBOR.encode(new Map<string, unknown>([['fmt', 'none'], ['attStmt', new Map()], ['authData', new Uint8Array(authData)]]) as never)
+    return { id: this.id, rawId: this.id, type: 'public-key', clientExtensionResults: {}, response: {
+      clientDataJSON: this.client('webauthn.create', challenge).toString('base64url'),
+      attestationObject: Buffer.from(attestation).toString('base64url'),
+    } }
+  }
+  get(challenge: string) {
+    const client = this.client('webauthn.get', challenge)
+    const authData = this.data(0x01)
+    return { id: this.id, rawId: this.id, type: 'public-key', clientExtensionResults: {}, response: {
+      clientDataJSON: client.toString('base64url'),
+      authenticatorData: authData.toString('base64url'),
+      signature: sign('sha256', Buffer.concat([authData, sha256(client)]), this.key).toString('base64url'),
+    } }
+  }
+}
+
+const hasRedis = spawnSync('redis-server', ['--version']).status === 0
+
+// The rules live in Redis scripts, so the tests use a private Redis server on a socket.
+describe.skipIf(!hasRedis)('passkeys', () => {
+  let server: ChildProcess
+  let redis: Redis
+  let manager: WebAuthnManager
+  let app: Hono
+  const totpKey = Buffer.alloc(32, 1).toString('base64')
+  const totpSecret = generateTotpSecret()
+  const totp = () => new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(totpSecret) }).generate()
+  const provider: AdminUser = { id: 'sub-1', name: 'p', role: ROLE.l1admin, username: 'prov' }
+  const portal: AdminUser = { id: '3f2b8c1e-9a4d-4e7b-8c2a-1d5e6f7a8b9c', name: 'n', role: ROLE.superadmin, username: 'local:3f2b8c1e-9a4d-4e7b-8c2a-1d5e6f7a8b9c' }
+  const root: AdminUser = { id: 'root', name: 'r', role: ROLE.superadmin, username: 'root' }
+  const OLD = 301
+
+  const send = async (user: AdminUser, path: string, body: object = {}, { age = OLD, token = '' } = {}) => {
+    const session = await dashboardAuth.signSessionToken(user, nowSeconds() - age)
+    const res = await app.request(path, {
+      method: 'POST', body: JSON.stringify(body),
+      headers: { authorization: `Bearer ${session}`, ...(token && { 'X-StepUp-Token': token }) },
+    })
+    return { status: res.status, body: await res.json() as Record<string, any> }
+  }
+  const options = (user: AdminUser, body?: object, opts?: { age?: number; token?: string }) => send(user, '/api/webauthn/register/options', body, opts)
+  const verify = (user: AdminUser, response: object) => send(user, '/api/webauthn/register/verify', { response })
+  const enroll = async (user: AdminUser, opts?: { age?: number; token?: string }) => {
+    const key = new Authenticator()
+    const { status, body } = await options(user, {}, opts)
+    expect(status).toBe(200)
+    expect((await verify(user, key.create(body.challenge))).status).toBe(200)
+    return key
+  }
+  const stepUp = async (user: AdminUser, key: Authenticator, purpose?: string) => {
+    const { body } = await send(user, '/api/webauthn/authenticate/options')
+    const res = await send(user, '/api/webauthn/authenticate/verify', { response: key.get(body.challenge), purpose })
+    expect(res.status).toBe(200)
+    return res.body.stepUpToken as string
+  }
+  const count = async (user: AdminUser) => (await manager.listCredentials(user.id)).length
+  const stored = (id: string): StoredCredential => ({ id, publicKey: 'k', counter: 0, transports: [], label: 'l', createdAt: 'c', lastUsedAt: 'u' })
+  const fill = async (user: AdminUser, n: number) => { for (let i = 0; i < n; i++) await manager.addCredential(user.id, stored(`c${i}`), true) }
+
+  beforeAll(async () => {
+    const socket = join(mkdtempSync(join(tmpdir(), 'passkeys-')), 's')
+    server = spawn('redis-server', ['--port', '0', '--unixsocket', socket, '--save', '', '--appendonly', 'no'], { stdio: 'ignore' })
+    redis = new Redis({ path: socket, retryStrategy: () => 50, maxRetriesPerRequest: null })
+    redis.on('error', () => {}) // the server is not up yet
+    await redis.ping()
+    const seed = new Uint8Array(32).fill(7)
+    Object.assign(dashboardAuth as object, {
+      sessionKey: await parseSigningKey('K', 'mldsa44:' + Buffer.from(seed).toString('base64')),
+      sessionPub: await parseVerifyKey('V', Buffer.from(ml_dsa44.keygen(seed).publicKey).toString('base64')),
+      redis,
+    })
+    for (const name of ['DATABASE_URL', 'PASSWORD_PEPPER', 'APP_URL']) vi.stubEnv(`MOUNTOS_PORTAL_${name}`, 'x')
+    vi.stubEnv('MOUNTOS_PORTAL_TOTP_ENC_KEY', totpKey)
+    vi.stubEnv('EMAIL_PROVIDER', 'x')
+    vi.stubEnv('EMAIL_FROM', 'x')
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    manager = new WebAuthnManager(redis, { rpId: 'localhost', rpName: 'x', origin: ORIGIN })
+    const gate = createStepUpMiddleware(manager)
+    app = new Hono()
+    app.onError(handleError)
+    app.route('/', createSessionRoutes({ webauthnManager: manager }))
+    app.route('/', await createLocalAuthRoutes({ webauthnManager: manager, stepUp: gate }))
+    app.use('/api/*', auth)
+    app.route('/', createPasskeyRoutes({ webauthnManager: manager, portal: { store: new PortalStore(pool), cfg: { totpEncKey: totpKey, passwordPepper: 'x' } as never } }))
+    app.use('/api/*', gate)
+    app.route('/', createRevokeRoute(manager, true))
+  })
+
+  afterAll(async () => {
+    redis?.disconnect()
+    server?.kill()
+  })
+
+  beforeEach(async () => {
+    await redis.flushall()
+    backupHash = hashBackupCode('BACKUP', 'x')
+    portalRow = {
+      id: portal.id, email: 'e@example.com', name: 'n', role: ROLE.superadmin, status: 'active',
+      totp_secret_enc: encryptTotpSecret(totpSecret, totpKey), totp_enabled_at: new Date(),
+    }
+  })
+
+  it('the first passkey needs no proof, and it works for a step-up', async () => {
+    const key = await enroll(provider)
+    expect(await stepUp(provider, key)).toBeTruthy()
+  })
+
+  it('a further passkey needs a proof', async () => {
+    await enroll(provider)
+    const res = await options(provider)
+    expect([res.status, res.body.status, res.body.codeAllowed]).toEqual([403, 'passkey-proof-required', false])
+    await enroll(provider, { age: 290 })
+    expect(await count(provider)).toBe(2)
+  })
+
+  it('a step-up token proves one registration of its own user, and nothing else', async () => {
+    const key = await enroll(provider)
+    const general = await stepUp(provider, key)
+    expect((await options(provider, {}, { token: general })).status).toBe(403)
+    const token = await stepUp(provider, key, 'register')
+    await enroll(root)
+    expect((await options(root, {}, { token })).status).toBe(403)
+    expect((await send(provider, '/api/auth/revoke-user', {}, { token })).body.status).toBe('step-up-invalid')
+    expect((await options(provider, {}, { token })).status).toBe(200)
+    expect((await options(provider, {}, { token })).status).toBe(403)
+  })
+
+  it('an authenticator code and a backup code are a proof, and a backup code works once', async () => {
+    await enroll(portal)
+    expect((await options(portal)).body.codeAllowed).toBe(true)
+    expect((await options(portal, { code: 'wrong' })).status).toBe(403)
+    expect((await options(portal, { code: totp() })).status).toBe(200)
+    expect((await options(portal, { code: 'BACKUP' })).status).toBe(200)
+    expect((await options(portal, { code: 'BACKUP' })).status).toBe(403)
+    expect((await options(provider, { code: totp() })).status).toBe(200) // no passkey, so no proof
+  })
+
+  it('verify accepts no challenge of the authenticate route and no registration without a proof', async () => {
+    const early = (await options(provider)).body.challenge // from the time with no passkey
+    await manager.addCredential(provider.id, stored('c'), false)
+    expect((await verify(provider, new Authenticator().create(early))).status).toBe(409)
+    const { challenge } = (await send(provider, '/api/webauthn/authenticate/options')).body
+    expect((await verify(provider, new Authenticator().create(challenge))).status).toBe(400)
+    expect(await count(provider)).toBe(1)
+  })
+
+  it('a refresh does not make the sign-in fresh', async () => {
+    await enroll(provider)
+    const refreshToken = await dashboardAuth.signRefreshToken(provider, nowSeconds() - OLD)
+    const renewed = await (await app.request('/api/auth/refresh', { method: 'POST', body: JSON.stringify({ refreshToken }) })).json() as { token: string }
+    const res = await app.request('/api/webauthn/register/options', { method: 'POST', headers: { authorization: `Bearer ${renewed.token}` } })
+    expect(res.status).toBe(403)
+  })
+
+  it('a first authenticator of a user who has a passkey needs the passkey', async () => {
+    Object.assign(portalRow!, { totp_secret_enc: null, totp_enabled_at: null })
+    const start = (token?: string) => send(portal, '/api/auth/local/totp/enroll/start', {}, { token })
+    expect((await start()).status).toBe(200)
+    const key = await enroll(portal)
+    expect([(await start()).status, (await start(await stepUp(portal, key))).status]).toEqual([403, 200])
+  })
+
+  it('a failed read of the passkeys refuses the registration', async () => {
+    const list = vi.spyOn(redis, 'get').mockImplementation(async (key) => {
+      if (String(key).includes('creds')) throw new Error('down')
+      return null
+    })
+    const res = await options(provider)
+    list.mockRestore()
+    expect(res.status).toBe(500)
+    expect(await redis.keys('mountos:webauthn:*')).toEqual([])
+  })
+
+  it('a fifth passkey is refused and none is removed', async () => {
+    await fill(provider, 3)
+    const late = (await options(provider, {}, { age: 0 })).body.challenge
+    const add = (id: string) => manager.addCredential(provider.id, stored(id), true).then(() => 'added', (e: Error) => e.message)
+    expect((await Promise.all([add('x'), add('y')])).sort()).toEqual(['added', 'passkey limit reached'])
+    for (const res of [await verify(provider, new Authenticator().create(late)), await options(provider, {}, { age: 0 })]) {
+      expect([res.status, res.body.message]).toEqual([409, 'You have 4 passkeys, which is the limit. Remove one first.'])
+    }
+    expect((await manager.listCredentials(provider.id)).map(c => c.id).slice(0, 3)).toEqual(['c0', 'c1', 'c2'])
+    expect(await count(provider)).toBe(4)
+  })
+
+  it.each([
+    ['portal', portal, { email: ' E@example.com ' }],
+    ['provider', provider, { username: 'prov' }],
+  ])('a superadmin removes the passkeys of a %s admin with a step-up, and its sessions end', async (_, target, body) => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    await enroll(target)
+    const key = await enroll(root)
+    const remove = (user: AdminUser, token?: string) => send(user, '/api/auth/remove-passkeys', body, { token })
+    expect((await remove(root)).body.status).toBe('step-up-required')
+    expect(await count(target)).toBe(1)
+    expect(await remove(root, await stepUp(root, key))).toMatchObject({ status: 200, body: { removed: 1 } })
+    expect([await count(target), await count(root)]).toEqual([0, 1])
+    expect(log.mock.calls.flat().join()).toBe(`audit: admin root removed 1 passkeys of admin ${target.id} and ended its sessions`)
+    expect((await options(target)).status).toBe(401)
+    log.mockRestore()
+  })
+
+  it('only a superadmin removes passkeys, and not its own', async () => {
+    await enroll(portal)
+    expect((await send({ ...root, role: ROLE.l1admin }, '/api/auth/remove-passkeys', { email: 'e@example.com' })).status).toBe(403)
+    const key = await enroll(root)
+    expect((await send(root, '/api/auth/remove-passkeys', { username: 'root' }, { token: await stepUp(root, key) })).status).toBe(400)
+    portalRow!.role = ROLE.user
+    expect((await send(root, '/api/auth/remove-passkeys', { email: 'e@example.com' }, { token: await stepUp(root, key) })).status).toBe(404)
+    expect([await count(portal), await count(root)]).toEqual([1, 1])
+  })
+})

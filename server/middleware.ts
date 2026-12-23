@@ -15,8 +15,9 @@ export function sessionAuth({ cookie = false, fresh = false } = {}): MiddlewareH
     if (!token) return c.json({ status: 'failure', message: 'unauthorized' }, 401)
 
     let user: AdminUser
+    let authTime: number
     try {
-      user = await dashboardAuth.verifySessionToken(token)
+      ({ user, authTime } = await dashboardAuth.readSessionToken(token))
     } catch (err) {
       if (err instanceof UserLookupError) throw err
       return c.json({ status: 'failure', message: err instanceof SessionRevokedError ? 'session revoked' : 'unauthorized' }, 401)
@@ -24,6 +25,7 @@ export function sessionAuth({ cookie = false, fresh = false } = {}): MiddlewareH
     if (fresh) await dashboardAuth.requireActive(user)
     else await dashboardAuth.requireActiveCached(user)
     c.set('mountosUser', user)
+    c.set('mountosAuthTime', authTime)
     await next()
   }
 }

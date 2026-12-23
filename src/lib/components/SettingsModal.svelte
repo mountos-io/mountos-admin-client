@@ -28,6 +28,7 @@
   import { useAuth } from '#lib/core/stores/auth.svelte.js'
   import { useUsers } from '#lib/core/stores/users.svelte.js'
   import { ROLE } from '#lib/core/auth/adapter.js'
+  import { MAX_PASSKEYS } from '#lib/core/auth/passkeys.js'
   import { useLicense } from '#lib/core/stores/license.svelte.js'
   import { useReleases, severityClass, severityLabel, semverLess, type ReleaseUnit } from '#lib/core/stores/releases.svelte.js'
   import { Badge } from '#lib/components/ui/badge/index.js'
@@ -296,6 +297,20 @@
       async () => {
         await users.revokeAdminSessions({ email })
         showSuccessToast(`Sessions of ${email} revoked`)
+        switchEmail = ''
+      },
+      'destructive',
+    )
+  }
+
+  function confirmRemovePasskeys() {
+    const email = switchEmail.trim()
+    revokeDialog.confirm(
+      'Remove Passkeys',
+      `Remove all passkeys of "${email}" and end its portal sign-in sessions? They sign in without a passkey next time.`,
+      async () => {
+        await users.removeAdminPasskeys({ email })
+        showSuccessToast(`Passkeys of ${email} removed`)
         switchEmail = ''
       },
       'destructive',
@@ -875,7 +890,7 @@
                 </div>
               {/if}
               <p class="text-sm text-muted-foreground">
-                Sign in with a device passkey instead of an authenticator code.
+                Sign in with a device passkey instead of an authenticator code. You can have up to {MAX_PASSKEYS} passkeys.
               </p>
               {#if webauthn.credentials.length > 0}
                 <ul class="space-y-2">
@@ -922,9 +937,12 @@
                   </div>
                 </form>
               {:else}
-                <Button variant="outline" size="sm" onclick={handleAddPasskey} disabled={addingPasskey}>
+                <Button variant="outline" size="sm" onclick={handleAddPasskey} disabled={addingPasskey || webauthn.credentials.length >= MAX_PASSKEYS}>
                   {addingPasskey ? 'Waiting for device...' : 'Add a passkey'}
                 </Button>
+                {#if webauthn.credentials.length >= MAX_PASSKEYS}
+                  <p class="text-sm text-muted-foreground">You have {MAX_PASSKEYS} passkeys, which is the limit. Remove one first.</p>
+                {/if}
               {/if}
             </div>
           </div>
@@ -1234,7 +1252,7 @@
               <h3 class="text-sm font-medium">Manage an Existing Account</h3>
               <p class="text-xs text-muted-foreground">
                 Grants or changes admin-role access for an email that already has a portal account
-                (invited or active), or ends the sessions of its portal sign-in. This does not create a new account.
+                (invited or active), or ends the sessions of its portal sign-in, or removes the passkeys of an admin who lost them. This does not create a new account.
               </p>
             </div>
             <form onsubmit={handleSwitchRole} class="space-y-4">
@@ -1255,12 +1273,15 @@
                   ]}
                 />
               </div>
-              <div class="flex gap-2">
+              <div class="flex flex-wrap gap-2">
                 <Button variant="outline" type="submit" size="sm" disabled={switchSubmitting || !switchEmail.trim()}>
                   {switchSubmitting ? 'Updating...' : 'Switch Role'}
                 </Button>
                 <Button variant="outline" type="button" size="sm" onclick={confirmRevokeSessions} disabled={switchSubmitting || !switchEmail.trim()}>
                   Revoke Sessions
+                </Button>
+                <Button variant="outline" type="button" size="sm" onclick={confirmRemovePasskeys} disabled={switchSubmitting || !switchEmail.trim()}>
+                  Remove Passkeys
                 </Button>
               </div>
             </form>
