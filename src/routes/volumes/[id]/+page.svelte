@@ -96,6 +96,7 @@
   import { copyText } from '#lib/core/utils/clipboard.js';
   import VolumeTypeBadge from '#lib/components/shared/VolumeTypeBadge.svelte';
   import { isVmDiskVolume, volumeTypeLabel } from '#lib/core/utils/volume-type.js';
+  import { effectiveCleanup } from '#lib/core/utils/volumeCleanup.js'
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import InfoTip from '#lib/components/shared/InfoTip.svelte';
   import FieldLabel from '#lib/components/shared/FieldLabel.svelte';
@@ -140,6 +141,15 @@
   })
 
   let volume = $state<Volume | null>(null);
+  // True when the deactivated volume loses some data after its grace period.
+  const cleanupPending = $derived.by(() => {
+    if (!volume) return false
+    const on = effectiveCleanup(
+      { meta: !!volume.isCleanupMetaEnabled, storage: !!volume.isCleanupStorageEnabled, vault: !!volume.isCleanupVaultEnabled },
+      volume.volumeType
+    )
+    return on.meta || on.vault
+  })
   let loading = $state(true);
   const dialog = useConfirmDialog(() => reload());
   const canEdit = $derived(volume?.isActive && auth.can('volumes', 'update'));
@@ -1129,7 +1139,7 @@
         <ShieldAlert class="size-4 shrink-0 text-warning" aria-hidden="true" />
           <span class="flex-1 min-w-[200px]">
           <span id="volume-deactivated-heading" class="font-semibold">Deactivated.</span>
-            {#if volume.isCleanupMetaEnabled || volume.isCleanupVaultEnabled}
+            {#if cleanupPending}
               Cleanup starts after the grace period. You can reactivate the volume until then.
             {:else}
               The data and keys of this volume stay. You can reactivate it at any time.
