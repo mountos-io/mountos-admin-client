@@ -48,7 +48,13 @@ const live = (k: string) => store.has(k) && expiry.get(k)! > Date.now()
 const redis = {
   get: async (k: string) => live(k) ? store.get(k)! : null,
   set: async (k: string, v: string, _: string, ttl: number) => { setKey(k, v, ttl); return 'OK' },
-  eval: async () => [1, 1, 5],
+  // The replaced mark of a revoke, or a count of wrong codes under the limit.
+  eval: async (_: string, __: number, k: string, v: string, ttl: number) => {
+    if (!k.startsWith('mountos:revoked:')) return [1, 1, 5]
+    const previous = live(k) ? store.get(k)! : null
+    setKey(k, v, ttl)
+    return previous
+  },
   zrem: async () => 1,
   exists: async (k: string) => live(k) ? 1 : 0,
   del: async (k: string) => store.delete(k) ? 1 : 0,

@@ -327,9 +327,11 @@ describe.skipIf(!hasRedis)('passkeys', () => {
       await redis.del(`mountos:localauth:usedcode:${portal.id}:${code}`)
       const down = () => writes.length > 0 ? Promise.reject(new Error('down')) : undefined
       const set = redis.set.bind(redis) as (...args: unknown[]) => Promise<never>
+      const run = redis.eval.bind(redis) as (...args: unknown[]) => Promise<never>
       const del = redis.del.bind(redis) as (...args: unknown[]) => Promise<never>
       const spies = [
         vi.spyOn(redis, 'set').mockImplementation(((...args: unknown[]) => down() ?? set(...args)) as never),
+        vi.spyOn(redis, 'eval').mockImplementation(((...args: unknown[]) => down() ?? run(...args)) as never),
         vi.spyOn(redis, 'del').mockImplementation(((...args: unknown[]) => down() ?? del(...args)) as never),
       ]
       const res = await local('totp/enroll/verify', { code })
@@ -459,6 +461,16 @@ describe.skipIf(!hasRedis)('passkeys', () => {
     await fill(provider, 4)
     expect((await options(provider)).status).toBe(409)
     expect(await manager.adminOwner('prov')).toBe(provider.id)
+  })
+
+  it('a revoke gives the mark that it replaced and keeps an expiry, with commands of Redis 6.0', async () => {
+    const set = vi.spyOn(redis, 'set')
+    const first = await dashboardAuth.revokeUserSessions('prov', 'a')
+    const second = await dashboardAuth.revokeUserSessions('prov', 'b')
+    expect([first.previousMark, second.previousMark?.split(':')[1]]).toEqual([null, 'a'])
+    expect(await redis.ttl('mountos:revoked:prov')).toBeGreaterThan(dashboardAuth.refreshTTL)
+    expect(set).not.toHaveBeenCalled()
+    set.mockRestore()
   })
 
   it('a revoke that Redis does not store fails, and changes nothing', async () => {
