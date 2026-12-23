@@ -552,6 +552,24 @@ describe.skipIf(!hasRedis)('passkeys', () => {
     }
   })
 
+  it('a sign-out while the body of a request is open stops the request', async () => {
+    const key = await enroll(provider)
+    const session = await dashboardAuth.signSessionToken(provider)
+    const authorization = `Bearer ${session}`
+    const text = new TextEncoder().encode('{}')
+    const body = new ReadableStream({
+      async pull(controller) {
+        expect((await app.request('/api/auth/logout', { method: 'POST', headers: { authorization } })).status).toBe(200)
+        controller.enqueue(text)
+        controller.close()
+      },
+    }, { highWaterMark: 0 })
+    const res = await app.request(`/api/webauthn/credentials/${key.id}`, {
+      method: 'DELETE', body, duplex: 'half', headers: { authorization, 'Content-Length': String(text.length) },
+    } as RequestInit)
+    expect([res.status, await count(provider)]).toEqual([401, 1])
+  })
+
   it('a revoke while the body of a request is open stops each change of a factor', async () => {
     const enrolled = { ...portalRow }
     Object.assign(portalRow!, { totp_secret_enc: null, totp_enabled_at: null })

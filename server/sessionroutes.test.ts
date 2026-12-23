@@ -47,6 +47,7 @@ const setKey = (k: string, v: string, ttl: number) => { store.set(k, v); expiry.
 const live = (k: string) => store.has(k) && expiry.get(k)! > Date.now()
 const redis = {
   get: async (k: string) => live(k) ? store.get(k)! : null,
+  mget: async (keys: string[]) => keys.map(k => live(k) ? store.get(k)! : null),
   set: async (k: string, v: string, _: string, ttl: number) => { setKey(k, v, ttl); return 'OK' },
   // The replaced mark of a revoke, or a count of wrong codes under the limit.
   eval: async (_: string, __: number, k: string, tagKey: string, time: string, tag: string, ttl: number) => {
@@ -298,6 +299,72 @@ describe('session routes and the state of the user', () => {
       const res = await app.request('/api/auth/revoke-user', { method: 'POST', headers, body: JSON.stringify({ email: 'e@example.com' }) })
       expect(res.status).toBe(403)
       expect((await read(portalSession)).status).toBe(200)
+    })
+  })
+
+  describe('a sign-out', () => {
+    const other: AdminUser = { ...user, id: 'u2', username: 'u2' }
+    const logout = (headers: Record<string, string>, refreshToken?: string) =>
+      app.request('/api/auth/logout', { method: 'POST', headers, body: JSON.stringify({ refreshToken }) })
+    const cookies = (token: string, refreshToken: string) => `mountos_session=${token}; mountos_refresh=${refreshToken}`
+    const read = async (token: string, path = '/api/v1/x') => (await app.request(path, { headers: { authorization: `Bearer ${token}` } })).status
+    const renew = async (refreshToken: string) =>
+      (await app.request('/api/auth/refresh', { method: 'POST', body: JSON.stringify({ refreshToken }) })).status
+
+    it('ends the session of its tab, and no session of the user in another browser', async () => {
+      const elsewhere = [await dashboardAuth.signSessionToken(user), await dashboardAuth.signRefreshToken(user)]
+      const res = await logout({ authorization: `Bearer ${session}`, cookie: cookies(session, refresh) }, refresh)
+      expect([res.status, cleared(res)]).toEqual([200, 2])
+      expect([await read(session), await read(session, '/api/me'), await renew(refresh)]).toEqual([401, 401, 401])
+      expect([await read(elsewhere[0]), await renew(elsewhere[1])]).toEqual([200, 200])
+    })
+
+    it.each(['valid', 'expired'])('of user A with a session that is %s keeps the session of user B in another tab', async (state) => {
+      const [tokenB, refreshB] = [await dashboardAuth.signSessionToken(other), await dashboardAuth.signRefreshToken(other)]
+      if (state === 'expired') {
+        vi.setSystemTime(Date.now() + 25 * 3600 * 1000)
+      }
+      const res = await logout({ authorization: `Bearer ${session}`, cookie: cookies(tokenB, refreshB) }, refresh)
+      expect([res.status, cleared(res)]).toEqual([200, 0])
+      expect([await read(session), await renew(refresh)]).toEqual([401, 401])
+      expect([await read(tokenB), await renew(refreshB)]).toEqual([state === 'valid' ? 200 : 401, 200])
+    })
+
+    it('without tokens ends the session of the cookies', async () => {
+      const res = await logout({ cookie: cookies(session, refresh) })
+      expect([res.status, cleared(res), await read(session), await renew(refresh)]).toEqual([200, 2, 401, 401])
+    })
+
+    it('ends a session that has no user name', async () => {
+      const token = await dashboardAuth.signSessionToken({ id: 'x', name: 'x', role: ROLE.l2admin })
+      expect(await read(token)).toBe(200)
+      await logout({ authorization: `Bearer ${token}` })
+      expect(await read(token)).toBe(401)
+    })
+
+    it('stores a mark for a valid token only, until the token expires', async () => {
+      const ended = () => [...store.keys()].filter(k => k.startsWith('mountos:ended:'))
+      await logout({ authorization: `Bearer ${session.slice(0, -8)}AAAAAAAA` })
+      await logout({ authorization: `Bearer ${refresh}` })
+      expect(ended()).toEqual([])
+      await logout({ authorization: `Bearer ${session}` })
+      const [key] = ended()
+      expect((expiry.get(key)! - Date.now()) / 1000).toBeCloseTo(dashboardAuth.sessionTTL + 60, -1)
+    })
+
+    it('gives 503 when Redis does not store the end, and clears the cookies', async () => {
+      const set = vi.spyOn(redis, 'set').mockRejectedValueOnce(new Error('down'))
+      const res = await logout({ authorization: `Bearer ${session}`, cookie: cookies(session, refresh) }, refresh)
+      set.mockRestore()
+      expect([res.status, cleared(res), await renew(refresh)]).toEqual([503, 2, 401])
+    })
+
+    it('is checked with one command of Redis for each request', async () => {
+      const calls = ['get', 'mget', 'exists'].map(name => vi.spyOn(redis, name as 'get'))
+      await read(session)
+      await read(session)
+      expect(calls.map(c => c.mock.calls.length)).toEqual([0, 2, 4]) // exists is the state of the user and the account
+      calls.forEach(c => c.mockRestore())
     })
   })
 

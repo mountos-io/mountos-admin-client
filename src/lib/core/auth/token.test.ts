@@ -19,3 +19,15 @@ describe('a request with an expired session token', () => {
     expect(adapter.isAuthenticated()).toBe(kept)
   })
 })
+
+it('a sign-out sends the tokens of its tab', async () => {
+  const adapter = new TokenAuthAdapter({ loginUrl: '#login', logoutUrl: '#login', userEndpoint: '/api/me' })
+  adapter.storeTokens('t', 'r')
+  const fetchMock = vi.fn(async (_path: string, _init: RequestInit) => new Response('{"status":"ok"}'))
+  vi.stubGlobal('fetch', fetchMock)
+  await adapter.signOut()
+  vi.unstubAllGlobals()
+  const [[path, init]] = fetchMock.mock.calls
+  expect([path, new Headers(init.headers).get('Authorization'), init.body]).toEqual(['/api/auth/logout', 'Bearer t', '{"refreshToken":"r"}'])
+  expect([adapter.isAuthenticated(), sessionStorage.length]).toEqual([false, 0])
+})

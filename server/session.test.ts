@@ -17,7 +17,7 @@ function stubAuth(seed: Uint8Array) {
   return Promise.all([
     parseSigningKey('K', 'mldsa44:' + Buffer.from(seed).toString('base64')),
     parseVerifyKey('V', Buffer.from(ml_dsa44.keygen(seed).publicKey).toString('base64')),
-  ]).then(([sk, pk]) => Object.assign(dashboardAuth as object, { sessionKey: sk, sessionPub: pk, redis: { get: async () => null, pipeline: () => pipeline },
+  ]).then(([sk, pk]) => Object.assign(dashboardAuth as object, { sessionKey: sk, sessionPub: pk, redis: { mget: async (keys: string[]) => keys.map(() => null), pipeline: () => pipeline },
     sdk: { users: { get: async () => ({ isActive: true }) }, accounts: { get: async () => ({ isActive: true }) } } }))
 }
 
