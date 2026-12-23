@@ -1,9 +1,14 @@
 import { Hono } from 'hono'
 import { getCookie } from 'hono/cookie'
-import { dashboardAuth, SessionInactiveError, SessionRevokedError, UserLookupError } from './auth'
+import { dashboardAuth, nowSeconds, SessionInactiveError, SessionRevokedError, UserLookupError } from './auth'
 import { authFailuresTotal } from './metrics'
 import { setTokenCookies, clearTokenCookies, enrichUserResponse, issueSession, COOKIE_SESSION, COOKIE_REFRESH } from './session'
 import type { WebAuthnManager } from './webauthn'
+import { ROLE } from './types'
+import { portalDb } from './localauth/db'
+import { LOCAL_LOGIN_ENABLED } from './localauth/config'
+import { PortalStore } from './localauth/store'
+import { portalSessionKeys } from './localauth/identity'
 
 // These two errors have their own answer in handleError. A route that turns every token error
 // into a 401 must let them pass.
@@ -16,9 +21,10 @@ export function createSessionRoutes({ webauthnManager }: { webauthnManager: WebA
   // Provider token exchange (token in body, not URL)
   app.post('/api/auth/exchange', async (c) => {
     try {
+      const authTime = nowSeconds()
       const { token: providerToken } = await c.req.json<{ token: string }>()
       const user = await dashboardAuth.validateProviderToken(providerToken)
-      return c.json(await issueSession(c, webauthnManager, user))
+      return c.json(await issueSession(c, webauthnManager, user, authTime))
     } catch (err) {
       authFailuresTotal.inc({ type: 'provider_exchange' })
       if (hasOwnAnswer(err)) throw err
@@ -101,5 +107,25 @@ export function createSessionRoutes({ webauthnManager }: { webauthnManager: WebA
     return c.json({ status: 'ok' })
   })
 
+  return app
+}
+
+// Ends all sessions of one appserv user. It runs after the auth and step-up middleware. A portal
+// user has its own session names, so userId finds the portal records of the appserv user.
+export function createRevokeRoute(localLogin = LOCAL_LOGIN_ENABLED) {
+  const app = new Hono()
+  app.post('/api/auth/revoke-user', async (c) => {
+    const caller = c.get('mountosUser')
+    if (caller.role !== ROLE.superadmin) return c.json({ status: 'failure', message: 'forbidden' }, 403)
+    const { username, userId } = await c.req.json<{ username: string; userId: number }>()
+    if (!username || !Number.isSafeInteger(userId)) {
+      return c.json({ status: 'failure', message: 'username and userId required' }, 400)
+    }
+    await dashboardAuth.requireActive(caller)
+    const portalUsers = localLogin ? await new PortalStore(portalDb()).findByAppservUserId(userId) : []
+    const names = [username, ...portalUsers.flatMap(portalSessionKeys)]
+    const counts = await Promise.all(names.map((name) => dashboardAuth.revokeUserSessions(name)))
+    return c.json({ status: 'success', revokedRefreshTokens: counts.reduce((a, b) => a + b, 0) })
+  })
   return app
 }

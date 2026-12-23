@@ -9,7 +9,7 @@ import { csrf } from 'hono/csrf'
 import { bootstrap } from '../src/provider/server/bootstrap'
 import { providerCsrfConfig, providerCspConfig, providerStepUpRules, providerWebAuthnConfig, providerRateLimitRules, providerThrottleConfig } from '../src/provider/server/config'
 import { providerAuthzMiddleware } from '../src/provider/server/middleware'
-import { ROLE, type AdminUser, type CsrfConfig, type ContentSecurityPolicy, type WebAuthnConfig } from './types'
+import { type AdminUser, type CsrfConfig, type ContentSecurityPolicy, type WebAuthnConfig } from './types'
 import { dashboardAuth } from './auth'
 import { handleError } from './errors'
 import { auth } from './middleware'
@@ -22,7 +22,7 @@ import { getReleases } from './releases'
 import { createRateLimiter } from './ratelimit'
 import { createThrottle } from './throttle'
 import { registry, metricsMiddleware, webauthnOpsTotal } from './metrics'
-import { createSessionRoutes } from './sessionroutes'
+import { createRevokeRoute, createSessionRoutes } from './sessionroutes'
 import { LOCAL_LOGIN_ENABLED } from './localauth/config'
 import { createLocalAuthRoutes } from './localauth/routes'
 
@@ -224,19 +224,7 @@ app.get('/api/releases', async (c) => {
 
 app.use('/api/*', stepUpMiddleware)
 
-app.post('/api/auth/revoke-user', async (c) => {
-  const caller = c.get('mountosUser')
-  if (caller.role !== ROLE.superadmin) {
-    return c.json({ status: 'failure', message: 'forbidden' }, 403)
-  }
-  const { username } = await c.req.json<{ username: string }>()
-  if (!username) {
-    return c.json({ status: 'failure', message: 'username required' }, 400)
-  }
-  await dashboardAuth.requireActive(caller)
-  const revokedCount = await dashboardAuth.revokeUserSessions(username)
-  return c.json({ status: 'success', revokedRefreshTokens: revokedCount })
-})
+app.route('/', createRevokeRoute())
 
 app.delete('/api/webauthn/credentials/:id', async (c) => {
   const user = c.get('mountosUser')

@@ -7,6 +7,15 @@ const fakePool = (rows: unknown[] = []) => {
   return { pool: { query } as unknown as Pool, query }
 }
 
+describe('PortalStore.consumeToken', () => {
+  it('ends the other mail links of the user', async () => {
+    const query = vi.fn(async (_sql: string, _args?: unknown[]) => ({ rows: [{ user_id: 'u1' }] }))
+    const pool = { connect: async () => ({ query, release: () => {} }) } as unknown as Pool
+    await new PortalStore(pool).consumeToken('h', 'reset_password')
+    expect(query).toHaveBeenCalledWith('UPDATE portal_tokens SET consumed_at = now() WHERE user_id = $1 AND consumed_at IS NULL', ['u1'])
+  })
+})
+
 describe('PortalStore.findById', () => {
   it('answers a non-uuid subject without querying', async () => {
     const { pool, query } = fakePool()

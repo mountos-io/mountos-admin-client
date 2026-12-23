@@ -57,6 +57,11 @@ export class PortalStore {
     return rows[0] ? mapUser(rows[0]) : null
   }
 
+  async findByAppservUserId(appservUserId: number): Promise<PortalUser[]> {
+    const { rows } = await this.pool.query<UserRow>('SELECT * FROM portal_users WHERE appserv_user_id = $1', [appservUserId])
+    return rows.map(mapUser)
+  }
+
   // Creates an invited user with a placeholder password (never a valid scrypt
   // hash, so login always fails until invite-accept sets a real one).
   async createInvite(params: { email: string; name: string; role: string; accountId?: number; appservUserId?: number }): Promise<PortalUser> {
@@ -97,7 +102,8 @@ export class PortalStore {
   }
 
   // Returns the user for a valid (unexpired, unconsumed) token of the given
-  // kind, and consumes it atomically. Null if the token is invalid.
+  // kind, and consumes it atomically. The other mail links of the user end with it, because each
+  // of them can set the password again. Null if the token is invalid.
   async consumeToken(tokenHash: string, kind: TokenKind): Promise<PortalUser | null> {
     const client = await this.pool.connect()
     try {
@@ -112,6 +118,7 @@ export class PortalStore {
         await client.query('ROLLBACK')
         return null
       }
+      await client.query('UPDATE portal_tokens SET consumed_at = now() WHERE user_id = $1 AND consumed_at IS NULL', [rows[0].user_id])
       const { rows: userRows } = await client.query<UserRow>('SELECT * FROM portal_users WHERE id = $1', [rows[0].user_id])
       await client.query('COMMIT')
       return userRows[0] ? mapUser(userRows[0]) : null

@@ -1,24 +1,41 @@
 // @vitest-environment node
 import { describe, it, expect, afterEach, beforeAll, beforeEach, vi } from 'vitest'
 import { Hono } from 'hono'
+import * as OTPAuth from 'otpauth'
 import { MountOSError } from '@mountos-io/admin-sdk'
 import { ml_dsa44 } from '@noble/post-quantum/ml-dsa.js'
-import { dashboardAuth } from './auth'
+import { dashboardAuth, nowSeconds } from './auth'
 import { handleError } from './errors'
 import { issueSession } from './session'
-import { createSessionRoutes } from './sessionroutes'
+import { createRevokeRoute, createSessionRoutes } from './sessionroutes'
 import { auth } from './middleware'
 import { createLocalAuthRoutes } from './localauth/routes'
+import { encryptTotpSecret, generateTotpSecret, hashPassword } from './localauth/crypto'
 import { ROLE, type AdminUser } from './types'
 import { parseSigningKey, parseVerifyKey } from '../src/lib/core/auth/jwt-keys'
 
 const portalQueries: string[] = []
-vi.mock('./localauth/db', () => ({
-  initPortalDb: () => ({ query: async (sql: string) => { portalQueries.push(sql); return { rows: [] } } }),
-}))
+let portalUser: Record<string, unknown> | undefined // the one row of portal_users
+const portalQuery = async (sql: string, args: unknown[] = []) => {
+  portalQueries.push(sql)
+  if (sql.includes('SET password_hash')) portalUser!.password_hash = args[1]
+  if (sql.includes('FROM portal_users') && portalUser) return { rows: [{ ...portalUser }] }
+  return { rows: sql.includes('RETURNING') && portalUser ? [{ id: 'c1', user_id: portalUser.id }] : [] }
+}
+vi.mock('./localauth/db', () => {
+  const query = (sql: string, args?: unknown[]) => portalQuery(sql, args)
+  const pool = { query, connect: async () => ({ query, release: () => {} }) }
+  return { initPortalDb: () => pool, portalDb: () => pool }
+})
 vi.mock('./localauth/email', () => ({ initEmailSender: async () => {} }))
 
-const webauthn = { listCredentials: async () => [] } as never
+let passkeyChecks = 0
+const webauthn = {
+  listCredentials: async () => [],
+  hasCredentials: async () => false,
+  generateAuthenticationOptions: async () => { passkeyChecks++; return {} },
+  verifyAuthentication: async () => { passkeyChecks++; return 't' },
+} as never
 const store = new Map<string, string>()
 const expiry = new Map<string, number>()
 const setKey = (k: string, v: string, ttl: number) => { store.set(k, v); expiry.set(k, Date.now() + ttl * 1000) }
@@ -46,6 +63,7 @@ let accountRow: Row
 let lookups = 0
 const answer = async (row: Row) => { lookups++; if (row instanceof Error) throw row; return row }
 
+const totpKey = Buffer.alloc(32, 1).toString('base64')
 const user: AdminUser = { id: 'u1', name: 'n', email: 'e@example.com', role: ROLE.user, username: 'u1', accountId: 5, userId: 7 }
 const inactive: [string, () => void][] = [
   ['a user row that is not active', () => { userRow = { id: 7, isActive: false } }],
@@ -82,15 +100,17 @@ describe('session routes and the state of the user', () => {
       sdk: { users: { get: () => answer(userRow) }, accounts: { get: () => answer(accountRow) } },
     })
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    for (const name of ['DATABASE_URL', 'PASSWORD_PEPPER', 'TOTP_ENC_KEY', 'APP_URL']) vi.stubEnv(`MOUNTOS_PORTAL_${name}`, 'x')
+    for (const name of ['DATABASE_URL', 'PASSWORD_PEPPER', 'APP_URL']) vi.stubEnv(`MOUNTOS_PORTAL_${name}`, 'x')
+    vi.stubEnv('MOUNTOS_PORTAL_TOTP_ENC_KEY', totpKey)
     vi.stubEnv('EMAIL_PROVIDER', 'x')
     vi.stubEnv('EMAIL_FROM', 'x')
     app = new Hono()
     app.onError(handleError)
     app.route('/', createSessionRoutes({ webauthnManager: webauthn }))
-    app.get('/login', async c => c.json(await issueSession(c, webauthn, user)))
+    app.get('/login', async c => c.json(await issueSession(c, webauthn, user, nowSeconds())))
     app.route('/', await createLocalAuthRoutes({ webauthnManager: webauthn }))
     app.use('/api/*', auth)
+    app.route('/', createRevokeRoute(true))
     app.get('/api/v1/x', c => c.json({}))
     app.get('/api/v1/broken', () => { throw new Error('route') })
   })
@@ -99,6 +119,9 @@ describe('session routes and the state of the user', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     store.clear()
     lookups = 0
+    passkeyChecks = 0
+    portalUser = undefined
+    portalQueries.length = 0
     userRow = { id: 7, isActive: true }
     accountRow = { id: 5, isActive: true }
     session = await dashboardAuth.signSessionToken(user)
@@ -198,6 +221,97 @@ describe('session routes and the state of the user', () => {
     userRow = { id: 7, isActive: false }
     expect((await send()).status).toBe(401)
     expect(portalQueries).toEqual([])
+  })
+
+  describe('the sessions of a portal user', () => {
+    const root: AdminUser = { id: 'a1', name: 'a', role: ROLE.superadmin, username: 'a1' }
+    const id = '3f2b8c1e-9a4d-4e7b-8c2a-1d5e6f7a8b9c'
+    let portalSession: string
+    const read = (token: string) => app.request('/api/v1/x', { headers: { authorization: `Bearer ${token}` } })
+
+    beforeEach(async () => {
+      portalUser = { id, email: 'e@example.com', name: 'n', role: ROLE.superadmin, status: 'active' }
+      portalSession = await dashboardAuth.signSessionToken({ ...root, id, username: `local:${id}` })
+      expect((await read(portalSession)).status).toBe(200)
+    })
+
+    it.each([
+      ['a change of its role', '/api/auth/local/admin/role', { email: 'e@example.com', role: ROLE.l2admin }],
+      ['Revoke Sessions of its appserv user', '/api/auth/revoke-user', { username: 'appserv-name', userId: 7 }],
+    ])('end at %s', async (_, path, body) => {
+      const headers = { authorization: `Bearer ${await dashboardAuth.signSessionToken(root)}` }
+      expect((await app.request(path, { method: 'POST', headers, body: JSON.stringify(body) })).status).toBe(200)
+      expect((await read(portalSession)).status).toBe(401)
+    })
+  })
+
+  it('refuses a refresh token that was stored after the revoke, for as long as the token lives', async () => {
+    const authTime = nowSeconds()
+    await dashboardAuth.revokeUserSessions(user.username!)
+    refresh = await dashboardAuth.signRefreshToken(user, authTime)
+    for (const hours of [25, 7 * 24 - 26]) {
+      vi.setSystemTime(Date.now() + hours * 3600 * 1000)
+      expect((await requests[0][1]()).status).toBe(401)
+      expect((await requests[3][1]()).status).toBe(401)
+    }
+  })
+
+  describe('a sign-in that waits for a second factor', () => {
+    const post = async (path: string, body: object) => {
+      const res = await app.request(`/api/auth/local/${path}`, { method: 'POST', body: JSON.stringify(body) })
+      return { status: res.status, cookies: res.headers.getSetCookie(), body: await res.json() as Record<string, string> }
+    }
+    const secret = generateTotpSecret()
+    const totp = (s: string) => new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(s) }).generate()
+    const login = (password: string) => post('login', { email: 'e@example.com', password })
+    const wait = (seconds: number) => vi.setSystemTime(Date.now() + seconds * 1000)
+    const reset = async () => {
+      wait(1)
+      expect((await post('password/reset', { token: 't', newPassword: 'new-password' })).status).toBe(200)
+      wait(1)
+      portalQueries.length = 0
+    }
+    const usedBackupCode = () => portalQueries.some(q => q.includes('portal_backup_codes SET used_at'))
+
+    beforeEach(async () => {
+      portalUser = {
+        id: '3f2b8c1e-9a4d-4e7b-8c2a-1d5e6f7a8b9c', email: 'e@example.com', name: 'n', role: ROLE.superadmin, status: 'active',
+        password_hash: await hashPassword('old-password', 'x'), totp_secret_enc: encryptTotpSecret(secret, totpKey), totp_enabled_at: new Date(),
+      }
+    })
+
+    it('ends at a password reset, and uses up no factor', async () => {
+      const { challengeId } = (await login('old-password')).body
+      expect(challengeId).toBeTruthy()
+      await reset()
+      for (const [path, body] of [
+        ['mfa/verify', { code: totp(secret) }], ['mfa/verify', { code: 'BACKUP-CODE' }],
+        ['mfa/passkey/options', {}], ['mfa/passkey/verify', { response: {} }],
+      ] as const) {
+        const res = await post(path, { challengeId, ...body })
+        expect([path, res.status, res.cookies]).toEqual([path, 401, []])
+      }
+      expect([usedBackupCode(), passkeyChecks]).toEqual([false, 0])
+    })
+
+    it('ends at a password reset, and stores no authenticator', async () => {
+      Object.assign(portalUser!, { totp_secret_enc: null, totp_enabled_at: null, totp_setup_required: true })
+      const { setupToken, secretBase32 } = (await login('old-password')).body
+      await reset()
+      const res = await post('totp/setup/verify', { setupToken, code: totp(secretBase32) })
+      expect([res.status, res.cookies]).toEqual([401, []])
+      expect(portalQueries.some(q => q.includes('SET totp_secret_enc'))).toBe(false)
+    })
+
+    it('gives a session after the reset, with the time of the password check', async () => {
+      await reset()
+      const authTime = nowSeconds()
+      const { challengeId } = (await login('new-password')).body
+      wait(5)
+      const res = await post('mfa/verify', { challengeId, code: totp(secret) })
+      expect(res.status).toBe(200)
+      expect(JSON.parse(Buffer.from(res.body.token.split('.')[1], 'base64url').toString()).at).toBe(authTime)
+    })
   })
 
   it('accepts a refresh token once', async () => {

@@ -60,7 +60,7 @@ async function searchUsers(accountId: number, search: string, signal?: AbortSign
 const stepUp = createStepUpHandler()
 
 // Raw fetch; targets auth-layer endpoint, not the /api/v1/* proxy
-async function revokeAdminSessions(username: string) {
+async function revokeAdminSessions(username: string, userId: number) {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...await authAdapter.getRequestHeaders(),
@@ -68,7 +68,7 @@ async function revokeAdminSessions(username: string) {
   let res = await fetch('/api/auth/revoke-user', {
     method: 'POST',
     headers,
-    body: JSON.stringify({ username }),
+    body: JSON.stringify({ username, userId }),
     credentials: 'include',
   })
   if (res.status === 403) {
@@ -79,7 +79,7 @@ async function revokeAdminSessions(username: string) {
       res = await fetch('/api/auth/revoke-user', {
         method: 'POST',
         headers,
-        body: JSON.stringify({ username }),
+        body: JSON.stringify({ username, userId }),
         credentials: 'include',
       })
     }

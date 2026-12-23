@@ -53,14 +53,15 @@ export async function enrichUserResponse(webauthnManager: WebAuthnManager, user:
 
 // Issues session+refresh tokens and sets cookies — the single path any login
 // method (provider exchange, local password+TOTP) uses to establish a session.
-// A deactivated user gets no token.
-export async function issueSession(c: Context, webauthnManager: WebAuthnManager, user: AdminUser, extra: Record<string, unknown> = {}) {
-  const authTime = Math.floor(Date.now() / 1000)
+// authTime is the time, in seconds, just before the first proof of identity (the password, not
+// the second factor), so a revoke during the sign-in stops it. A deactivated user gets no token.
+export async function issueSession(c: Context, webauthnManager: WebAuthnManager, user: AdminUser, authTime: number) {
+  await dashboardAuth.refuseRevoked(user.username, authTime)
   const account = await dashboardAuth.requireActive(user)
   const [token, refreshToken] = await Promise.all([
     dashboardAuth.signSessionToken(user, authTime),
     dashboardAuth.signRefreshToken(user, authTime),
   ])
   setTokenCookies(c, token, refreshToken)
-  return enrichUserResponse(webauthnManager, user, { token, refreshToken, account, ...extra })
+  return enrichUserResponse(webauthnManager, user, { token, refreshToken, account })
 }

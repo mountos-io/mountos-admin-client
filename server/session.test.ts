@@ -3,7 +3,7 @@ import { Hono } from 'hono'
 import { dashboardAuth } from './auth'
 import { portalUserToAdmin } from './localauth/identity'
 import type { PortalUser } from './localauth/types'
-import { truncateUtf8 } from './auth'
+import { nowSeconds, truncateUtf8 } from './auth'
 import { issueSession, setTokenCookies, CookieTooLargeError } from './session'
 import { ROLE, type AdminUser } from './types'
 import { parseSigningKey, parseVerifyKey } from '../src/lib/core/auth/jwt-keys'
@@ -17,7 +17,7 @@ function stubAuth(seed: Uint8Array) {
   return Promise.all([
     parseSigningKey('K', 'mldsa44:' + Buffer.from(seed).toString('base64')),
     parseVerifyKey('V', Buffer.from(ml_dsa44.keygen(seed).publicKey).toString('base64')),
-  ]).then(([sk, pk]) => Object.assign(dashboardAuth as object, { sessionKey: sk, sessionPub: pk, redis: { pipeline: () => pipeline },
+  ]).then(([sk, pk]) => Object.assign(dashboardAuth as object, { sessionKey: sk, sessionPub: pk, redis: { get: async () => null, pipeline: () => pipeline },
     sdk: { users: { get: async () => ({ isActive: true }) }, accounts: { get: async () => ({ isActive: true }) } } }))
 }
 
@@ -30,7 +30,7 @@ const user = (name: string, email: string): AdminUser => ({
 function appFor(u: AdminUser) {
   const app = new Hono()
   app.onError((e, c) => c.json({ err: e instanceof CookieTooLargeError ? 'too-large' : 'other' }, e instanceof CookieTooLargeError ? 413 : 500))
-  app.get('/', async c => c.json(await issueSession(c, webauthn, u)))
+  app.get('/', async c => c.json(await issueSession(c, webauthn, u, nowSeconds())))
   return app
 }
 

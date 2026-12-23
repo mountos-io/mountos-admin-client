@@ -15,8 +15,12 @@ const ACTIVE_LOOKUP_TIMEOUT_MS = 10_000
 // The longest time that a deactivated user can still use a data route.
 const ACTIVE_CACHE_TTL = 60 // seconds
 
+// A refresh that runs with a revoke can sign its token this long after it, so the revoke time is
+// kept longer than the token lives.
+const REVOKE_MARGIN = 60 // seconds
+
 const activeKey = (kind: 'user' | 'account', id: number) => `mountos:active:${kind}:${id}`
-const nowSeconds = () => Math.floor(Date.now() / 1000)
+export const nowSeconds = () => Math.floor(Date.now() / 1000)
 
 // The sessions of the user were revoked after the sign-in that made this token.
 export class SessionRevokedError extends Error {}
@@ -191,7 +195,7 @@ class DashboardAuth {
 
   async verifySessionToken(token: string): Promise<AdminUser> {
     const payload = await verifyJwt(token, this.sessionPub, { audience: AUD_SESSION })
-    await this.refuseRevoked(payload)
+    await this.refuseRevoked(payload.username as string | undefined, (payload.at as number | undefined) ?? payload.iat ?? 0)
     return adminUserFromPayload(payload)
   }
 
@@ -199,7 +203,7 @@ class DashboardAuth {
   // it again after a UserLookupError.
   async consumeRefreshToken(token: string): Promise<{ user: AdminUser; account?: Account; authTime?: number }> {
     const payload = await verifyJwt(token, this.sessionPub, { audience: AUD_REFRESH })
-    await this.refuseRevoked(payload)
+    await this.refuseRevoked(payload.username as string | undefined, (payload.at as number | undefined) ?? payload.iat ?? 0)
     const key = `mountos:refresh:${payload.jti}`
     if (!payload.jti || !await this.redis.exists(key)) throw new Error('refresh token already consumed')
     const user = adminUserFromPayload(payload)
@@ -339,21 +343,20 @@ class DashboardAuth {
     const pipeline = this.redis.pipeline()
     for (const jti of jtis) pipeline.del(`mountos:refresh:${jti}`)
     pipeline.del(setKey)
-    pipeline.set(`mountos:revoked:${username}`, String(nowSeconds()), 'EX', this.config.sessionTTL)
+    pipeline.set(`mountos:revoked:${username}`, String(nowSeconds()), 'EX', Math.max(this.config.sessionTTL, this.config.refreshTTL) + REVOKE_MARGIN)
     await pipeline.exec()
 
     return jtis.length
   }
 
-  // Refuses a token whose sign-in is not later than the last revoke. A later sign-in passes, so a
+  // Refuses a sign-in that is not later than the last revoke. A later sign-in passes, so a
   // password reset or a 2FA rotation does not lock the user out.
-  private async refuseRevoked(payload: jose.JWTPayload): Promise<void> {
-    if (!payload.username) return
-    const revokedAt = await this.redis.get(`mountos:revoked:${payload.username}`).catch((err: unknown) => {
+  async refuseRevoked(username: string | undefined, authTime: number): Promise<void> {
+    if (!username) return
+    const revokedAt = await this.redis.get(`mountos:revoked:${username}`).catch((err: unknown) => {
       throw new UserLookupError('revocation lookup failed', { cause: err })
     })
     if (revokedAt === null) return
-    const authTime = (payload.at as number | undefined) ?? payload.iat ?? 0
     if (authTime <= Number(revokedAt)) throw new SessionRevokedError('session revoked')
   }
 }

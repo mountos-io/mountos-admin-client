@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono'
 import type { WebAuthnManager } from '../webauthn'
-import { dashboardAuth } from '../auth'
+import { dashboardAuth, nowSeconds } from '../auth'
 import { ROLE, isAdmin, type AdminUser } from '../types'
 import { issueSession } from '../session'
 import { sessionAuth } from '../middleware'
@@ -9,7 +9,7 @@ import { loadLocalAuthConfig } from './config'
 import { initPortalDb } from './db'
 import { PortalStore } from './store'
 import { PORTAL_STATUS, TOKEN_KIND, type PortalUser } from './types'
-import { portalSessionKeys, portalUserToAdmin } from './identity'
+import { portalSessionKeys, portalUsername, portalUserToAdmin } from './identity'
 import { initEmailSender, sendInviteEmail, sendPasswordResetEmail } from './email'
 import {
   hashPassword, verifyPassword, PASSWORD_ALGO, MIN_PASSWORD_LENGTH,
@@ -35,6 +35,12 @@ const revokePortalSessions = (user: PortalUser) =>
 interface PendingTotp {
   userId: string
   secretBase32: string
+}
+
+// A sign-in that waits for a second factor. authTime is the time of its password check.
+interface PendingSignIn {
+  userId: string
+  authTime: number
 }
 
 // c.req.json() rejects on an empty/invalid body — every route here treats
@@ -71,12 +77,24 @@ export async function createLocalAuthRoutes({ webauthnManager }: { webauthnManag
   // latency doesn't reveal account existence.
   const dummyHash = await hashPassword('not-a-real-password', cfg.passwordPepper)
 
-  async function startTotpSetup(user: PortalUser): Promise<{ setupToken: string; secretBase32: string; otpauthUri: string }> {
+  async function startTotpSetup(user: PortalUser, authTime: number): Promise<{ setupToken: string; secretBase32: string; otpauthUri: string }> {
     const setupToken = generateOpaqueToken().token
     const secretBase32 = generateTotpSecret()
-    const pending: PendingTotp = { userId: user.id, secretBase32 }
+    const pending: PendingTotp & PendingSignIn = { userId: user.id, secretBase32, authTime }
     await redis.set(keySetup(setupToken), JSON.stringify(pending), 'EX', TOTP_SETUP_TTL)
     return { setupToken, secretBase32, otpauthUri: totpEnrollUri(secretBase32, user.email) }
+  }
+
+  // Reads the MFA challenge of a sign-in. Null when it is gone or its user is gone. A challenge
+  // from before a revoke is refused here, so it uses up no factor.
+  async function readChallenge(challengeId: string): Promise<{ user: PortalUser; authTime: number } | null> {
+    const raw = await redis.get(keyMfa(challengeId))
+    if (!raw) return null
+    const { userId, authTime } = JSON.parse(raw) as PendingSignIn
+    const user = await store.findById(userId)
+    if (!user) return null
+    await dashboardAuth.refuseRevoked(portalUsername(user), authTime)
+    return { user, authTime }
   }
 
   async function finishTotpEnrollment(user: PortalUser, secretBase32: string): Promise<string[]> {
@@ -112,6 +130,7 @@ export async function createLocalAuthRoutes({ webauthnManager }: { webauthnManag
     const password = body.password
     if (!email || !password) return c.json({ status: 'failure', message: 'invalid credentials' }, 401)
 
+    const authTime = nowSeconds()
     const user = await store.findByEmail(email)
     const loginable = user && user.status === PORTAL_STATUS.active
     const valid = await verifyPassword(password, cfg.passwordPepper, loginable ? user.passwordHash : dummyHash)
@@ -123,26 +142,27 @@ export async function createLocalAuthRoutes({ webauthnManager }: { webauthnManag
     const hasPasskey = await webauthnManager.hasCredentials(user.id)
     if (user.totpEnabledAt || hasPasskey) {
       const challengeId = generateOpaqueToken().token
-      await redis.set(keyMfa(challengeId), user.id, 'EX', MFA_CHALLENGE_TTL)
+      const pending: PendingSignIn = { userId: user.id, authTime }
+      await redis.set(keyMfa(challengeId), JSON.stringify(pending), 'EX', MFA_CHALLENGE_TTL)
       return c.json({ status: 'mfa_required', challengeId, totpEnabled: !!user.totpEnabledAt, hasPasskey })
     }
 
     if (isAdmin(user.role) && user.totpSetupRequired) {
-      const setup = await startTotpSetup(user)
+      const setup = await startTotpSetup(user, authTime)
       return c.json({ status: 'totp_setup_required', ...setup })
     }
 
-    return c.json(await issueSession(c, webauthnManager, portalUserToAdmin(user)))
+    return c.json(await issueSession(c, webauthnManager, portalUserToAdmin(user), authTime))
   })
 
   app.post('/api/auth/local/mfa/verify', async (c) => {
     const { challengeId, code } = await readJson<{ challengeId: string; code: string }>(c)
     if (!challengeId || !code) return c.json({ status: 'failure', message: 'invalid request' }, 400)
 
-    const userId = await redis.get(keyMfa(challengeId))
-    if (!userId) return c.json({ status: 'failure', message: 'challenge expired' }, 401)
-    const user = await store.findById(userId)
-    if (!user || !user.totpSecretEnc) return c.json({ status: 'failure', message: 'invalid challenge' }, 401)
+    const challenge = await readChallenge(challengeId)
+    if (!challenge) return c.json({ status: 'failure', message: 'challenge expired' }, 401)
+    const { user, authTime } = challenge
+    if (!user.totpSecretEnc) return c.json({ status: 'failure', message: 'invalid challenge' }, 401)
 
     // Before the factor check, which uses up a backup code.
     await dashboardAuth.requireActive(portalUserToAdmin(user))
@@ -152,7 +172,7 @@ export async function createLocalAuthRoutes({ webauthnManager }: { webauthnManag
     }
 
     await redis.del(keyMfa(challengeId))
-    return c.json(await issueSession(c, webauthnManager, portalUserToAdmin(user)))
+    return c.json(await issueSession(c, webauthnManager, portalUserToAdmin(user), authTime))
   })
 
   // Passkey as an alternative second factor, using the same pre-session
@@ -161,10 +181,10 @@ export async function createLocalAuthRoutes({ webauthnManager }: { webauthnManag
   app.post('/api/auth/local/mfa/passkey/options', async (c) => {
     const { challengeId } = await readJson<{ challengeId: string }>(c)
     if (!challengeId) return c.json({ status: 'failure', message: 'invalid request' }, 400)
-    const userId = await redis.get(keyMfa(challengeId))
-    if (!userId) return c.json({ status: 'failure', message: 'challenge expired' }, 401)
+    const challenge = await readChallenge(challengeId)
+    if (!challenge) return c.json({ status: 'failure', message: 'challenge expired' }, 401)
     try {
-      const options = await webauthnManager.generateAuthenticationOptions(userId)
+      const options = await webauthnManager.generateAuthenticationOptions(challenge.user.id)
       return c.json(options)
     } catch {
       return c.json({ status: 'failure', message: 'no passkey registered' }, 400)
@@ -174,20 +194,19 @@ export async function createLocalAuthRoutes({ webauthnManager }: { webauthnManag
   app.post('/api/auth/local/mfa/passkey/verify', async (c) => {
     const { challengeId, response } = await readJson<{ challengeId: string; response: unknown }>(c)
     if (!challengeId || !response) return c.json({ status: 'failure', message: 'invalid request' }, 400)
-    const userId = await redis.get(keyMfa(challengeId))
-    if (!userId) return c.json({ status: 'failure', message: 'challenge expired' }, 401)
-    const user = await store.findById(userId)
-    if (!user) return c.json({ status: 'failure', message: 'invalid challenge' }, 401)
+    const challenge = await readChallenge(challengeId)
+    if (!challenge) return c.json({ status: 'failure', message: 'challenge expired' }, 401)
+    const { user, authTime } = challenge
 
     try {
-      await webauthnManager.verifyAuthentication(userId, response)
+      await webauthnManager.verifyAuthentication(user.id, response)
     } catch {
       authFailuresTotal.inc({ type: 'local_mfa_passkey' })
       return c.json({ status: 'failure', message: 'passkey verification failed' }, 401)
     }
 
     await redis.del(keyMfa(challengeId))
-    return c.json(await issueSession(c, webauthnManager, portalUserToAdmin(user)))
+    return c.json(await issueSession(c, webauthnManager, portalUserToAdmin(user), authTime))
   })
 
   app.post('/api/auth/local/totp/setup/verify', async (c) => {
@@ -196,7 +215,7 @@ export async function createLocalAuthRoutes({ webauthnManager }: { webauthnManag
 
     const raw = await redis.get(keySetup(setupToken))
     if (!raw) return c.json({ status: 'failure', message: 'setup expired' }, 401)
-    const pending = JSON.parse(raw) as PendingTotp
+    const pending = JSON.parse(raw) as PendingTotp & PendingSignIn
     if (!verifyTotpCode(pending.secretBase32, code)) {
       return c.json({ status: 'failure', message: 'invalid code' }, 401)
     }
@@ -204,10 +223,11 @@ export async function createLocalAuthRoutes({ webauthnManager }: { webauthnManag
     if (!user) return c.json({ status: 'failure', message: 'invalid setup' }, 401)
 
     // Before the enrollment: a refusal after it would lose the backup codes, which show only once.
+    await dashboardAuth.refuseRevoked(portalUsername(user), pending.authTime)
     await dashboardAuth.requireActive(portalUserToAdmin(user))
     const backupCodes = await finishTotpEnrollment(user, pending.secretBase32)
     await redis.del(keySetup(setupToken))
-    return c.json({ ...(await issueSession(c, webauthnManager, portalUserToAdmin(user))), backupCodes })
+    return c.json({ ...(await issueSession(c, webauthnManager, portalUserToAdmin(user), pending.authTime)), backupCodes })
   })
 
   // Self-service enrollment for accounts where TOTP isn't mandatory (the
@@ -346,6 +366,7 @@ export async function createLocalAuthRoutes({ webauthnManager }: { webauthnManag
     if (password.length < MIN_PASSWORD_LENGTH) {
       return c.json({ status: 'failure', message: `password must be at least ${MIN_PASSWORD_LENGTH} characters` }, 400)
     }
+    const authTime = nowSeconds()
     const user = await store.consumeToken(hashOpaqueToken(token), TOKEN_KIND.invite)
     if (!user) return c.json({ status: 'failure', message: 'invalid or expired invite' }, 400)
 
@@ -354,10 +375,10 @@ export async function createLocalAuthRoutes({ webauthnManager }: { webauthnManag
     await store.activateWithPassword(user.id, passwordHash, PASSWORD_ALGO, requireTotpSetup)
 
     if (requireTotpSetup) {
-      const setup = await startTotpSetup(user)
+      const setup = await startTotpSetup(user, authTime)
       return c.json({ status: 'totp_setup_required', ...setup })
     }
-    return c.json(await issueSession(c, webauthnManager, portalUserToAdmin(user)))
+    return c.json(await issueSession(c, webauthnManager, portalUserToAdmin(user), authTime))
   })
 
   app.use('/api/auth/local/invite/*', requireSessionNow)
@@ -405,6 +426,8 @@ export async function createLocalAuthRoutes({ webauthnManager }: { webauthnManag
     if (!user) return c.json({ status: 'failure', message: 'no portal account exists for this email yet. Invite them first.' }, 404)
 
     await store.switchToAdminRole(user.id, role)
+    // The role is a claim that a refresh copies, so a session keeps the old role until it ends.
+    await revokePortalSessions(user)
     return c.json({ status: 'ok' })
   })
 

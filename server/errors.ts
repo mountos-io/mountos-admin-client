@@ -1,6 +1,6 @@
 import type { Context } from 'hono'
 import { HTTPException } from 'hono/http-exception'
-import { SessionInactiveError, UserLookupError } from './auth'
+import { SessionInactiveError, SessionRevokedError, UserLookupError } from './auth'
 import { clearTokenCookies, CookieTooLargeError } from './session'
 
 // HTTPException carries its own response (for example the 403 from the CSRF check). It is
@@ -14,6 +14,9 @@ export function handleError(err: Error, c: Context): Response {
   if (err instanceof SessionInactiveError) {
     clearTokenCookies(c)
     return c.json({ status: 'failure', message: 'account deactivated' }, 401)
+  }
+  if (err instanceof SessionRevokedError) {
+    return c.json({ status: 'failure', message: 'session revoked, sign in again' }, 401)
   }
   if (err instanceof UserLookupError) {
     console.error(`auth: ${err.message} for ${c.req.method} ${c.req.path}:`, err.cause)
