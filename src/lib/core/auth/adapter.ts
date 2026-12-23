@@ -42,6 +42,7 @@ export function toUserInfo(data: Record<string, unknown>): UserInfo {
 export interface AuthAdapter {
   isAuthenticated(): boolean
   signIn(): Promise<void>
+  /** Throws and keeps the session of the tab when the server does not confirm the end of the session. */
   signOut(): Promise<void>
   /** Returns null when there is no session or the server refuses it. Throws when the server cannot answer. */
   getUser(): Promise<UserInfo | null>

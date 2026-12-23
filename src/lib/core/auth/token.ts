@@ -50,14 +50,10 @@ export class TokenAuthAdapter implements AuthAdapter {
     // The cookies can belong to the user of another tab, so the server needs the tokens of this one.
     const headers = { 'Content-Type': 'application/json', ...await this.getRequestHeaders() }
     const refreshToken = sessionStorage.getItem(this.refreshKey) ?? undefined
+    const res = await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin', headers, body: JSON.stringify({ refreshToken }) })
+    if (!res.ok) throw new ApiError(`sign-out failed (${res.status})`, res.status)
     this.clearTokens()
     this._bootstrapAccount = null
-    try {
-      const res = await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin', headers, body: JSON.stringify({ refreshToken }) })
-      if (!res.ok) console.warn(`Logout request failed (${res.status})`)
-    } catch (e) {
-      console.warn('Logout request failed:', e)
-    }
     window.location.href = this.config.logoutUrl
   }
 

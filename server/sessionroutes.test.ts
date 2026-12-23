@@ -506,14 +506,17 @@ describe('session routes and the state of the user', () => {
       expect((expiry.get(ended()[0])! - Date.now()) / 1000).toBeCloseTo(dashboardAuth.refreshTTL + 60, -1)
     })
 
-    it('gives 503 when Redis does not store the end, and clears the cookies', async () => {
+    it('gives 503 when Redis does not store the end, and the next try ends the session', async () => {
       const pipeline = vi.spyOn(redis, 'pipeline').mockImplementationOnce(() => {
         const p = { set: () => p, del: () => p, sadd: () => p, srem: () => p, expire: () => p, exec: async () => [[new Error('down'), null]] }
         return p
       })
-      const res = await logout({ authorization: `Bearer ${session}`, cookie: cookies(session, refresh) }, refresh)
+      const send = () => logout({ authorization: `Bearer ${session}`, cookie: cookies(session, refresh) }, refresh)
+      const res = await send()
       pipeline.mockRestore()
-      expect([res.status, cleared(res)]).toEqual([503, 2])
+      expect([res.status, res.headers.getSetCookie(), await read(session)]).toEqual([503, [], 200])
+      const again = await send()
+      expect([again.status, cleared(again), await read(session), await renew(refresh)]).toEqual([200, 2, 401, 401])
     })
 
     it('is checked with one command of Redis for each request', async () => {

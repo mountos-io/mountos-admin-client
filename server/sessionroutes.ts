@@ -104,7 +104,8 @@ export function createSessionRoutes({ webauthnManager }: { webauthnManager: WebA
 
   // Ends the session of the tab that asks, which sends its session token (bearer) and its refresh
   // token (body). The tabs of a browser share the cookies, so their session ends only when it belongs
-  // to the same user. A request without tokens signs out the user of the cookies.
+  // to the same user. A request without tokens signs out the user of the cookies. The cookies stay
+  // until Redis has the end of the session, so the caller can try again.
   app.post('/api/auth/logout', async (c) => {
     const authHeader = c.req.header('authorization')
     const bearer = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : undefined
@@ -116,14 +117,13 @@ export function createSessionRoutes({ webauthnManager }: { webauthnManager: WebA
     const tabOwner = dashboardAuth.tokenOwner(bearer) ?? dashboardAuth.tokenOwner(refreshToken)
     const cookieOwner = dashboardAuth.tokenOwner(refreshCookie) ?? dashboardAuth.tokenOwner(sessionCookie)
     const ownCookies = !tabOwner || !cookieOwner || tabOwner === cookieOwner
-    if (ownCookies) clearTokenCookies(c)
-
     try {
       await dashboardAuth.endSessions([bearer, refreshToken, ...(ownCookies ? [sessionCookie, refreshCookie] : [])])
     } catch (err) {
       console.error('auth: a sign-out cannot end the session in Redis:', err)
       return c.json({ status: 'failure', message: 'cannot end the session now, try again' }, 503)
     }
+    if (ownCookies) clearTokenCookies(c)
     return c.json({ status: 'ok' })
   })
 

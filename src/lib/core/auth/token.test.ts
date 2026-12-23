@@ -20,6 +20,18 @@ describe('a request with an expired session token', () => {
   })
 })
 
+it.each([
+  ['the server answers 503', async () => new Response('{"status":"failure"}', { status: 503 })],
+  ['the connection fails', async () => { throw new TypeError('fetch failed') }],
+])('a sign-out keeps the tokens and the page when %s', async (_, answer) => {
+  const adapter = new TokenAuthAdapter({ loginUrl: '#login', logoutUrl: '#signed-out', userEndpoint: '/api/me' })
+  adapter.storeTokens('t', 'r')
+  vi.stubGlobal('fetch', answer)
+  await expect(adapter.signOut()).rejects.toThrow('failed')
+  vi.unstubAllGlobals()
+  expect([adapter.isAuthenticated(), sessionStorage.length, window.location.hash === '#signed-out']).toEqual([true, 2, false])
+})
+
 it('a sign-out sends the tokens of its tab', async () => {
   const adapter = new TokenAuthAdapter({ loginUrl: '#login', logoutUrl: '#login', userEndpoint: '/api/me' })
   adapter.storeTokens('t', 'r')

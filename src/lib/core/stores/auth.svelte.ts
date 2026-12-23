@@ -1,7 +1,7 @@
 import { ROLE, type Capabilities, type UserInfo } from '#lib/core/auth/adapter.js'
 import { authorize, type Action } from '#lib/core/auth/authorize.js'
 import { authAdapter } from '#lib/config/auth.js'
-import { showErrorToast } from '#lib/core/utils/toast.js'
+import { dismissToast, showErrorToast } from '#lib/core/utils/toast.js'
 import { useWebAuthn } from '#lib/core/stores/webauthn.svelte.js'
 
 const webauthn = useWebAuthn()
@@ -52,8 +52,23 @@ async function signIn() {
   await authAdapter.signIn()
 }
 
+let signOutError: string | number | undefined
+
+// On a failure the user stays signed in, and a message that does not close by itself offers another try.
 async function signOut() {
-  await authAdapter.signOut()
+  if (signOutError !== undefined) dismissToast(signOutError)
+  signOutError = undefined
+  try {
+    await authAdapter.signOut()
+  } catch (e) {
+    console.warn('Sign-out failed:', e)
+    signOutError = showErrorToast('You are not signed out', {
+      description: 'The server did not confirm the sign-out, so your session can still be open.',
+      duration: Infinity,
+      action: { label: 'Try again', onClick: () => { void signOut() } },
+    })
+    return
+  }
   user = null
 }
 
