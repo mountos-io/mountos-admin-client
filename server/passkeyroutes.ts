@@ -47,8 +47,8 @@ export function createPasskeyRoutes({ webauthnManager, portal }: {
       if (portal && portalUser && codeAllowed && await verifyCurrentFactor(portal.store, portal.cfg, portalUser, code)) return null
     } catch (err) {
       if (!(err instanceof CodeLimitError)) throw err
-      // The other proofs stay open.
-      return proofRequired(c, false, `${err.message} Use a passkey or sign in again.`, 429)
+      // The limit also stops the code of a sign-in, so the text does not send the user to one.
+      return proofRequired(c, false, `${err.message} Use a passkey, or stay signed in and try later.`, 429)
     }
     return proofRequired(c, codeAllowed, 'The code is not correct or was already used.')
   }
