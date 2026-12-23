@@ -1,7 +1,6 @@
 <script lang="ts">
   import { page } from '$app/state';
-  import { goto } from '$app/navigation';
-  import { useAuth } from '#lib/core/stores/auth.svelte.js';
+  import { startSession } from '#lib/core/auth/startsession.js';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '#lib/components/ui/card/index.js';
   import { SecretInput } from '#lib/components/ui/input/index.js';
@@ -10,7 +9,6 @@
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import { fetchMinPasswordLength, DEFAULT_MIN_PASSWORD_LENGTH } from '#lib/core/api/localauth.js';
 
-  const auth = useAuth();
   const token = page.url.searchParams.get('token') ?? '';
 
   type Step = 'set_password' | 'totp_setup';
@@ -28,11 +26,6 @@
   let setupToken = $state('');
   let secretBase32 = $state('');
   let otpauthUri = $state('');
-
-  async function completeSession() {
-    await goto('/', { replaceState: true })
-    await auth.init()
-  }
 
   async function handleSubmit(e: Event) {
     e.preventDefault()
@@ -53,7 +46,7 @@
         otpauthUri = data.otpauthUri
         step = 'totp_setup'
       } else {
-        await completeSession()
+        startSession()
       }
     } catch (err: unknown) {
       error = err instanceof Error ? err.message : 'Could not accept invite'
@@ -112,7 +105,7 @@
               if (!res.ok) throw new Error(result.message || 'Invalid code')
               return result
             }}
-            onComplete={completeSession}
+            onComplete={() => startSession()}
           />
         {/if}
       </CardContent>

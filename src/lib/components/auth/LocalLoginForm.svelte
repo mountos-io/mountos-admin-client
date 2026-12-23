@@ -1,7 +1,6 @@
 <script lang="ts">
   import { startAuthentication } from '@simplewebauthn/browser'
-  import { goto } from '$app/navigation'
-  import { useAuth } from '#lib/core/stores/auth.svelte.js'
+  import { startSession } from '#lib/core/auth/startsession.js'
   import { Button } from '#lib/components/ui/button/index.js'
   import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '#lib/components/ui/card/index.js'
   import Input from '#lib/components/ui/input/input.svelte'
@@ -9,8 +8,6 @@
   import { Separator } from '#lib/components/ui/separator/index.js'
   import TotpSetupFlow from './TotpSetupFlow.svelte'
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert'
-
-  const auth = useAuth()
 
   type Step = 'password' | 'mfa' | 'totp_setup'
   let step = $state<Step>('password')
@@ -40,11 +37,6 @@
     return data
   }
 
-  async function completeSession() {
-    await goto('/', { replaceState: true })
-    await auth.init()
-  }
-
   async function handlePasswordSubmit(e: Event) {
     e.preventDefault()
     error = ''
@@ -62,7 +54,7 @@
         otpauthUri = data.otpauthUri
         step = 'totp_setup'
       } else {
-        await completeSession()
+        startSession()
       }
     } catch (err: unknown) {
       error = err instanceof Error ? err.message : 'Sign in failed'
@@ -77,7 +69,7 @@
     submitting = true
     try {
       await post('/api/auth/local/mfa/verify', { challengeId, code })
-      await completeSession()
+      startSession()
     } catch (err: unknown) {
       error = err instanceof Error ? err.message : 'Invalid code'
     } finally {
@@ -92,7 +84,7 @@
       const options = await post('/api/auth/local/mfa/passkey/options', { challengeId })
       const assertion = await startAuthentication({ optionsJSON: options })
       await post('/api/auth/local/mfa/passkey/verify', { challengeId, response: assertion })
-      await completeSession()
+      startSession()
     } catch (err: unknown) {
       error = err instanceof Error ? err.message : 'Passkey sign-in failed'
     } finally {
@@ -168,7 +160,7 @@
             {secretBase32}
             {otpauthUri}
             onVerify={(code) => post('/api/auth/local/totp/setup/verify', { setupToken, code })}
-            onComplete={completeSession}
+            onComplete={() => startSession()}
           />
         {/if}
       </CardContent>

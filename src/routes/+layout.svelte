@@ -9,6 +9,7 @@
   import { useAccounts } from '#lib/core/stores/accounts.svelte.js';
   import { usePreferences } from '#lib/stores/preferences.svelte.js';
   import { ApiError } from '#lib/core/api/errors.js';
+  import { startSession } from '#lib/core/auth/startsession.js';
   import { TokenAuthAdapter } from '#lib/core/auth/token.js';
   import Shell from '#lib/components/layout/Shell.svelte';
   import { Skeleton } from '#lib/components/ui/skeleton/index.js';
@@ -54,12 +55,8 @@
         return;
       }
       progress = 80
-      if (authAdapter instanceof TokenAuthAdapter) {
-        authAdapter.storeTokens(data.token, data.refreshToken)
-      }
+      startSession({ token: data.token, refreshToken: data.refreshToken })
       progress = 100
-      await goto('/', { replaceState: true })
-      await auth.init()
     } catch {
       if (!networkRetryUsed) {
         networkRetryUsed = true
