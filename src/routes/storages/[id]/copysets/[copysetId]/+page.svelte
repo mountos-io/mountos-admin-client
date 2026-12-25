@@ -335,7 +335,7 @@
     <div class="min-w-0">
       <h1 class="text-xl font-bold tracking-tight">Copyset</h1>
       {#if !Number.isNaN(storageId)}
-        <a href={`/storages/${storageId}`} class="tap-link inline-block max-w-full truncate text-sm text-muted-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm">{storage?.name ?? `Storage #${storageId}`}</a>
+        <a href={`/storages/${storageId}`} title={storage?.name ?? `Storage #${storageId}`} class="tap-link inline-block max-w-full truncate text-sm text-muted-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm">{storage?.name ?? `Storage #${storageId}`}</a>
       {/if}
     </div>
   </div>
@@ -418,8 +418,8 @@
     {:else if storage}
       <Tabs.Root bind:value={activeTab}>
         <Tabs.List>
-          <Tabs.Trigger value="a" class="min-w-0 max-w-full"><span class="truncate">Member A{memberA?.name ? ` · ${memberA.name}` : ''}</span></Tabs.Trigger>
-          <Tabs.Trigger value="b" class="min-w-0 max-w-full"><span class="truncate">Member B{memberB?.name ? ` · ${memberB.name}` : ''}</span></Tabs.Trigger>
+          <Tabs.Trigger value="a" class="min-w-0 max-w-full"><span class="truncate" title={memberA?.name}>Member A{memberA?.name ? ` · ${memberA.name}` : ''}</span></Tabs.Trigger>
+          <Tabs.Trigger value="b" class="min-w-0 max-w-full"><span class="truncate" title={memberB?.name}>Member B{memberB?.name ? ` · ${memberB.name}` : ''}</span></Tabs.Trigger>
         </Tabs.List>
         <Tabs.Content value="a">
           {#if activeTab === 'a'}

@@ -868,7 +868,7 @@
                 <span class="font-semibold font-mono text-sm" title={storageDetail.storageId}>{storageDetail.label}</span>
                 <span class="font-mono text-xs text-muted-foreground tabular-nums">{storageDetail.nodeCount} {storageDetail.nodeCount === 1 ? 'node' : 'nodes'}</span>
                   {#if storageDetail.clustersCovered < storageDetail.clustersTotal}
-                  <Badge variant="warning" class="h-4 text-xs uppercase tracking-wider">{storageDetail.clustersCovered}/{storageDetail.clustersTotal} clusters</Badge>
+                  <Badge variant="warning" class="min-h-4 py-0 text-xs uppercase tracking-wider wrap-anywhere">{storageDetail.clustersCovered}/{storageDetail.clustersTotal} clusters</Badge>
                   {:else}
                   <span class="font-mono text-xs text-muted-foreground tabular-nums">{storageDetail.clustersCovered}/{storageDetail.clustersTotal} clusters</span>
                   {/if}
@@ -877,9 +877,9 @@
                 <div class="flex-1 overflow-auto p-3 space-y-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" role="region" aria-label="Nodes of {storageDetail.label}" tabindex="0">
                   {#each storageDetail.perCluster as pc (pc.cluster.id)}
                   <div class="rounded-sm border border-border/50 overflow-hidden">
-                    <div class="flex items-center gap-2 px-3 py-1.5 border-b border-border/30 bg-foreground/[0.02]">
+                    <div class="flex flex-wrap items-center gap-x-2 px-3 py-1.5 border-b border-border/30 bg-foreground/[0.02]">
                         <span class="text-sm font-medium">{pc.cluster.name}</span>
-                      {#if pc.cluster.defaultCluster}<Badge variant="outline" class="h-4 text-xs uppercase tracking-wider">default</Badge>{/if}
+                      {#if pc.cluster.defaultCluster}<Badge variant="outline" class="min-h-4 py-0 text-xs uppercase tracking-wider wrap-anywhere">default</Badge>{/if}
                       <span class="ml-auto font-mono text-xs tabular-nums text-muted-foreground">{pc.nodes.length} {pc.nodes.length === 1 ? 'node' : 'nodes'}</span>
                       </div>
                       {#if pc.nodes.length === 0}
@@ -925,10 +925,10 @@
             <div class="flex items-center gap-2 flex-wrap px-4 py-2.5 border-b border-border/40 shrink-0">
                 <span class="font-semibold text-sm">{detailGroup.cluster.name}</span>
                 {#if detailGroup.cluster.defaultCluster}
-                <Badge variant="outline" class="h-4 text-xs uppercase tracking-wider">default</Badge>
+                <Badge variant="outline" class="min-h-4 py-0 text-xs uppercase tracking-wider wrap-anywhere">default</Badge>
                 {/if}
                 {#if !detailGroup.cluster.isReady}
-                <Badge variant="warning" class="h-4 text-xs uppercase tracking-wider">not ready</Badge>
+                <Badge variant="warning" class="min-h-4 py-0 text-xs uppercase tracking-wider wrap-anywhere">not ready</Badge>
                 {/if}
               <span class="font-mono text-xs text-muted-foreground tabular-nums">{detailGroup.nodeCount} nodes</span>
                 <div class="ml-auto">{@render viewToggle()}</div>

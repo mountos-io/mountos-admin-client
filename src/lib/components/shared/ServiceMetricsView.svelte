@@ -1415,24 +1415,24 @@
       class="mt-1.5 ml-5.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted-foreground font-mono tabular-nums"
     >
       <span>count {group.total}</span>
-      <span class="text-border">|</span>
+      <span class="text-border" aria-hidden="true">|</span>
       <span>{formatOpsPerSec(group.avgLatencyUs)} ops/s</span>
-      <span class="text-border">|</span>
+      <span class="text-border" aria-hidden="true">|</span>
       <span>total {formatTotalTime(group.durationSec)}</span>
-      <span class="text-border">|</span>
+      <span class="text-border" aria-hidden="true">|</span>
       {#if metricMode === "minMax"}
         <span
           >min <span style="color: {latencyColor(group.minUs)}"
             >{formatUs(group.minUs)}</span
           ></span
         >
-        <span class="text-border">|</span>
+        <span class="text-border" aria-hidden="true">|</span>
         <span
           >avg <span style="color: {latencyColor(group.avgLatencyUs)}"
             >{formatUs(group.avgLatencyUs)}</span
           ></span
         >
-        <span class="text-border">|</span>
+        <span class="text-border" aria-hidden="true">|</span>
         <span
           >max <span style="color: {latencyColor(group.maxUs)}"
             >{formatUs(group.maxUs)}</span
@@ -1446,7 +1446,7 @@
         >
       {/if}
       {#if cv > 0}
-        <span class="text-border">|</span>
+        <span class="text-border" aria-hidden="true">|</span>
         <span
           >σ/μ <Badge
             variant="outline"
@@ -1458,7 +1458,7 @@
         {@const hp50 = interpolatePercentile(group.buckets, 50)}
         {@const hp95 = interpolatePercentile(group.buckets, 95)}
         {@const hp99 = interpolatePercentile(group.buckets, 99)}
-        <span class="text-border">|</span>
+        <span class="text-border" aria-hidden="true">|</span>
         <span>p50 <span style="color: {latencyColor(hp50)}">{formatUs(hp50)}</span></span>
         <span>p95 <span style="color: {latencyColor(hp95)}">{formatUs(hp95)}</span></span>
         <span>p99 <span style="color: {latencyColor(hp99)}">{formatUs(hp99)}</span></span>

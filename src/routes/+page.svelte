@@ -109,7 +109,7 @@
       <div class="flex-1 basis-48 min-w-0">
         <div class="flex items-center gap-2">
           <a href="/accounts/{account.id}" class="tap-link group flex min-w-0 items-center gap-1.5 hover:text-primary transition-colors">
-            <h1 class="text-lg font-semibold truncate">{account.name}</h1>
+            <h1 class="text-lg font-semibold truncate" title={account.name}>{account.name}</h1>
             <ExternalLinkIcon class="size-3.5 text-muted-foreground/0 group-hover:text-primary transition-colors shrink-0" />
           </a>
           <StatusBadge active={account.isActive} locked={account.locked} />

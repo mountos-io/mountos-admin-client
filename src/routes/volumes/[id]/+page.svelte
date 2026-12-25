@@ -1123,7 +1123,7 @@
 <div class="space-y-6">
   <div class="flex items-center gap-4 flex-wrap">
     <Button variant="ghost" size="sm" href="/volumes" class="min-h-[44px] min-w-[44px] sm:min-h-6 sm:min-w-6" aria-label="Back to volumes"><ArrowLeft class="h-4 w-4" /></Button>
-    <h1 class="text-2xl font-bold tracking-tight min-w-0 truncate">{volume?.name ?? 'Volume'}</h1>
+    <h1 class="text-2xl font-bold tracking-tight min-w-0 truncate" title={volume?.name}>{volume?.name ?? 'Volume'}</h1>
     {#if volume}
       <Badge variant="outline" style="border-color: var(--pastel-volume); color: var(--pastel-volume-text)">Volume</Badge>
       <VolumeTypeBadge type={volume.volumeType} />
@@ -1713,7 +1713,7 @@
                     <div class="flex items-center gap-2 flex-wrap">
                       <Badge variant={node.fid === 0 ? 'default' : 'outline'} class="wrap-anywhere">{node.name}</Badge>
                       {#if node.status === 'pending_deletion'}
-                        <Badge variant="warning" class="text-sm">Pending Deletion (Restorable)</Badge>
+                        <Badge variant="warning" class="text-sm wrap-anywhere [td_&]:whitespace-normal">Pending Deletion (Restorable)</Badge>
                       {:else if node.status === 'cleanup_in_progress'}
                         <span class="inline-flex items-center gap-1">
                           <Badge variant="destructive" class="text-sm">Deleting (No Recovery)</Badge>

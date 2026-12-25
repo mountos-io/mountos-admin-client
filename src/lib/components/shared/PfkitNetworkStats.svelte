@@ -121,10 +121,10 @@
         </div>
         <div class="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-sm font-mono text-muted-foreground">
           <span>TX <span class="text-foreground tabular-nums">{formatBytes(group.txBytes)}</span></span>
-          <span class="text-border">·</span>
+          <span class="text-border" aria-hidden="true">·</span>
           <span>RX <span class="text-foreground tabular-nums">{formatBytes(group.rxBytes)}</span></span>
           {#if group.retransPackets > 0}
-            <span class="text-border">|</span>
+            <span class="text-border" aria-hidden="true">|</span>
             <span style="color: var(--warning)">Retrans <span class="tabular-nums">{fmtNum(group.retransPackets)}</span></span>
           {/if}
         </div>

@@ -81,7 +81,7 @@
             <!-- summary -->
             <div class="flex-1 min-w-0">
               <div class="flex items-center gap-2 flex-wrap">
-                <span class="text-sm font-medium truncate">{log.title}</span>
+                <span class="text-sm font-medium truncate" title={log.title}>{log.title}</span>
                 {#if log.subject}
                   <span class="feed-subject rounded-sm px-1.5 py-px text-xs font-mono uppercase tracking-wider border"
                     style="border-color: {m.color}; color: {m.textColor}">

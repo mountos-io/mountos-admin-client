@@ -43,7 +43,7 @@
         {#if store.selectedAccount}
           <AccountIcon account={store.selectedAccount} size={20} />
         {/if}
-        <span class="truncate text-sm font-medium">{store.selectedAccount?.name ?? ''}</span>
+        <span class="truncate text-sm font-medium" title={store.selectedAccount?.name}>{store.selectedAccount?.name ?? ''}</span>
       </span>
     {/if}
   </div>
@@ -66,7 +66,7 @@
         {#if store.selectedAccount}
           <AccountIcon account={store.selectedAccount} size={20} />
         {/if}
-        <span class="truncate text-sm">{store.selectedAccount?.name ?? 'Select account'}</span>
+        <span class="truncate text-sm" title={store.selectedAccount?.name}>{store.selectedAccount?.name ?? 'Select account'}</span>
       </span>
       <svg class="h-4 w-4 shrink-0 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
         <path d="m6 9 6 6 6-6" />

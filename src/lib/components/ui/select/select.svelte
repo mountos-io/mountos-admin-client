@@ -76,7 +76,7 @@
           !value && "text-muted-foreground",
           className
         )}>
-        <span id={valueId} class="truncate">{selectedLabel || placeholder || ''}</span>
+        <span id={valueId} class="truncate" title={selectedLabel || placeholder}>{selectedLabel || placeholder || ''}</span>
         <ChevronDown class="h-4 w-4 shrink-0 opacity-50" aria-hidden="true" />
       </button>
     {/snippet}

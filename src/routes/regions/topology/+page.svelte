@@ -921,11 +921,11 @@
   /* Leader badge shimmer; use opacity instead of filter: brightness */
   :global(.leader-badge) {
     animation: badge-glow 2.5s ease-in-out infinite;
-    will-change: opacity;
   }
+  /* Only the border moves. A change of the opacity takes the text below the
+     4.5:1 contrast of WCAG 1.4.3. */
   @keyframes badge-glow {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.75; }
+    50% { border-color: var(--primary); }
   }
 
   /* SVG leader glow pulse; already GPU-friendly */

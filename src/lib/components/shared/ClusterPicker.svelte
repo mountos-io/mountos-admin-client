@@ -98,7 +98,7 @@
         onfocus={(e) => e.currentTarget.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })}
         onclick={() => { if (!unselectable) select(c.id) }}
       >
-        <span class="truncate max-w-[10rem]">{c.name}</span>
+        <span class="truncate max-w-[10rem]" title={unselectable ? undefined : c.name}>{c.name}</span>
         {#if c.defaultCluster}<span aria-hidden="true" class="rounded-sm bg-muted px-1 text-xs uppercase tracking-wider">default</span>{/if}
         {#if !c.isReady && c.isActive}<span aria-hidden="true" class="rounded-sm bg-warning/15 px-1 text-xs uppercase tracking-wider text-warning">prep</span>{/if}
         {#if !c.isActive}<span aria-hidden="true" class="rounded-sm bg-destructive/10 px-1 text-xs uppercase tracking-wider text-destructive">off</span>{/if}

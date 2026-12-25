@@ -76,7 +76,7 @@
   <CardHeader><CardTitle>Summary</CardTitle></CardHeader>
   <CardContent>
     {#if loading}
-      <div role="status" aria-busy="true" aria-label="Loading summary" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div role="status" aria-busy="true" aria-label="Loading summary" class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-4">
         {#each { length: 8 } as _, i (i)}
           <CyberSkeleton class="h-12 w-full" />
         {/each}
@@ -89,7 +89,7 @@
     {:else if summary && summaryIsEmpty(summary)}
       <EmptyState title="No data" description="This volume holds no disks or stored data yet." />
     {:else if summary}
-      <dl class="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
+      <dl class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-x-6 gap-y-4">
         {@render counts('Disks', summary.disks, () => 'secondary')}
         {@render counts('Versions', summary.versions, versionStateVariant)}
         {@render counts('Sessions', sessionTotals, sessionStateVariant)}

@@ -125,9 +125,9 @@
       </div>
       <div class="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-sm font-mono text-muted-foreground">
         <span>Unsynced <span class="text-foreground tabular-nums">{fmtNum(unsyncedObjects)}</span> objs</span>
-        <span class="text-border">·</span>
+        <span class="text-border" aria-hidden="true">·</span>
         <span class="text-foreground tabular-nums">{formatBytes(unsyncedBytes)}</span>
-        <span class="text-border">|</span>
+        <span class="text-border" aria-hidden="true">|</span>
         <span>Held <span class="text-foreground tabular-nums">{fmtNum(heldObjects)}</span></span>
       </div>
     </div>
@@ -259,22 +259,22 @@
         </div>
         <div class="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-sm font-mono text-muted-foreground">
           <span>Member <span class="tabular-nums" style="color: {memberReady ? 'var(--success)' : 'var(--warning)'}">{memberReady ? 'ready' : 'not ready'}</span></span>
-          <span class="text-border">·</span>
+          <span class="text-border" aria-hidden="true">·</span>
           <span>HA sync <span style="color: {haSynced ? 'var(--success)' : 'var(--muted-foreground)'}">{haSynced ? 'yes' : 'no'}</span></span>
           {#if peerCount > 0}
-            <span class="text-border">·</span>
+            <span class="text-border" aria-hidden="true">·</span>
             <span>Peers <span class="text-foreground tabular-nums">{peerCount}</span></span>
           {/if}
           {#if acceptDropped > 0}
-            <span class="text-border">|</span>
+            <span class="text-border" aria-hidden="true">|</span>
             <span style="color: var(--destructive)">Conns dropped <span class="tabular-nums">{fmtNum(acceptDropped)}</span></span>
           {/if}
           {#if s3Inflight > 0}
-            <span class="text-border">|</span>
+            <span class="text-border" aria-hidden="true">|</span>
             <span style="color: var(--warning)">S3 inflight <span class="tabular-nums">{fmtNum(s3Inflight)}</span></span>
           {/if}
           {#if s3Throttled}
-            <span class="text-border">|</span>
+            <span class="text-border" aria-hidden="true">|</span>
             <span style="color: var(--destructive)">S3 gate <span class="tabular-nums">{fmtNum(s3Limit)}/{fmtNum(s3Ceiling)}</span></span>
           {/if}
         </div>

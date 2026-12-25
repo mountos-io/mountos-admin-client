@@ -220,10 +220,10 @@
                   {#if c.isReady}
                     <Badge variant="success">ready</Badge>
                   {:else}
-                    <Badge variant="warning">
-                      not ready
+                    <span class="inline-flex items-center gap-1">
+                      <Badge variant="warning">not ready</Badge>
                       <InfoTip label="not ready" text="The cluster becomes **ready** automatically when any instance sends a heartbeat. Click `set-ready` to mark it ready manually." />
-                    </Badge>
+                    </span>
                   {/if}
                   {#if !c.isActive}
                     <Badge variant="destructive">deactivated</Badge>
