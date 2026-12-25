@@ -5,6 +5,7 @@
   import { untrack } from 'svelte';
   import { Badge } from '#lib/components/ui/badge/index.js';
   import { Button } from '#lib/components/ui/button/index.js';
+  import * as Tabs from '#lib/components/ui/tabs/index.js';
   import { useAuth } from '#lib/core/stores/auth.svelte.js';
   import { api } from '#lib/core/stores/client.svelte.js';
   import FilterSelect from '#lib/components/shared/FilterSelect.svelte';
@@ -81,6 +82,14 @@
   let fetchCtrl: AbortController | null = null;
   let redirected = false;
   let pollValue = $state('');
+
+  const activeTab = $derived(page.url.searchParams.get('tab') === 'diagnostics' ? 'diagnostics' : 'overview');
+  function setTab(tab: string) {
+    const sp = new URLSearchParams(page.url.search);
+    if (tab === 'overview') sp.delete('tab'); else sp.set('tab', tab);
+    const qs = sp.toString();
+    goto(qs ? `?${qs}` : page.url.pathname, { replaceState: true, reset: false });
+  }
   let poll: ActivePoll | null = null;
 
   async function fetchSession() {
@@ -690,6 +699,14 @@
       </div>
     </div>
 
+    <Tabs.Root value={activeTab} onValueChange={setTab} class="gap-6">
+    <Tabs.List aria-label="Session sections">
+      <Tabs.Trigger value="overview">Overview</Tabs.Trigger>
+      <Tabs.Trigger value="diagnostics">Diagnostics</Tabs.Trigger>
+    </Tabs.List>
+
+    <Tabs.Content value="overview" class="space-y-6">
+    {#if activeTab === 'overview'}
     {#if role === 'mount' && !auth.isUserRole}
       <MountReportPanel sessionId={session.id} />
     {/if}
@@ -1121,54 +1138,6 @@
       </div>
     {/if}
 
-    {#if m.basicDiagnostics && typeof m.basicDiagnostics === 'object'}
-      {@const d = m.basicDiagnostics as Record<string, number>}
-      <div class="corner-brackets relative border border-border/30 rounded-sm" data-testid="basic-diagnostics">
-        <div class="tech-grid absolute inset-0 pointer-events-none"></div>
-        <div class="@container relative p-5">
-          <h2 class="text-lg font-semibold mb-4">Basic Diagnostics</h2>
-          <div class="grid @2xs:grid-cols-2 @lg:grid-cols-4 *:min-w-0 gap-x-8 gap-y-5">
-            {#if d.cache_hits !== undefined}
-              <div class="metric-group">
-                <p class="detail-label">Disk Cache</p>
-                <div class="metric-row"><span>Hits</span><span>{formatNum(d.cache_hits ?? 0)}</span></div>
-                <div class="metric-row"><span>Misses</span><span>{formatNum(d.cache_misses ?? 0)}</span></div>
-                <div class="metric-row"><span>Evicted</span><span>{formatBytes(d.cache_evicted_bytes ?? 0)}</span></div>
-                <div class="metric-row"><span>Evicted, Fetched Again</span><span>{formatNum((d.cache_evicted_miss_again ?? 0) + (d.cache_evicted_put_again ?? 0))}</span></div>
-                <div class="metric-row"><span>Not Stored</span><span>{formatNum(d.cache_write_dropped ?? 0)}</span></div>
-              </div>
-            {/if}
-            {#if d.buffer_blocked !== undefined}
-              <div class="metric-group">
-                <p class="detail-label">Write Buffer</p>
-                <div class="metric-row"><span>Size</span><span>{formatBytes(d.buffer_capacity_bytes ?? 0)}</span></div>
-                <div class="metric-row"><span>Writes Waited</span><span>{formatNum(d.buffer_blocked ?? 0)}</span></div>
-                <div class="metric-row"><span>Wait Time</span><span>{((d.buffer_blocked_ns ?? 0) / 1e9).toFixed(1)} s</span></div>
-              </div>
-            {/if}
-            {#if d.meta_absent !== undefined}
-              <div class="metric-group">
-                <p class="detail-label">Metadata Requests</p>
-                <div class="metric-row"><span>Not Cached</span><span>{formatNum(d.meta_absent ?? 0)}</span></div>
-                <div class="metric-row"><span>Too Old</span><span>{formatNum(d.meta_expired ?? 0)}</span></div>
-                <div class="metric-row"><span>Changed Elsewhere</span><span>{formatNum(d.meta_peer_changed ?? 0)}</span></div>
-                <div class="metric-row"><span>Changed Here</span><span>{formatNum(d.meta_own_change ?? 0)}</span></div>
-                <div class="metric-row"><span>Rechecked</span><span>{formatNum(d.meta_recheck ?? 0)}</span></div>
-              </div>
-            {/if}
-            {#if d.io_demand_get_bytes !== undefined}
-              <div class="metric-group">
-                <p class="detail-label">Remote I/O</p>
-                <div class="metric-row"><span>Read</span><span>{formatBytes((d.io_demand_get_bytes ?? 0) + (d.io_demand_range_get_bytes ?? 0) + (d.io_demand_peer_read_bytes ?? 0))}</span></div>
-                <div class="metric-row"><span>Read Ahead</span><span>{formatBytes(d.io_prefetch_read_bytes ?? 0)}</span></div>
-                <div class="metric-row"><span>Written</span><span>{formatBytes(d.io_write_bytes ?? 0)}</span></div>
-              </div>
-            {/if}
-          </div>
-        </div>
-      </div>
-    {/if}
-
     <!-- Metrics -->
     {#if m.metricsEnabled === false}
       <div class="corner-brackets relative border border-border/30 rounded-sm">
@@ -1176,7 +1145,7 @@
         <div class="relative p-5">
           <h2 class="text-lg font-semibold mb-2">Metrics</h2>
           <p class="text-sm text-muted-foreground" data-testid="metrics-disabled">
-            Metrics off. This mount runs without <code class="font-mono font-medium">--metrics</code>, so operation, latency and error counters are not collected for this session. Start the mount with <code class="font-mono font-medium">--metrics</code> to collect them. The basic diagnostics are always collected.
+            Metrics off. This mount runs without <code class="font-mono font-medium">--metrics</code>, so operation, latency and error counters are not collected for this session. Start the mount with <code class="font-mono font-medium">--metrics</code> to collect them. The Diagnostics tab always has its counters.
           </p>
         </div>
       </div>
@@ -1772,6 +1741,75 @@
     {#if objectEntries.length > 0}
       {@render latencyBreakdown('Object Store Latency', 'Object store GET, GET TTFB, and PUT latency data', objectEntries, objectExpanded, toggleObjectExpand, objectMetricMode, (v) => objectMetricMode = v, OBJECT_LABELS, OBJECT_SCALE)}
     {/if}
+    {/if}
+    </Tabs.Content>
+
+    <Tabs.Content value="diagnostics">
+    {#if activeTab === 'diagnostics'}
+    {#if m.basicDiagnostics && typeof m.basicDiagnostics === 'object'}
+      {@const d = m.basicDiagnostics as Record<string, number>}
+      <div class="corner-brackets relative border border-border/30 rounded-sm" data-testid="basic-diagnostics">
+        <div class="tech-grid absolute inset-0 pointer-events-none"></div>
+        <div class="@container relative p-5">
+          <h2 class="text-lg font-semibold mb-4">Basic Diagnostics</h2>
+          <div class="grid @2xs:grid-cols-2 @lg:grid-cols-4 *:min-w-0 gap-x-8 gap-y-5">
+            {#if d.cache_hits !== undefined}
+              <div class="metric-group">
+                <p class="detail-label">Disk Cache</p>
+                <div class="metric-row"><span>Hits</span><span>{formatNum(d.cache_hits ?? 0)}</span></div>
+                <div class="metric-row"><span>Misses</span><span>{formatNum(d.cache_misses ?? 0)}</span></div>
+                <div class="metric-row"><span>Evicted</span><span>{formatBytes(d.cache_evicted_bytes ?? 0)}</span></div>
+                <div class="metric-row"><span>Evicted, Fetched Again</span><span>{formatNum((d.cache_evicted_miss_again ?? 0) + (d.cache_evicted_put_again ?? 0))}</span></div>
+                <div class="metric-row"><span>Not Stored</span><span>{formatNum(d.cache_write_dropped ?? 0)}</span></div>
+              </div>
+            {/if}
+            {#if d.buffer_blocked !== undefined}
+              <div class="metric-group">
+                <p class="detail-label">Write Buffer</p>
+                <div class="metric-row"><span>Size</span><span>{formatBytes(d.buffer_capacity_bytes ?? 0)}</span></div>
+                <div class="metric-row"><span>Writes Waited</span><span>{formatNum(d.buffer_blocked ?? 0)}</span></div>
+                <div class="metric-row"><span>Wait Time</span><span>{((d.buffer_blocked_ns ?? 0) / 1e9).toFixed(1)} s</span></div>
+              </div>
+            {/if}
+            {#if d.meta_absent !== undefined}
+              <div class="metric-group">
+                <p class="detail-label">Metadata Requests</p>
+                <div class="metric-row"><span>Not Cached</span><span>{formatNum(d.meta_absent ?? 0)}</span></div>
+                <div class="metric-row"><span>Too Old</span><span>{formatNum(d.meta_expired ?? 0)}</span></div>
+                <div class="metric-row"><span>Changed Elsewhere</span><span>{formatNum(d.meta_peer_changed ?? 0)}</span></div>
+                <div class="metric-row"><span>Changed Here</span><span>{formatNum(d.meta_own_change ?? 0)}</span></div>
+                <div class="metric-row"><span>Rechecked</span><span>{formatNum(d.meta_recheck ?? 0)}</span></div>
+              </div>
+            {/if}
+            {#if d.io_demand_get_bytes !== undefined}
+              <div class="metric-group">
+                <p class="detail-label">Remote I/O</p>
+                <div class="metric-row"><span>Read</span><span>{formatBytes((d.io_demand_get_bytes ?? 0) + (d.io_demand_range_get_bytes ?? 0) + (d.io_demand_peer_read_bytes ?? 0))}</span></div>
+                <div class="metric-row"><span>Read Ahead</span><span>{formatBytes(d.io_prefetch_read_bytes ?? 0)}</span></div>
+                <div class="metric-row"><span>Written</span><span>{formatBytes(d.io_write_bytes ?? 0)}</span></div>
+              </div>
+            {/if}
+          </div>
+        </div>
+      </div>
+    {:else}
+      <div class="corner-brackets relative border border-border/30 rounded-sm">
+        <div class="tech-grid absolute inset-0 pointer-events-none"></div>
+        <div class="relative p-5">
+          <h2 class="text-lg font-semibold mb-2">Basic Diagnostics</h2>
+          <p class="text-sm text-muted-foreground" data-testid="diagnostics-empty">
+            {!session.isActive
+              ? 'This session ended and did not report diagnostics.'
+              : Object.keys(m).length === 0
+                ? 'No diagnostics yet. They come with the first heartbeat of the client.'
+                : 'This client does not report diagnostics.'}
+          </p>
+        </div>
+      </div>
+    {/if}
+    {/if}
+    </Tabs.Content>
+    </Tabs.Root>
   {/if}
 </div>
 

@@ -4,14 +4,15 @@ import { readable } from 'svelte/store'
 import Page from './+page.svelte'
 import type { ClientSession } from '#lib/core/api/types.js'
 
-const { getSession, gotoMock } = vi.hoisted(() => ({
+const { getSession, gotoMock, pageMock } = vi.hoisted(() => ({
+  pageMock: { params: { id: '42' }, url: new URL('http://localhost/sessions/42') },
   getSession: vi.fn(),
   gotoMock: vi.fn(),
 }))
 
 vi.mock('$app/navigation', () => ({ goto: gotoMock }))
 vi.mock('$app/state', () => ({
-  page: { params: { id: '42' }, url: new URL('http://localhost/sessions/42') },
+  page: pageMock,
 }))
 vi.mock('#lib/core/stores/auth.svelte.js', () => ({
   useAuth: () => ({ loading: false, can: () => true, isUserRole: false, userMountosUserId: null }),
@@ -41,7 +42,10 @@ const baseSession: ClientSession = {
   metrics: { reads: 10 },
 }
 
-beforeEach(() => { vi.clearAllMocks() })
+beforeEach(() => {
+  vi.clearAllMocks()
+  pageMock.url = new URL('http://localhost/sessions/42')
+})
 
 describe('sessions/[id] block storage metrics', () => {
   it('shows the auto-degraded warning badge and both op counts while the breaker is open', async () => {
@@ -265,5 +269,33 @@ describe('sessions/[id] kernel driver', () => {
     await waitFor(() => expect(screen.getByText('Metrics')).toBeInTheDocument())
     expect(screen.queryByText('Invariant Hits')).not.toBeInTheDocument()
     expect(screen.queryByText('Not Answering')).not.toBeInTheDocument()
+  })
+})
+
+describe('sessions/[id] diagnostics tab', () => {
+  const metrics = { metricsEnabled: false, basicDiagnostics: { buffer_capacity_bytes: 1048576, buffer_blocked: 37, buffer_blocked_ns: 9e9 } }
+
+  it('keeps the diagnostics out of the overview and opens them by address', async () => {
+    getSession.mockResolvedValue({ ...baseSession, metrics })
+    const { unmount } = render(Page)
+    await waitFor(() => expect(screen.getByTestId('metrics-disabled')).toBeInTheDocument())
+    expect(screen.queryByTestId('basic-diagnostics')).not.toBeInTheDocument()
+    screen.getByRole('tab', { name: 'Diagnostics' }).click()
+    expect(gotoMock).toHaveBeenCalledWith('?tab=diagnostics', { replaceState: true, reset: false })
+    unmount()
+
+    pageMock.url = new URL('http://localhost/sessions/42?tab=diagnostics')
+    render(Page)
+    const panel = await screen.findByTestId('basic-diagnostics')
+    expect(within(panel).getByText('37')).toBeInTheDocument()
+    expect(within(panel).getByText('9.0 s')).toBeInTheDocument()
+    expect(screen.queryByTestId('metrics-disabled')).not.toBeInTheDocument()
+  })
+
+  it('says why there are no diagnostics', async () => {
+    pageMock.url = new URL('http://localhost/sessions/42?tab=diagnostics')
+    getSession.mockResolvedValue(baseSession)
+    render(Page)
+    expect(await screen.findByTestId('diagnostics-empty')).toHaveTextContent('This client does not report diagnostics.')
   })
 })
