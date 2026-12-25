@@ -125,8 +125,9 @@
     try {
       await store.editAccount(id, {
         name: editName.trim(),
-        description: editDescription.trim() || undefined,
-        iconUrl: editIconUrl.trim() || undefined,
+        // Empty text clears the stored value.
+        description: editDescription.trim(),
+        iconUrl: editIconUrl.trim(),
         retention: retentionPayload(),
       })
       account = await store.getAccount(id)
