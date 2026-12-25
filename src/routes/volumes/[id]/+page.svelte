@@ -622,7 +622,8 @@
       // falls back to whatever is persisted, it isn't rejected outright).
       const compaction = isVmDisk || (editCompaction === 'server' && !isAdmin) ? undefined : editCompaction || undefined;
       await store.editVolume(id, {
-        description: editDesc.trim() || undefined,
+        // An empty text clears the stored description. A field that is not sent keeps it.
+        description: editDesc.trim(),
         retention: {
           dataDays: optionalNumber(editRetention),
           forkGraceDays: optionalNumber(editForkGrace),
